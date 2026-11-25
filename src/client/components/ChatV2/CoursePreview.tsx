@@ -89,7 +89,13 @@ const targetUserIdOf = (action: PendingAction) => {
   }
 }
 
+const actionButtonSx = {
+  padding: '.2rem .6rem',
+  fontSize: '0.8125rem',
+}
+
 const addButtonSx = {
+  ...actionButtonSx,
   backgroundColor: 'primary.main',
   color: 'primary.contrastText',
   '&:hover': { backgroundColor: 'primary.dark' },
@@ -273,7 +279,9 @@ const CoursePreview = ({ course, refetchCourses, titleId }: { course: Course; re
       <OutlineButtonBlue
         disabled={busyUserId === target.id}
         onClick={() => requestConfirm(existing ? { kind: 'removeTeacher', responsibility: existing } : { kind: 'addTeacher', user: target })}
-        sx={existing ? undefined : addButtonSx}
+        aria-haspopup="dialog"
+        aria-label={t('accessibility:itemAction', { action: existing ? t('course:remove') : t('course:add'), item: fullNameOf(target) })}
+        sx={existing ? actionButtonSx : addButtonSx}
       >
         {existing ? t('course:remove') : t('course:add')}
       </OutlineButtonBlue>
@@ -287,7 +295,9 @@ const CoursePreview = ({ course, refetchCourses, titleId }: { course: Course; re
         data-testid={existing ? `remove-student-${target.username}` : `add-student-${target.username}`}
         disabled={busyUserId === target.id}
         onClick={() => requestConfirm(existing ? { kind: 'removeStudent', enrolment: existing } : { kind: 'addStudent', user: target })}
-        sx={existing ? undefined : addButtonSx}
+        aria-haspopup="dialog"
+        aria-label={t('accessibility:itemAction', { action: existing ? t('course:remove') : t('course:add'), item: fullNameOf(target) })}
+        sx={existing ? actionButtonSx : addButtonSx}
       >
         {existing ? t('course:remove') : t('course:add')}
       </OutlineButtonBlue>
@@ -432,7 +442,12 @@ const CoursePreview = ({ course, refetchCourses, titleId }: { course: Course; re
         {/* Actions */}
         {showDiscussions && (
           <Box sx={{ mb: 3 }}>
-            <OutlineButtonBlue startIcon={<ForumIcon />} onClick={() => setDiscussionsModalOpen(true)} data-testid="open-course-discussions-button">
+            <OutlineButtonBlue
+              aria-haspopup="dialog"
+              startIcon={<ForumIcon />}
+              onClick={() => setDiscussionsModalOpen(true)}
+              data-testid="open-course-discussions-button"
+            >
               {t('course:openDiscussions')}
             </OutlineButtonBlue>
           </Box>
@@ -552,6 +567,8 @@ const CoursePreview = ({ course, refetchCourses, titleId }: { course: Course; re
                       key={responsibility.id}
                       ref={firstRevealed ? firstRevealedTeacherRef : undefined}
                       tabIndex={firstRevealed && !deletable ? -1 : undefined}
+                      // Deleting the chip (Backspace/Delete) opens the confirmation dialog
+                      aria-haspopup={deletable ? 'dialog' : undefined}
                       sx={{ '& .MuiChip-avatar': { bgcolor: 'primary.main', color: 'primary.contrastText' } }}
                       avatar={<Avatar>{initialsOf(responsibility.user.last_name, responsibility.user.first_names)}</Avatar>}
                       label={name}
@@ -712,6 +729,7 @@ const CoursePreview = ({ course, refetchCourses, titleId }: { course: Course; re
                           <TableCell align="right">
                             <Tooltip arrow placement="top" title={t('course:remove')}>
                               <IconButton
+                                aria-haspopup="dialog"
                                 size="small"
                                 onClick={() => {
                                   const existing = enrolments.find((e) => e.user.id === s.user.id)

@@ -404,7 +404,9 @@ export function Component() {
           <div>
             {activeTab === 'courses' && (
               <>
-                <span id="stats-from-label" style={{ marginRight: 10 }}>{t('stats:timePeriodStart')}</span>
+                <span id="stats-from-label" style={{ marginRight: 10 }}>
+                  {t('stats:timePeriodStart')}
+                </span>
 
                 <Select value={from} onChange={handleFromChange} labelId="stats-from-label">
                   {statistics.terms.map((term) => (
@@ -414,7 +416,9 @@ export function Component() {
                   ))}
                 </Select>
 
-                <span id="stats-to-label" style={{ margin: 10 }}>{t('stats:timePeriodStop')}</span>
+                <span id="stats-to-label" style={{ margin: 10 }}>
+                  {t('stats:timePeriodStop')}
+                </span>
                 <Select value={to} onChange={handleToChange} labelId="stats-to-label">
                   {statistics.terms
                     .filter((trm) => trm.id >= readTermFilter(from))
@@ -427,7 +431,9 @@ export function Component() {
               </>
             )}
 
-            <span id="stats-faculty-label" style={{ margin: 10 }}>{t('stats:showing')}</span>
+            <span id="stats-faculty-label" style={{ margin: 10 }}>
+              {t('stats:showing')}
+            </span>
 
             <Select value={selectedFaculty} onChange={(e) => setFaculties(e.target.value as string)} labelId="stats-faculty-label">
               {faculties.map((f) => (
@@ -813,6 +819,7 @@ const CoursesTable = memo(function CoursesTable({
               <Link
                 component="button"
                 type="button"
+                aria-haspopup="dialog"
                 onClick={(event) => {
                   event.stopPropagation()
                   onRowClick(chat.id)

@@ -418,7 +418,7 @@ export default function UniversityPromptManagement() {
         <Typography variant="h5" component="h3">
           {t('uniPrompts:title')}
         </Typography>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={handleCreate} data-testid="uniprompt-create">
+        <Button variant="contained" aria-haspopup="dialog" startIcon={<AddIcon />} onClick={handleCreate} data-testid="uniprompt-create">
           {t('uniPrompts:create')}
         </Button>
       </Stack>

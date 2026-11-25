@@ -135,6 +135,7 @@ const ChatInstanceSearch = () => {
                   <TableCell align="left">
                     <Link
                       component="button"
+                      aria-haspopup="dialog"
                       type="button"
                       onClick={(event) => {
                         event.stopPropagation()

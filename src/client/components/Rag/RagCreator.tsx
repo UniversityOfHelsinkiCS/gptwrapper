@@ -18,7 +18,7 @@ export const RagCreator = ({ onCreated }: { onCreated?: (indexId: number) => voi
 
   return (
     <>
-      <Button variant="contained" onClick={() => setOpen(true)} data-testid="createNewRagButton" sx={{ mb: 1 }}>
+      <Button variant="contained" aria-haspopup="dialog" onClick={() => setOpen(true)} data-testid="createNewRagButton" sx={{ mb: 1 }}>
         {t('rag:createNewIndex')}
       </Button>
       <Dialog open={open} onClose={() => setOpen(false)} aria-labelledby="rag-creator-title">

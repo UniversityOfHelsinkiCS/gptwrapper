@@ -34,11 +34,7 @@ import { enqueueSnackbar } from '../common/Snackbar'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { useAdminNotifications } from '../../hooks/useNotifications'
-import {
-  useCreateNotificationMutation,
-  useUpdateNotificationMutation,
-  useDeleteNotificationMutation,
-} from '../../hooks/useNotificationMutation'
+import { useCreateNotificationMutation, useUpdateNotificationMutation, useDeleteNotificationMutation } from '../../hooks/useNotificationMutation'
 import type { Notification } from '../../hooks/useNotifications'
 import type { Locales } from '@shared/types'
 
@@ -70,15 +66,7 @@ const emptyForm: NotificationFormData = {
   active: true,
 }
 
-const NotificationDialog = ({
-  open,
-  onClose,
-  notification,
-}: {
-  open: boolean
-  onClose: () => void
-  notification?: Notification
-}) => {
+const NotificationDialog = ({ open, onClose, notification }: { open: boolean; onClose: () => void; notification?: Notification }) => {
   const { t } = useTranslation()
   const createMutation = useCreateNotificationMutation()
   const updateMutation = useUpdateNotificationMutation()
@@ -318,8 +306,10 @@ export default function NotificationManagement() {
   return (
     <Box>
       <Stack direction="row" justifyContent="space-between" alignItems="center" useFlexGap flexWrap="wrap" spacing={2} sx={{ mb: 3 }}>
-        <Typography variant="h5" component="h3">{t('notifications:title')}</Typography>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={handleCreate}>
+        <Typography variant="h5" component="h3">
+          {t('notifications:title')}
+        </Typography>
+        <Button variant="contained" aria-haspopup="dialog" startIcon={<AddIcon />} onClick={handleCreate}>
           {t('notifications:create')}
         </Button>
       </Stack>

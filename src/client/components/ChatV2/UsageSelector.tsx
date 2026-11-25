@@ -37,7 +37,7 @@ const UsageInfoDialog = ({ open, onClose }: { open: boolean; onClose: () => void
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="xs">
-      <DialogTitle>{t('status:usageTitle')}</DialogTitle>
+      <DialogTitle id="usage-info-dialog-title">{t('status:usageTitle')}</DialogTitle>
       <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
         <InfoBox severity="info" icon={<EventRepeatIcon fontSize="small" />}>
           {t('info:usageReset')}
@@ -47,7 +47,9 @@ const UsageInfoDialog = ({ open, onClose }: { open: boolean; onClose: () => void
         </InfoBox>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>{t('common:close')}</Button>
+        <Button onClick={onClose} aria-describedby="usage-info-dialog-title">
+          {t('common:close')}
+        </Button>
       </DialogActions>
     </Dialog>
   )
@@ -59,7 +61,7 @@ export const UsageInfoButton = () => {
 
   return (
     <>
-      <IconButton size="small" onClick={() => setInfoOpen(true)} aria-label={t('common:showInfo')}>
+      <IconButton size="small" onClick={() => setInfoOpen(true)} aria-label={[t('common:showInfo'), t('status:usageTitle')].join(', ')} aria-haspopup="dialog">
         <HelpOutline sx={{ fontSize: 16, color: 'text.secondary' }} />
       </IconButton>
       <UsageInfoDialog open={infoOpen} onClose={() => setInfoOpen(false)} />

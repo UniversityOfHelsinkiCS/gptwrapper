@@ -32,6 +32,8 @@ const SideBar = ({
   messages: ClientChatMessage[]
 }) => {
   const { t } = useTranslation()
+  // New conversation opens a confirmation dialog unless the user has opted out of it
+  const resetPopup = user?.preferences?.skipNewConversationConfirm ? undefined : 'dialog'
   const openButtonRef = useRef<HTMLButtonElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
   const prevOpenRef = useRef(open)
@@ -96,7 +98,7 @@ const SideBar = ({
               </TextButton>
             </Tooltip>
             <Tooltip arrow placement="right" title={t('sidebar:chatNew')}>
-              <TextButton onClick={handleReset} data-testid="new-conversation-button">
+              <TextButton onClick={handleReset} aria-haspopup={resetPopup} data-testid="new-conversation-button">
                 <MapsUgcIcon fontSize="small" />
               </TextButton>
             </Tooltip>
@@ -134,7 +136,15 @@ const SideBar = ({
             </Box>
 
             <Box sx={{ px: 3, py: 2 }}>
-              <Button fullWidth variant="contained" disableElevation startIcon={<MapsUgcIcon />} onClick={handleReset} data-testid="new-conversation-button">
+              <Button
+                fullWidth
+                variant="contained"
+                disableElevation
+                startIcon={<MapsUgcIcon />}
+                onClick={handleReset}
+                aria-haspopup={resetPopup}
+                data-testid="new-conversation-button"
+              >
                 {t('sidebar:chatNew')}
               </Button>
             </Box>
