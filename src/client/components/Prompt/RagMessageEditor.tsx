@@ -113,7 +113,7 @@ const RagMessageEditor = ({ selectedMessages, onAddMessage, onRemoveMessage }: R
               }
               size="small"
               endIcon={isSelected ? <Done /> : <AddIcon />}
-              aria-label={t(isSelected ? 'accessibility:deselectOption' : 'accessibility:selectOption', { name: option.label })}
+              aria-pressed={isSelected}
               onClick={() => {
                 if (isSelected) {
                   onRemoveMessage(option.message)
@@ -149,7 +149,7 @@ const RagMessageEditor = ({ selectedMessages, onAddMessage, onRemoveMessage }: R
           }
           size="small"
           endIcon={existingCustom ? <Done /> : <AddIcon />}
-          aria-label={t(existingCustom ? 'accessibility:optionSelected' : 'prompt:addCustomRagMessage', { name: t('prompt:customRagMessage') })}
+          aria-pressed={existingCustom !== undefined}
           aria-disabled={existingCustom !== undefined}
           disableRipple
           onClick={!existingCustom ? () => setShowCustomEditor((s) => !s) : undefined}
