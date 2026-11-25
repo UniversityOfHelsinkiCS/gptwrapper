@@ -128,7 +128,7 @@ const CopyPromptMenu = ({
             autoFocus
             inputRef={searchInputRef}
             value={search}
-            placeholder={t('settings:filterCourses')}
+            label={t('settings:filterCourses')}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Escape') return
@@ -139,7 +139,7 @@ const CopyPromptMenu = ({
               }
             }}
             slotProps={{
-              htmlInput: { 'aria-label': t('settings:filterCourses') },
+              inputLabel: { shrink: true },
               input: {
                 startAdornment: (
                   <InputAdornment position="start">

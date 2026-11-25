@@ -267,7 +267,7 @@ const RagMessageEditor = ({ selectedMessages, onAddMessage, onRemoveMessage }: R
                 key={message}
                 value={form.customMessage}
                 onChange={(value) => setForm((prev) => ({ ...prev, customMessage: value }))}
-                placeholder={t('prompt:addCustomRagMessage')}
+                label={t('prompt:addCustomRagMessage')}
                 onCancel={() => {
                   closeCustomEditor()
                   setForm((prev) => ({ ...prev, customMessage: existingCustom ?? '' }))
@@ -321,7 +321,7 @@ const RagMessageEditor = ({ selectedMessages, onAddMessage, onRemoveMessage }: R
           <OpenableTextfield
             value={form.customMessage}
             onChange={(value) => setForm((prev) => ({ ...prev, customMessage: value }))}
-            placeholder={t('prompt:addCustomRagMessage')}
+            label={t('prompt:addCustomRagMessage')}
             onCancel={() => {
               closeCustomEditor()
               setForm((prev) => ({ ...prev, customMessage: '' }))

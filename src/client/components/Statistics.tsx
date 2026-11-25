@@ -449,9 +449,9 @@ export function Component() {
             size="small"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={t('stats:searchCourses')}
+            label={t('stats:searchCourses')}
             slotProps={{
-              htmlInput: { 'aria-label': t('stats:searchCourses') },
+              inputLabel: { shrink: true },
               input: {
                 startAdornment: <SearchIcon fontSize="small" sx={{ color: 'text.secondary', mr: 1 }} />,
                 endAdornment: (

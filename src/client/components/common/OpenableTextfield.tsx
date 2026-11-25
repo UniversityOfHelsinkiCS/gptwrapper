@@ -9,27 +9,27 @@ type OpenableTextfieldProps = {
   onChange: (value: string) => void
   onCancel: () => void
   onSave: () => void
-  placeholder?: string
+  label?: string
   testId?: string
 }
 
-const OpenableTextfield = ({ value, onChange, onCancel, onSave, placeholder = '', testId = '' }: OpenableTextfieldProps) => {
+const OpenableTextfield = ({ value, onChange, onCancel, onSave, label = '', testId = '' }: OpenableTextfieldProps) => {
   return (
     <Box>
       <TextField
-        id={testId}
+        id={testId || undefined}
         variant="filled"
+        label={label || undefined}
         sx={{ '& textarea': monospaceStyle }}
         slotProps={{
           htmlInput: {
             'data-testid': testId,
-            'aria-label': placeholder || undefined,
           },
+          inputLabel: { shrink: true },
         }}
         fullWidth
         multiline
         minRows={3}
-        placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
@@ -38,7 +38,7 @@ const OpenableTextfield = ({ value, onChange, onCancel, onSave, placeholder = ''
           <IconButton
             size="small"
             onClick={onCancel}
-            aria-label={placeholder ? t('accessibility:itemAction', { action: t('common:cancel'), item: placeholder }) : t('common:cancel')}
+            aria-label={label ? t('accessibility:itemAction', { action: t('common:cancel'), item: label }) : t('common:cancel')}
           >
             <CancelIcon fontSize="small" color="primary" />
           </IconButton>
@@ -47,7 +47,7 @@ const OpenableTextfield = ({ value, onChange, onCancel, onSave, placeholder = ''
           <IconButton
             size="small"
             onClick={onSave}
-            aria-label={placeholder ? t('accessibility:itemAction', { action: t('common:save'), item: placeholder }) : t('common:save')}
+            aria-label={label ? t('accessibility:itemAction', { action: t('common:save'), item: label }) : t('common:save')}
           >
             <DoneIcon fontSize="small" color="primary" />
           </IconButton>

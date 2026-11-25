@@ -1,5 +1,4 @@
 import CloseIcon from '@mui/icons-material/Close'
-import SearchIcon from '@mui/icons-material/Search'
 import {
   Box,
   CircularProgress,
@@ -78,17 +77,12 @@ const ChatInstanceSearch = () => {
         <TextField
           value={search}
           onChange={(event) => handleSearchChange(event.target.value)}
-          placeholder={t('admin:chatInstanceSearchPlaceholder')}
+          label={t('admin:chatInstanceSearchPlaceholder')}
           size="small"
           sx={{ width: 360, maxWidth: '100%' }}
           slotProps={{
-            htmlInput: { 'aria-label': t('admin:chatInstanceSearchPlaceholder') },
+            inputLabel: { shrink: true },
             input: {
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchIcon fontSize="small" />
-                </InputAdornment>
-              ),
               endAdornment: search ? (
                 <InputAdornment position="end">
                   <IconButton size="small" onClick={clearSearch} aria-label={t('common:close')}>

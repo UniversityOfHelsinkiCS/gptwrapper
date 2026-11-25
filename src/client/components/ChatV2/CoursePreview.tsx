@@ -598,12 +598,12 @@ const CoursePreview = ({ course, refetchCourses, titleId }: { course: Course; re
                   size="small"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder={t('course:searchStudents')}
+                  label={t('course:searchStudents')}
                   slotProps={{
                     input: {
                       startAdornment: <SearchIcon fontSize="small" sx={{ color: 'text.secondary', mr: 1 }} />,
                     },
-                    htmlInput: { 'aria-label': t('course:searchStudents') },
+                    inputLabel: { shrink: true },
                   }}
                   sx={{ width: 320, maxWidth: '100%' }}
                 />

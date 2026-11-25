@@ -1,4 +1,4 @@
-import { Box, Button, Input, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material'
+import { Box, Button, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography } from '@mui/material'
 import { enqueueSnackbar } from '../common/Snackbar'
 import { useEffect, useRef, useState, type InputHTMLAttributes } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -229,12 +229,16 @@ export const ActionUserSearch = ({ actionText, drawActionComponent }: { actionTe
 
   return (
     <Box>
-      <Input
+      <TextField
+        variant="standard"
         type="text"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-        placeholder={t('admin:searchUsers')}
-        slotProps={{ input: { 'aria-label': t('admin:searchUsers'), 'data-testid': 'enrolment-user-search-input' } as InputHTMLAttributes<HTMLInputElement> }}
+        label={t('admin:searchUsers')}
+        slotProps={{
+          inputLabel: { shrink: true },
+          htmlInput: { 'data-testid': 'enrolment-user-search-input' } as InputHTMLAttributes<HTMLInputElement>,
+        }}
       />
 
       {search.length > 2 && search.length < 5 && <div>{t('admin:typeMore')}</div>}
@@ -271,13 +275,14 @@ export const ResponsibilityActionUserSearch = ({
 
   return (
     <Box>
-      <Input
+      <TextField
+        variant="standard"
         type="text"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         autoFocus={autoFocus}
-        placeholder={t('admin:searchUsers')}
-        slotProps={{ input: { 'aria-label': t('admin:searchUsers'), 'aria-describedby': 'teachers-header' } }}
+        label={t('admin:searchUsers')}
+        slotProps={{ inputLabel: { shrink: true }, htmlInput: { 'aria-describedby': 'teachers-header' } }}
       />
 
       {search.length > 2 && search.length < 5 && <div>{t('admin:typeMore')}</div>}
@@ -313,13 +318,14 @@ export const EnrolmentActionUserSearch = ({
 
   return (
     <Box>
-      <Input
+      <TextField
+        variant="standard"
         type="text"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         autoFocus={autoFocus}
-        placeholder={t('admin:searchUsers')}
-        slotProps={{ input: { 'aria-label': t('admin:searchUsers'), 'aria-describedby': 'students-header' } }}
+        label={t('admin:searchUsers')}
+        slotProps={{ inputLabel: { shrink: true }, htmlInput: { 'aria-describedby': 'students-header' } }}
       />
 
       {search.length > 2 && search.length < 5 && <div>{t('admin:typeMore')}</div>}
