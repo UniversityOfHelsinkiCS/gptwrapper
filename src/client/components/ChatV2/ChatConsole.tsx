@@ -55,6 +55,7 @@ const SelectorRow = ({ icon, label, placeholder, onClick, disabled, selectorTest
         component="button"
         onClick={onClick}
         disabled={disabled}
+        aria-haspopup="dialog"
         data-testid={selectorTestId}
         id={selectorTestId}
         sx={{

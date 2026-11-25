@@ -129,6 +129,7 @@ export default function GlobalMenu({
               openSettings()
               handleClose()
             }}
+            aria-haspopup="dialog"
           >
             <ListItemIcon>
               <SettingsIcon fontSize="small" />
@@ -138,6 +139,7 @@ export default function GlobalMenu({
         )}
         <MenuItem
           data-testid="open-disclaimer-button"
+          aria-haspopup="dialog"
           onClick={() => {
             openDisclaimer()
             handleClose()
@@ -151,6 +153,7 @@ export default function GlobalMenu({
         {!inSidebar && [
           <MenuItem
             key="feedback"
+            aria-haspopup="dialog"
             onClick={() => {
               openFeedback()
               handleClose()
@@ -165,6 +168,7 @@ export default function GlobalMenu({
           <MenuItem
             key="api-keys"
             data-testid="open-api-keys-button"
+            aria-haspopup="dialog"
             onClick={() => {
               openApiKeys()
               handleClose()

@@ -338,6 +338,7 @@ export const ApiKeysDialog = ({ open, setOpen }: { open: boolean; setOpen: (open
         data-testid="close-api-keys"
         onClick={handleClose}
         aria-label={t('common:close')}
+        aria-describedby="api-keys-dialog-title"
         sx={{ position: 'absolute', top: 16, right: 24 }}
       >
         <Close />
