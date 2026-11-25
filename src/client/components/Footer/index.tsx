@@ -1,4 +1,5 @@
-import { Box, Chip, Typography, Link } from '@mui/material'
+import { Box, Chip, Typography, Link, type Theme } from '@mui/material'
+import { visuallyHidden } from '@mui/utils'
 import { useTranslation } from 'react-i18next'
 import { Link as RouterLink } from 'react-router-dom'
 import toskaColor from '../../assets/toscalogo_color.svg'
@@ -6,6 +7,19 @@ import { formatDistanceToNow } from 'date-fns'
 import { locales } from '../../locales/locales'
 import useCurrentUser from '../../hooks/useCurrentUser'
 import { useUnseenReleasesCount } from '../../hooks/useChangelog'
+import OpenInNewIcon from '@mui/icons-material/OpenInNew'
+import { accessibleTextColor } from '../../theme'
+
+const footerLinkSx = {
+  alignSelf: 'flex-start',
+  display: 'inline-flex',
+  alignItems: 'center',
+  minHeight: 24,
+  color: (theme: Theme) => accessibleTextColor(theme, 'primary'),
+  textDecorationColor: 'currentColor',
+  textUnderlineOffset: '2px',
+  fontWeight: 600,
+} as const
 
 const Footer = () => {
   const { t, i18n } = useTranslation()
@@ -32,20 +46,7 @@ const Footer = () => {
         <Typography variant="caption">{t('footer:server', { version: serverVersion })}</Typography>
         <Typography variant="caption">{t('footer:client', { version: clientVersion })}</Typography>
         <Typography variant="caption">{t('footer:uptime', { uptime })}</Typography>
-        <Link
-          component={RouterLink}
-          to="/changelog"
-          variant="caption"
-          underline="hover"
-          sx={{
-            alignSelf: 'flex-start',
-            display: 'inline-flex',
-            alignItems: 'center',
-            minHeight: 24,
-            gap: 0.75,
-            color: 'text.primary',
-          }}
-        >
+        <Link component={RouterLink} to="/changelog" variant="caption" underline="always" sx={{ ...footerLinkSx, gap: 0.75 }}>
           {t('footer:changelog')}
           {unseenReleasesCount > 0 && (
             <Chip
@@ -57,8 +58,22 @@ const Footer = () => {
                   : t('accessibility:unseenReleases', { count: unseenReleasesCount })
               }
               size="small"
-              color="primary"
-              sx={{ height: 16, fontSize: 14, fontWeight: 500, cursor: 'inherit', '& .MuiChip-label': { px: 0.75 } }}
+              sx={(theme) => {
+                const bg = accessibleTextColor(theme, 'primary')
+                return {
+                  height: 20,
+                  minWidth: 20,
+                  borderRadius: 10,
+                  bgcolor: bg,
+                  color: theme.palette.getContrastText(bg),
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
+                  lineHeight: 1,
+                  fontVariantNumeric: 'tabular-nums',
+                  cursor: 'inherit',
+                  '& .MuiChip-label': { px: 0.75 },
+                }
+              }}
             />
           )}
         </Link>
@@ -67,10 +82,14 @@ const Footer = () => {
           target="_blank"
           rel="noopener"
           variant="caption"
-          underline="hover"
-          sx={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', minHeight: 24, color: 'text.primary' }}
+          underline="always"
+          sx={{ ...footerLinkSx, gap: 0.5 }}
         >
           {t('footer:accessibilityStatement')}
+          <OpenInNewIcon sx={{ fontSize: '1em' }} aria-hidden="true" />
+          <Box component="span" sx={visuallyHidden}>
+            {t('accessibility:opensInNewTab')}
+          </Box>
         </Link>
         {serverVersion !== clientVersion && <Typography variant="caption">{t('footer:mismatch')}</Typography>}
       </Box>
