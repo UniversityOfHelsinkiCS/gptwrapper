@@ -118,6 +118,7 @@ export const PromptEditorV2 = ({
 
     let validationError: string | null = null
     if (!form.name) validationError = t('prompt:missingPromptName')
+    else if (form.name.trim().length < 3) validationError = t('prompt:tooShort')
     else if (nameTaken) validationError = t('prompt:nameTaken')
     else if (isPromptTextTooLong(form.systemMessage) || isPromptTextTooLong(form.userInstructions))
       validationError = t('prompt:textTooLong', { max: PROMPT_TEXT_MAX_LENGTH })
@@ -198,7 +199,7 @@ export const PromptEditorV2 = ({
   return (
     <PromptEditorFormContext.Provider value={context}>
       <Box sx={{ flex: 1, overflow: 'auto' }}>
-        <form ref={formRef} onSubmit={handleSubmit}>
+        <form ref={formRef} onSubmit={handleSubmit} noValidate>
           <Box sx={{ py: 0 }}>
             <PromptEditorForm />
           </Box>

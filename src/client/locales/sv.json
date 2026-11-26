@@ -867,6 +867,7 @@
     "creatorLanguageTip": "Håll alla filer i en samling på samma språk. Att blanda språk försämrar sökresultaten.",
     "readMoreAboutRag": "Läs mer",
     "nameLabel": "Namn",
+    "nameTooShort": "Namnet måste vara minst {{min}} tecken långt",
     "finnish": "Finska",
     "swedish": "Svenska",
     "english": "Engelska",

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useCreateUserRagIndexMutation } from './api'
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, InputLabel, Link, MenuItem, Select, TextField } from '@mui/material'
 import LightbulbOutlinedIcon from '@mui/icons-material/LightbulbOutlined'
@@ -8,6 +9,9 @@ import { useTranslation } from 'react-i18next'
 import { RAG_LANGUAGES } from '@shared/lang'
 import { announceToScreenReader } from '../common/accessibility/SnackbarAnnouncer'
 import { enqueueSnackbar } from '../common/Snackbar'
+import { focusFirstInvalidField, useFormError } from '../common/accessibility/FormError'
+
+const RAG_NAME_MIN_LENGTH = 5
 
 export const RagCreator = ({ onCreated }: { onCreated?: (indexId: number) => void }) => {
   const { t } = useTranslation()
@@ -15,17 +19,30 @@ export const RagCreator = ({ onCreated }: { onCreated?: (indexId: number) => voi
   const [indexName, setIndexName] = useState('')
   const [language, setLanguage] = useState<'Finnish' | 'English' | 'Swedish'>('English')
   const [open, setOpen] = useState(false)
+  const [nameError, setNameError] = useFormError()
+
+  const handleClose = () => {
+    setNameError(null)
+    setOpen(false)
+  }
 
   return (
     <>
       <Button variant="contained" aria-haspopup="dialog" onClick={() => setOpen(true)} data-testid="createNewRagButton" sx={{ mb: 1 }}>
         {t('rag:createNewIndex')}
       </Button>
-      <Dialog open={open} onClose={() => setOpen(false)} aria-labelledby="rag-creator-title">
+      <Dialog open={open} onClose={handleClose} aria-labelledby="rag-creator-title">
         <form
+          noValidate
           onSubmit={async (event: React.FormEvent<HTMLFormElement>) => {
             event.preventDefault()
             event.stopPropagation()
+            if (indexName.trim().length < RAG_NAME_MIN_LENGTH) {
+              const form = event.currentTarget
+              flushSync(() => setNameError(t('rag:nameTooShort', { min: RAG_NAME_MIN_LENGTH }), { announce: false }))
+              focusFirstInvalidField(form)
+              return
+            }
             let newIndex: Awaited<ReturnType<typeof createUserIndexMutation.mutateAsync>>
             try {
               newIndex = await createUserIndexMutation.mutateAsync({ name: indexName, language })
@@ -38,7 +55,7 @@ export const RagCreator = ({ onCreated }: { onCreated?: (indexId: number) => voi
               onCreated(newIndex.id)
               announceToScreenReader(t('rag:createIndexSuccess', { kokoelma: indexName }))
             }
-            setOpen(false)
+            handleClose()
           }}
         >
           <DialogTitle id="rag-creator-title">{t('rag:createNewIndex')}</DialogTitle>
@@ -61,11 +78,16 @@ export const RagCreator = ({ onCreated }: { onCreated?: (indexId: number) => voi
               label={t('rag:nameLabel')}
               variant="outlined"
               value={indexName}
-              onChange={(e) => setIndexName(e.target.value)}
+              onChange={(e) => {
+                setIndexName(e.target.value)
+                if (nameError && e.target.value.trim().length >= RAG_NAME_MIN_LENGTH) setNameError(null)
+              }}
+              error={!!nameError}
+              helperText={nameError}
               fullWidth
               required
               slotProps={{
-                htmlInput: { minLength: 5, maxLength: 100, 'data-testid': 'ragIndexNameInput' },
+                htmlInput: { minLength: RAG_NAME_MIN_LENGTH, maxLength: 100, 'data-testid': 'ragIndexNameInput' },
               }}
               sx={{ mt: '1rem' }}
             />
@@ -89,7 +111,7 @@ export const RagCreator = ({ onCreated }: { onCreated?: (indexId: number) => voi
             </FormControl>
           </DialogContent>
           <DialogActions>
-            <OutlineButtonBlue onClick={() => setOpen(false)} data-testid="ragIndexCreateCancel">
+            <OutlineButtonBlue onClick={handleClose} data-testid="ragIndexCreateCancel">
               {t('common:cancel')}
             </OutlineButtonBlue>
             <BlueButton color="primary" type="submit" data-testid="ragIndexCreateSubmit">

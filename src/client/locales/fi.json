@@ -876,6 +876,7 @@
     "createIndexError": "Kokoelman luonti epäonnistui",
     "createIndexSuccess": "Kokoelman {{kokoelma}} luonti onnistui",
     "nameLabel": "Kokoelman nimi",
+    "nameTooShort": "Nimen on oltava vähintään {{min}} merkkiä pitkä",
     "allFilesProcessedSuccessfully": "Tiedostot ladattu",
     "retryFailedFiles": "Yritä uudestaan",
     "processingFailures": "Joidenkin tiedostojen lataus ei onnistunut",

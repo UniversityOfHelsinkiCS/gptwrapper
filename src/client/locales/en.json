@@ -875,6 +875,7 @@
     "createIndexError": "Failed to create collection",
     "createIndexSuccess": "Collection {{kokoelma}} created successfully",
     "nameLabel": "Collection name",
+    "nameTooShort": "Name must be at least {{min}} characters long",
     "allFilesProcessedSuccessfully": "Files processed",
     "retryFailedFiles": "Try again",
     "processingFailures": "Some files failed to process",
