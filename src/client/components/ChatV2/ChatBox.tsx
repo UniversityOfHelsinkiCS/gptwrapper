@@ -52,6 +52,32 @@ const skipLinkSx = {
   },
 }
 
+const useKeyboardFocus = () => {
+  const lastInputWasKeyboard = useRef(false)
+  const [keyboardFocused, setKeyboardFocused] = useState(false)
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!e.metaKey && !e.altKey && !e.ctrlKey) lastInputWasKeyboard.current = true
+    }
+    const onPointerDown = () => {
+      lastInputWasKeyboard.current = false
+    }
+    document.addEventListener('keydown', onKeyDown, true)
+    document.addEventListener('pointerdown', onPointerDown, true)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown, true)
+      document.removeEventListener('pointerdown', onPointerDown, true)
+    }
+  }, [])
+
+  return {
+    keyboardFocused,
+    onFocus: () => setKeyboardFocused(lastInputWasKeyboard.current),
+    onBlur: () => setKeyboardFocused(false),
+  }
+}
+
 /** What the chat box asks for while an option is picked in the open quiz: sending then answers the quiz with the text as the explanation. */
 export type QuizPrompt = 'reasoning' | 'unclear'
 
@@ -136,6 +162,7 @@ export const ChatBox = ({
 
   const attachmentChipRef = useRef<HTMLDivElement>(null)
   const focusAttachment = useRef(false)
+  const inputFocus = useKeyboardFocus()
 
   useEffect(() => {
     if (fileName && focusAttachment.current) {
@@ -248,7 +275,7 @@ export const ChatBox = ({
 
   return (
     <Box sx={{ mb: 1 }}>
-      <Box sx={{ mb: 0.75, px: 0.5, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
+      <Box sx={{ mb: 0.85, px: 0.5, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
         <ModelSelector currentModel={currentModel} setModel={setModel} isTokenLimitExceeded={isTokenLimitExceeded} isMobile={isMobile} />
         <UsageSelector userStatus={userStatus} />
       </Box>
@@ -261,6 +288,7 @@ export const ChatBox = ({
           padding: isMobile ? '0.2rem 0.2rem' : '0.5rem 1rem',
           backdropFilter: 'blur(5px)',
           boxShadow: 3,
+          ...(inputFocus.keyboardFocused && focusVisibleOutline),
         }}
       >
         {budgetResetsAt && (
@@ -359,6 +387,8 @@ export const ChatBox = ({
               multiline
               data-sentry-mask
               maxRows={25}
+              onFocus={inputFocus.onFocus}
+              onBlur={inputFocus.onBlur}
               sx={{ padding: '0.5rem' }}
               variant="standard"
               slotProps={{
