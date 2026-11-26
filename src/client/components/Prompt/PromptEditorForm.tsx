@@ -112,6 +112,7 @@ const BasicInfoSection = () => {
         </Typography>
         <TextField
           variant="filled"
+          aria-atomic="true"
           slotProps={{
             htmlInput: {
               'data-testid': 'student-instructions-input',
@@ -174,6 +175,7 @@ const ModelSettingsSection = ({ hideVisibilityToggle = false }: { hideVisibility
         <TextField
           variant="filled"
           label={t('prompt:promptModelSettings')}
+          aria-atomic="true"
           sx={{ '& textarea': monospaceStyle }}
           slotProps={{
             htmlInput: {
