@@ -135,12 +135,14 @@ const SideBar = ({
             <MyFilesButton user={user} collapsed />
           </Box>
         ) : (
-          // Only the conversation list scrolls; the top and the bottom buttons stay in place.
-          <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
+          // Only the conversation list scrolls; the top and the bottom buttons stay in place. On short screens the whole
+          // sidebar scrolls: the close button is placed in this box so that it scrolls with the rest and is never
+          // covered by the New conversation button (it reaches over the padding of narrow screens to the edge).
+          <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, position: 'relative' }}>
             <Box
               sx={{
                 position: 'absolute',
-                right: 0,
+                right: { xs: '-1.5rem', md: 0 },
                 display: 'flex',
                 alignItems: 'center',
                 gap: 1,
