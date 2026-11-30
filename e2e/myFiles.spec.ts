@@ -604,7 +604,6 @@ adminTest('notes written in one chat are read by the agent in a new chat, and ex
     await expect(page.getByTestId('output-files')).toHaveCount(0)
 
     await page.getByTestId('new-conversation-button').click()
-    await page.getByTestId('submit-confirm-reset').click()
     await expect(page.getByTestId('assistant-message')).toHaveCount(0)
 
     // The mock model lists Agent notes and reads its first file

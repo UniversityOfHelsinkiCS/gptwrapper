@@ -39,7 +39,6 @@ test.describe('Prompts', () => {
 
     // Clear chat
     await page.getByTestId('new-conversation-button').click()
-    await page.getByTestId('submit-confirm-reset').click()
     await expect(page.getByTestId('assistant-message')).not.toBeVisible()
 
     // Reload page to ensure prompt is saved

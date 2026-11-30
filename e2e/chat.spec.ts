@@ -57,7 +57,7 @@ testMatrix.forEach((testConfig) => {
         await expect(page.getByTestId('assistant-message').nth(2)).toContainText('settiä')
       })
 
-      test('Can empty conversation', async ({ page }) => {
+      test('New conversation opens an empty one without a dialog', async ({ page }) => {
         await useMockModel(page)
 
         await sendChatMessage(page, 'say minttujam')
@@ -73,10 +73,11 @@ testMatrix.forEach((testConfig) => {
         await expect(page.getByTestId('assistant-message').nth(1)).toContainText('minttujam2')
 
         await page.getByTestId('new-conversation-button').click()
-        await page.getByTestId('submit-confirm-reset').click()
 
         await expect(page.getByTestId('user-message')).not.toBeVisible()
         await expect(page.getByTestId('assistant-message')).not.toBeVisible()
+        await expect(page.getByRole('dialog')).toHaveCount(0)
+        await expect(page).toHaveURL(/\?new$/)
       })
 
       test('Can save as email', async ({ page }) => {

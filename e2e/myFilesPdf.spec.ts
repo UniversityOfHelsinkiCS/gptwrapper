@@ -337,7 +337,6 @@ adminTest('the open PDF and its page are remembered over a reload and a chat res
     await expect(page.getByTestId('assistant-message')).toContainText('hello')
     await expect(page.getByTestId('assistant-message')).not.toContainText('mock endpoint')
     await page.getByTestId('new-conversation-button').click()
-    await page.getByTestId('submit-confirm-reset').click()
     await expect(page.getByTestId('assistant-message')).toHaveCount(0)
     await expect(viewer.getByTestId('file-viewer-pdf-page')).toHaveText('Page 8 / 12')
 

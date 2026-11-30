@@ -248,3 +248,61 @@ describe('ChatStream v4 events', () => {
     expect(onComplete).toHaveBeenCalledWith({ message: expect.objectContaining({ parts: [{ type: 'text', text: 'partial' }], error: 'content_filter' }) })
   })
 })
+
+describe('detachStream', () => {
+  test('clears the streaming state at once and hands the finished answer to onComplete as detached', async () => {
+    const onComplete = vi.fn()
+    const onText = vi.fn()
+    const onError = vi.fn()
+    const { result } = renderHook(() => useChatStream({ onComplete, onError, onText }))
+    const controller = new TypedAbortController<StreamAbortReason>()
+    result.current.streamControllerRef.current = controller
+
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    async function* events() {
+      yield { type: 'text.delta' as const, path: [], text: 'Hel' }
+      await gate
+      // Arrives after the switch
+      yield { type: 'text.delta' as const, path: [], text: 'lo' }
+      throw makeAbortError()
+    }
+
+    let done!: Promise<void>
+    await act(async () => {
+      done = result.current.processStream(events(), generationInfo, undefined, controller)
+    })
+    expect(result.current.streamingParts).toEqual([{ type: 'text', text: 'Hel' }])
+
+    act(() => result.current.detachStream())
+    expect(controller.signal.reason).toBe('conversation_switched')
+    expect(result.current.streamControllerRef.current).toBeNull()
+    expect(result.current.isStreaming).toBe(false)
+    expect(result.current.streamingParts).toEqual([])
+    expect(result.current.isDetached(controller)).toBe(true)
+
+    await act(async () => {
+      release()
+      await done
+    })
+    expect(onText).toHaveBeenCalledTimes(1)
+    expect(onError).not.toHaveBeenCalled()
+    expect(result.current.streamingParts).toEqual([])
+    expect(onComplete).toHaveBeenCalledExactlyOnceWith({
+      message: { role: 'assistant', parts: [{ type: 'text', text: 'Hello' }], error: undefined, generationInfo },
+      detached: true,
+    })
+  })
+
+  test('a detached run with nothing to keep does not complete', async () => {
+    const onComplete = vi.fn()
+    const { result } = renderHook(() => useChatStream({ onComplete, onError: vi.fn(), onText: vi.fn() }))
+    const controller = new TypedAbortController<StreamAbortReason>()
+    result.current.streamControllerRef.current = controller
+    act(() => result.current.detachStream())
+
+    await act(() => result.current.processStream(makeErrorStream(makeAbortError()), generationInfo, undefined, controller))
+    expect(onComplete).not.toHaveBeenCalled()
+    expect(result.current.generationInfo).toBeUndefined()
+  })
+})

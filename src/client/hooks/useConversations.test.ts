@@ -138,4 +138,13 @@ describe('useConversationMessages', () => {
     })
     expect(result.current[0]).toEqual([user('Hello')])
   })
+
+  test('without an id there are no messages and nothing is saved', () => {
+    const save = vi.spyOn(conversationStore, 'saveMessages')
+    const { result } = renderHook(() => useConversationMessages(null))
+    expect(result.current[0]).toEqual([])
+    act(() => result.current[1]([user('Hello')]))
+    expect(save).not.toHaveBeenCalled()
+    save.mockRestore()
+  })
 })
