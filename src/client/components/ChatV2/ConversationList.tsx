@@ -1,4 +1,4 @@
-import { type RefObject, useId, useMemo, useRef, useState } from 'react'
+import { type RefObject, useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   Box,
   Button,
@@ -23,10 +23,14 @@ import { useConversations } from '../../hooks/useConversations'
 import useUserCourses from '../../hooks/useUserCourses'
 import { type ConversationMeta, conversationStore, GENERAL_COURSE_ID } from '../../util/conversations/conversationStore'
 import { trackFeatureEvent } from '../../util/featureEvents'
+import { announceToScreenReader } from '../common/accessibility/SnackbarAnnouncer'
 import { enqueueSnackbar } from '../common/Snackbar'
 import { CONVERSATION_GROUP_PAGE_SIZE, type ConversationGroupKey, filterConversations, groupConversations } from './conversationListGroups'
 import { CONVERSATION_PARAM } from './useConversationRoute'
 import { SectionLabel } from './general/SectionLabel'
+
+/** The number of matches is announced once the user has stopped typing in the filter for this long. */
+export const FILTER_ANNOUNCE_DELAY_MS = 600
 
 /** The filter field is shown when there are more conversations than this. */
 export const CONVERSATION_FILTER_THRESHOLD = 10
@@ -103,6 +107,17 @@ const ConversationList = ({ openConversationId, streamingConversationId, onPick,
   const query = showFilter ? filter : ''
   const filtered = filterConversations(conversations, query, courseLabel)
   const groups = groupConversations(filtered, Date.now())
+
+  // The filter changes the list, which is not where focus is: screen readers hear the number of matches.
+  const matchCount = filtered.length
+  useEffect(() => {
+    if (!query.trim()) return
+    const timer = setTimeout(
+      () => announceToScreenReader(matchCount === 0 ? t('conversations:noMatches') : t('conversations:filterResults', { count: matchCount })),
+      FILTER_ANNOUNCE_DELAY_MS,
+    )
+    return () => clearTimeout(timer)
+  }, [query, matchCount])
 
   // Focus goes back to where the user was once a dialog has closed (the dialogs do not restore it themselves, since
   // a deleted row's menu button is gone).

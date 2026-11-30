@@ -1229,6 +1229,7 @@
     "filter": "Filtrera konversationer",
     "empty": "Inga konversationer ännu",
     "noMatches": "Inga matchande konversationer",
+    "filterResults": "Matchande konversationer: {{count}}",
     "groups": {
       "today": "I dag",
       "yesterday": "I går",

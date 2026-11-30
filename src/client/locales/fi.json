@@ -1253,6 +1253,7 @@
     "filter": "Suodata keskusteluja",
     "empty": "Ei vielä keskusteluja",
     "noMatches": "Ei hakua vastaavia keskusteluja",
+    "filterResults": "Löytyneitä keskusteluja: {{count}}",
     "groups": {
       "today": "Tänään",
       "yesterday": "Eilen",

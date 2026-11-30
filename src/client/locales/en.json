@@ -1254,6 +1254,7 @@
     "filter": "Filter conversations",
     "empty": "No conversations yet",
     "noMatches": "No matching conversations",
+    "filterResults": "Matching conversations: {{count}}",
     "groups": {
       "today": "Today",
       "yesterday": "Yesterday",
