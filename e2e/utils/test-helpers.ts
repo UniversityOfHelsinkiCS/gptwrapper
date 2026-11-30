@@ -40,3 +40,47 @@ export const closeSnackbars = async (page: Page) => {
   for (const button of await closeNotification.all()) await button.click()
   await expect(closeNotification).toHaveCount(0)
 }
+
+export type SeededConversation = {
+  id: string
+  courseId: string
+  title: string
+  courseName?: string
+  model?: string
+  /** How long ago it was last updated, in minutes. */
+  minutesAgo?: number
+}
+
+/**
+ * Saves conversations in this browser as the conversation history stores them (all in localStorage), each with a
+ * question and an answer: `question of <title>` / `answer of <title>`. The page must be on the app's origin; the app
+ * reads them on its next load.
+ */
+export const seedConversations = async (page: Page, conversations: SeededConversation[]) => {
+  await page.evaluate((conversations) => {
+    const now = Date.now()
+    const entries = conversations.map(({ id, courseId, title, courseName, model = 'mock', minutesAgo = 0 }) => ({
+      id,
+      courseId,
+      courseName,
+      title,
+      titleSource: 'user',
+      createdAt: now - minutesAgo * 60_000,
+      updatedAt: now - minutesAgo * 60_000,
+      model,
+      attachedFolders: [],
+      tier: 'hot',
+    }))
+    localStorage.setItem('chat-conversations', JSON.stringify({ version: 1, entries, tombstones: [] }))
+    for (const { id, title } of conversations) {
+      const messages = [
+        { role: 'user', content: `question of ${title}` },
+        { role: 'assistant', parts: [{ type: 'text', text: `answer of ${title}` }] },
+      ]
+      localStorage.setItem(`chat-conversation-${id}`, JSON.stringify({ value: messages, messagesVersion: 2 }))
+    }
+  }, conversations)
+}
+
+/** A conversation id for seeding, `n` < 4096. */
+export const seededConversationId = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, '0')}`

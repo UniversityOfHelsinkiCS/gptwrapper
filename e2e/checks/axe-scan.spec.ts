@@ -5,7 +5,7 @@ import { expect, type Page } from '@playwright/test'
 import { makeTextPdf } from '../../src/test/pdfFixtures'
 import { studentTest as test, teacherTest, adminTest } from '../fixtures'
 import { scan, writeAxeReport } from '../axe/axe_utils'
-import { acceptDisclaimer, closeSendPreference, sendChatMessage, useMockModel } from '../utils/test-helpers'
+import { acceptDisclaimer, closeSendPreference, seedConversations, seededConversationId, sendChatMessage, useMockModel } from '../utils/test-helpers'
 
 test.describe('axe wcag scan for global menu', () => {
   test.afterAll(writeAxeReport)
@@ -258,6 +258,84 @@ test.describe('axe wcag scan for chat', () => {
     await expect(popover).toBeHidden()
     await expect(pill).toBeFocused()
     await page.mouse.move(0, 0)
+    await scan(page, testInfo.title)
+  })
+})
+
+test.describe('axe wcag scan for the conversation list', () => {
+  test.afterAll(writeAxeReport)
+
+  // Twelve conversations (the filter shows with more than ten), some of another course (with a course chip), the
+  // first one open.
+  const openSeeded = async (page: Page) => {
+    await page.goto('/test-course-course-id')
+    await acceptDisclaimer(page)
+    await seedConversations(
+      page,
+      Array.from({ length: 12 }, (_, i) => ({
+        id: seededConversationId(i + 1),
+        courseId: i % 4 === 3 ? 'general' : 'test-course-course-id',
+        title: `Seeded conversation ${i + 1}`,
+        minutesAgo: i * 60 * 24,
+      })),
+    )
+    await page.goto(`/test-course-course-id?conversation=${seededConversationId(1)}`)
+    await expect(page.getByTestId('assistant-message')).toContainText('answer of Seeded conversation 1')
+    const list = page.getByTestId('conversation-list')
+    await expect(list.getByTestId('conversation-row')).toHaveCount(12)
+    return list
+  }
+
+  const row = (page: Page, title: string) => page.getByTestId('conversation-list').getByTestId('conversation-row').filter({ hasText: title })
+
+  test('scan the conversation list with the filter, groups and course chips', async ({ page }, testInfo) => {
+    const list = await openSeeded(page)
+    await expect(list.getByTestId('conversation-course-chip').first()).toBeVisible()
+    await page.getByTestId('conversation-list-filter').fill('seeded conversation 1')
+    await expect(list.getByTestId('conversation-row')).toHaveCount(4)
+    await page.mouse.move(0, 0)
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+    await scan(page, testInfo.title)
+  })
+
+  test("scan the conversation list with a conversation's menu open", async ({ page }, testInfo) => {
+    await openSeeded(page)
+    await row(page, 'Seeded conversation 2').getByTestId('conversation-menu-button').click()
+    await expect(page.getByRole('menu')).toBeVisible()
+    await expect(page.getByTestId('conversation-rename')).toBeVisible()
+    // The open menu is a popover, which MUI renders in a portal outside every landmark (the rest of the page is
+    // aria-hidden meanwhile): everything else is checked.
+    await scan(page, testInfo.title, { disabledRules: ['region'] })
+  })
+
+  test('scan the rename conversation dialog', async ({ page }, testInfo) => {
+    await openSeeded(page)
+    await row(page, 'Seeded conversation 2').getByTestId('conversation-menu-button').click()
+    await page.getByTestId('conversation-rename').click()
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await expect(page.getByTestId('conversation-rename-input')).toHaveValue('Seeded conversation 2')
+    await scan(page, testInfo.title)
+  })
+
+  test('scan the delete conversation confirmation', async ({ page }, testInfo) => {
+    await openSeeded(page)
+    await row(page, 'Seeded conversation 2').getByTestId('conversation-menu-button').click()
+    await page.getByTestId('conversation-delete').click()
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await expect(page.getByRole('dialog')).toContainText('Seeded conversation 2')
+    await expect(page.getByTestId('conversation-delete-confirm')).toBeVisible()
+    await scan(page, testInfo.title)
+  })
+
+  test('scan the confirmation of deleting all conversations in the settings', async ({ page }, testInfo) => {
+    await openSeeded(page)
+    await page.getByTestId('global-menu-button').click()
+    await page.getByTestId('open-global-settings-button').click()
+    const section = page.getByRole('region', { name: 'Conversations' })
+    await section.getByTestId('conversations-settings-delete-all').click()
+    const confirm = page.getByRole('dialog', { name: 'Delete all conversations?' })
+    await expect(confirm).toContainText('12 in total')
+    await expect(page.locator('#basic-menu')).toHaveCount(0)
     await scan(page, testInfo.title)
   })
 })

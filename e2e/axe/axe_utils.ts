@@ -29,12 +29,19 @@ async function waitForAnimations(page: Page) {
   )
 }
 
-export async function scan(page: Page, state: string) {
+/**
+ * `disabledRules`: rules left out of this one scan. Only for a known, explained case, such as `region` for an open
+ * popover menu, which MUI renders in a portal outside every landmark.
+ */
+export async function scan(page: Page, state: string, { disabledRules = [] }: { disabledRules?: string[] } = {}) {
   await waitForAnimations(page)
 
   const builder = new AxeBuilder({ page }).options({
     runOnly: { type: 'tag', values: AXE_CONFIG.wcagTags },
-    rules: Object.fromEntries(AXE_CONFIG.extraRules.map((id) => [id, { enabled: true }])),
+    rules: {
+      ...Object.fromEntries(AXE_CONFIG.extraRules.map((id) => [id, { enabled: true }])),
+      ...Object.fromEntries(disabledRules.map((id) => [id, { enabled: false }])),
+    },
   })
   for (const selector of AXE_CONFIG.exclude) {
     builder.exclude(selector)

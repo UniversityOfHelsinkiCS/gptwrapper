@@ -1,7 +1,15 @@
 import { readFileSync } from 'node:fs'
 import { expect } from '@playwright/test'
 import { strFromU8, unzipSync } from 'fflate'
-import { acceptDisclaimer, closeSendPreference, closeSnackbars, sendChatMessage, useMockModel } from './utils/test-helpers'
+import {
+  acceptDisclaimer,
+  closeSendPreference,
+  closeSnackbars,
+  seedConversations,
+  seededConversationId,
+  sendChatMessage,
+  useMockModel,
+} from './utils/test-helpers'
 import { adminTest, studentTest } from './fixtures'
 
 const conversationUrl = /\?conversation=[0-9a-f-]{36}$/
@@ -17,7 +25,7 @@ for (const [role, roleTest] of [
       await useMockModel(page)
     })
 
-    roleTest('a conversation stays over a reload, New starts an empty one and the bare URL reopens the last one', async ({ page }) => {
+    roleTest('a conversation stays over a reload', async ({ page }) => {
       await sendChatMessage(page, 'say first conversation')
       await closeSendPreference(page)
       await expect(page.getByTestId('assistant-message')).toContainText('first conversation')
@@ -27,6 +35,14 @@ for (const [role, roleTest] of [
       await page.reload()
       await expect(page.getByTestId('assistant-message')).toContainText('first conversation')
       await expect(page).toHaveURL(firstUrl)
+    })
+
+    roleTest('New starts an empty conversation, also over a reload, and Back returns to the previous one', async ({ page }) => {
+      await sendChatMessage(page, 'say first conversation')
+      await closeSendPreference(page)
+      await expect(page.getByTestId('assistant-message')).toContainText('first conversation')
+      await expect(page).toHaveURL(conversationUrl)
+      const firstUrl = page.url()
 
       await page.getByTestId('new-conversation-button').click()
       await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -42,21 +58,29 @@ for (const [role, roleTest] of [
       await expect(page.getByTestId('assistant-message')).toContainText('second conversation')
       await expect(page).toHaveURL(conversationUrl)
       expect(page.url()).not.toBe(firstUrl)
-      const secondUrl = page.url()
 
-      // Back returns to the first conversation
       await page.goBack()
       await expect(page).toHaveURL(firstUrl)
       await expect(page.getByTestId('assistant-message')).toContainText('first conversation')
+    })
 
-      // The bare URL opens the conversation last open in the course
+    roleTest('the bare URL reopens the conversation last open in the course', async ({ page }) => {
+      const [first, second] = [seededConversationId(1), seededConversationId(2)]
+      await seedConversations(page, [
+        { id: first, courseId: 'test-course-course-id', title: 'First', minutesAgo: 2 },
+        { id: second, courseId: 'test-course-course-id', title: 'Second', minutesAgo: 1 },
+      ])
+
+      await page.goto(`/test-course-course-id?conversation=${first}`)
+      await expect(page.getByTestId('assistant-message')).toContainText('answer of First')
       await page.goto('/test-course-course-id')
-      await expect(page).toHaveURL(firstUrl)
-      await expect(page.getByTestId('assistant-message')).toContainText('first conversation')
-      await page.goto(secondUrl)
-      await expect(page.getByTestId('assistant-message')).toContainText('second conversation')
+      await expect(page).toHaveURL(`/test-course-course-id?conversation=${first}`)
+      await expect(page.getByTestId('assistant-message')).toContainText('answer of First')
+
+      await page.goto(`/test-course-course-id?conversation=${second}`)
+      await expect(page.getByTestId('assistant-message')).toContainText('answer of Second')
       await page.goto('/test-course-course-id')
-      await expect(page).toHaveURL(secondUrl)
+      await expect(page).toHaveURL(`/test-course-course-id?conversation=${second}`)
     })
 
     roleTest('New conversation while streaming keeps the answer so far in the conversation it belongs to', async ({ page }) => {
@@ -161,6 +185,10 @@ adminTest('embedded mode keeps one conversation and asks before clearing it', as
   await closeSendPreference(page)
   await expect(page.getByTestId('assistant-message')).toContainText('embedded hello')
   await expect(page).not.toHaveURL(/conversation=/)
+  // No history: no list, nothing in the conversation store
+  await expect(page.getByTestId('conversation-list')).toHaveCount(0)
+  await expect(page.getByTestId('conversations-open-button')).toHaveCount(0)
+  expect(await page.evaluate(() => localStorage.getItem('chat-conversations'))).toBeNull()
 
   await page.reload()
   await expect(page.getByTestId('assistant-message')).toContainText('embedded hello')
@@ -169,6 +197,74 @@ adminTest('embedded mode keeps one conversation and asks before clearing it', as
   await page.getByTestId('submit-confirm-reset').click()
   await expect(page.getByTestId('assistant-message')).toHaveCount(0)
   await expect(page).not.toHaveURL(/conversation=|new/)
+})
+
+studentTest('the conversations saved before the history are moved into it once, and open from the list across courses', async ({ page }) => {
+  // Saved by the app before the conversation history: one conversation per course (the general chat's under
+  // `course-general`), old message format. Written before the app starts, on the first load only.
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('seeded-old-conversations')) return
+    sessionStorage.setItem('seeded-old-conversations', '1')
+    const state = (value: unknown) => JSON.stringify({ value })
+    localStorage.setItem('model-v2', state('mock'))
+    localStorage.setItem(
+      'course-test-course-course-id-chat-messages',
+      state([
+        { role: 'user', content: 'old course question' },
+        {
+          role: 'assistant',
+          content: 'old **course** answer',
+          toolCalls: {},
+          generationInfo: { model: 'mock', temperature: 0.5, promptInfo: { type: 'custom', systemMessage: '' } },
+        },
+      ]),
+    )
+    localStorage.setItem('course-test-course-course-id-chat-model-temperature', state(0.5))
+    localStorage.setItem(
+      'course-general-chat-messages',
+      state([
+        { role: 'user', content: 'old general question' },
+        { role: 'assistant', content: 'old general answer' },
+      ]),
+    )
+  })
+
+  await page.goto('/test-course-course-id')
+  await acceptDisclaimer(page)
+
+  // The course's old conversation is the one open in the course
+  await expect(page).toHaveURL(conversationUrl)
+  await expect(page.getByTestId('user-message')).toContainText('old course question')
+  await expect(page.getByTestId('assistant-message')).toContainText('old course answer')
+  const rows = page.getByTestId('conversation-list').getByTestId('conversation-row')
+  await expect(rows).toHaveCount(2)
+  const generalRow = rows.filter({ hasText: 'old general question' })
+  await expect(generalRow.getByTestId('conversation-course-chip')).toHaveText('General chat')
+  expect(
+    await page.evaluate(() => [
+      localStorage.getItem('course-test-course-course-id-chat-messages'),
+      localStorage.getItem('course-general-chat-messages'),
+      localStorage.getItem('course-test-course-course-id-chat-model-temperature'),
+      localStorage.getItem('chat-conversations-migrated'),
+    ]),
+  ).toEqual([null, null, null, '1'])
+
+  // Only once: nothing is added over a reload
+  await page.reload()
+  await expect(page.getByTestId('assistant-message')).toContainText('old course answer')
+  await expect(rows).toHaveCount(2)
+
+  // A conversation of another course opens in its own course, where it can be continued
+  await generalRow.getByTestId('conversation-link').click()
+  await expect(page).toHaveURL(/\/general\?conversation=[0-9a-f-]{36}$/)
+  await expect(page.getByTestId('assistant-message')).toContainText('old general answer')
+  await expect(generalRow.getByTestId('conversation-link')).toHaveAttribute('aria-current', 'page')
+  await expect(rows.filter({ hasText: 'old course question' }).getByTestId('conversation-course-chip')).toHaveCount(1)
+  await useMockModel(page)
+  await sendChatMessage(page, 'say continued in general')
+  await closeSendPreference(page)
+  await expect(page.getByTestId('assistant-message').nth(1)).toContainText('continued in general')
+  await expect(rows).toHaveCount(2)
 })
 
 studentTest('the sidebar lists the conversations: switch, rename and delete', async ({ page }) => {
@@ -593,4 +689,32 @@ studentTest('a conversation of a course that can no longer be used opens read-on
   await page.goto('/example-course-id')
   await expect(page.getByTestId('chat-expired-view')).toBeVisible()
   await expect(view).toHaveCount(0)
+})
+
+studentTest('switching conversations opens the other one from the top, like loading the page', async ({ page }) => {
+  await page.goto('/test-course-course-id')
+  await acceptDisclaimer(page)
+  const ids = [seededConversationId(1), seededConversationId(2)]
+  await seedConversations(page, [
+    { id: ids[0], courseId: 'test-course-course-id', title: 'Long one', minutesAgo: 1 },
+    { id: ids[1], courseId: 'test-course-course-id', title: 'Long two', minutesAgo: 2 },
+  ])
+  // Long answers, so that the page scrolls
+  await page.evaluate((ids) => {
+    for (const id of ids) {
+      const messages = Array.from({ length: 20 }, (_, i) =>
+        i % 2 ? { role: 'assistant', parts: [{ type: 'text', text: `answer ${i} ${'lorem ipsum '.repeat(80)}` }] } : { role: 'user', content: `question ${i}` },
+      )
+      localStorage.setItem(`chat-conversation-${id}`, JSON.stringify({ value: messages, messagesVersion: 2 }))
+    }
+  }, ids)
+  await page.goto(`/test-course-course-id?conversation=${ids[0]}`)
+  await expect(page.getByTestId('assistant-message').first()).toBeVisible()
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+
+  await page.mouse.wheel(0, 3000)
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+  await page.getByTestId('conversation-list').getByTestId('conversation-row').filter({ hasText: 'Long two' }).getByTestId('conversation-link').click()
+  await expect(page).toHaveURL(`/test-course-course-id?conversation=${ids[1]}`)
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
 })
