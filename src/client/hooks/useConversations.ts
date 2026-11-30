@@ -32,8 +32,6 @@ export type ConversationMessagesStatus = 'ready' | 'loading' | 'failed'
 type MessagesState = {
   id: string | null
   messages: ClientChatMessage[]
-  /** The messages as they were read from the store; they are not written back. */
-  loaded: ClientChatMessage[]
   status: ConversationMessagesStatus
 }
 
@@ -41,9 +39,8 @@ const NO_MESSAGES: ClientChatMessage[] = []
 
 const loadState = (id: string | null): MessagesState => {
   const hot = id ? conversationStore.readHotMessages(id) : NO_MESSAGES
-  if (hot === null) return { id, messages: NO_MESSAGES, loaded: NO_MESSAGES, status: 'loading' }
-  const messages = hot.length ? hot : NO_MESSAGES
-  return { id, messages, loaded: messages, status: 'ready' }
+  if (hot === null) return { id, messages: NO_MESSAGES, status: 'loading' }
+  return { id, messages: hot.length ? hot : NO_MESSAGES, status: 'ready' }
 }
 
 type Options = {
@@ -75,6 +72,16 @@ export const useConversationMessages = (
     setState(current)
   }
 
+  // What the setters of the open conversation build on: the state as last set, also when it has not been rendered yet.
+  // The setters save right away instead of after rendering, because an update rendered together with a switch to
+  // another conversation (an answer that finishes as the user navigates) is never committed, so it would be lost.
+  const latest = useRef(current)
+  const rendered = useRef(current)
+  if (rendered.current !== current) {
+    rendered.current = current
+    latest.current = current
+  }
+
   // Which conversation is shown, for setters made for an earlier one. Set while rendering so that it is right
   // from the moment the new id is rendered.
   const openId = useRef(id)
@@ -89,14 +96,12 @@ export const useConversationMessages = (
   }, [id])
 
   useEffect(() => {
-    if (!state.id) return
-    if (state.status === 'ready' && state.messages !== state.loaded) conversationStore.saveMessages(state.id, state.messages)
-    if (state.status !== 'loading') return
+    if (!state.id || state.status !== 'loading') return
     const loadingId = state.id
     const settle = (next: (prev: MessagesState) => MessagesState) =>
       setState((prev) => (prev.id === loadingId && prev.status === 'loading' ? next(prev) : prev))
     conversationStore.openMessages(loadingId).then(
-      (messages) => settle(() => ({ id: loadingId, messages, loaded: messages, status: 'ready' })),
+      (messages) => settle(() => ({ id: loadingId, messages, status: 'ready' })),
       () => settle((prev) => ({ ...prev, status: 'failed' })),
     )
   }, [state])
@@ -121,11 +126,13 @@ export const useConversationMessages = (
         else void conversationStore.loadMessages(id).then(save, () => {})
         return
       }
-      setState((prev) => {
-        if (prev.id !== id || prev.status !== 'ready') return prev
-        const messages = typeof action === 'function' ? action(prev.messages) : action
-        return messages === prev.messages ? prev : { ...prev, messages }
-      })
+      const prev = latest.current
+      if (!id || prev.id !== id || prev.status !== 'ready') return
+      const messages = typeof action === 'function' ? action(prev.messages) : action
+      if (messages === prev.messages) return
+      latest.current = { ...prev, messages }
+      conversationStore.saveMessages(id, messages)
+      setState(latest.current)
     },
     [id],
   )
