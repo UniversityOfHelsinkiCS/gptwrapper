@@ -74,34 +74,68 @@ const requestPersistenceOnce = async () => {
 
 interface FolderGroup {
   name: string
+  /** Full path from the My files root, e.g. `Course/week1`. */
+  path: string
   reserved: boolean
+  /** The files directly in this folder. */
   files: MyFilesEntry[]
+  subfolders: FolderGroup[]
+  /** Files in this folder and all its subfolders. */
+  fileCount: number
+  /** Bytes in this folder and all its subfolders. */
   size: number
 }
 
 /** The app's own folders, in the order they are shown: single added files first, then the folders the assistant fills. */
 const DEFAULT_FOLDERS: readonly string[] = [DEFAULT_FOLDER, ...RESERVED_FOLDERS]
 
+const newGroup = (path: string): FolderGroup => ({
+  name: baseName(path),
+  path,
+  reserved: isReservedPath(path),
+  files: [],
+  subfolders: [],
+  fileCount: 0,
+  size: 0,
+})
+
 const groupEntries = (entries: MyFilesEntry[]) => {
-  const folders = new Map<string, FolderGroup>()
+  const groups = new Map<string, FolderGroup>()
+  const top: FolderGroup[] = []
+  /** The group for a folder path, created with its parents as needed. */
+  const groupFor = (path: string): FolderGroup => {
+    const existing = groups.get(path)
+    if (existing) return existing
+    const group = newGroup(path)
+    groups.set(path, group)
+    const parent = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : null
+    if (parent === null) top.push(group)
+    else groupFor(parent).subfolders.push(group)
+    return group
+  }
   const rootFiles: MyFilesEntry[] = []
   for (const entry of entries) {
-    const [top, ...rest] = entry.path.split('/')
-    if (!rest.length) {
-      if (entry.kind === 'file') rootFiles.push(entry)
-      else if (!folders.has(top)) folders.set(top, { name: top, reserved: isReservedPath(top), files: [], size: 0 })
+    if (entry.kind === 'directory') {
+      groupFor(entry.path)
       continue
     }
-    const group = folders.get(top) ?? { name: top, reserved: isReservedPath(top), files: [], size: 0 }
-    folders.set(top, group)
-    if (entry.kind === 'file') {
-      group.files.push(entry)
+    const slash = entry.path.lastIndexOf('/')
+    if (slash === -1) {
+      rootFiles.push(entry)
+      continue
+    }
+    groupFor(entry.path.slice(0, slash)).files.push(entry)
+    // Counts and sizes include everything below, so each folder on the way up gets the file.
+    for (let path = entry.path.slice(0, slash); ; path = path.slice(0, path.lastIndexOf('/'))) {
+      const group = groupFor(path)
+      group.fileCount++
       group.size += entry.size
+      if (!path.includes('/')) break
     }
   }
-  const all = [...folders.values()]
-  const userFolders = all.filter((folder) => !DEFAULT_FOLDERS.includes(folder.name)).sort((a, b) => a.name.localeCompare(b.name))
-  const defaultFolders = all
+  for (const group of groups.values()) group.subfolders.sort((a, b) => a.name.localeCompare(b.name))
+  const userFolders = top.filter((folder) => !DEFAULT_FOLDERS.includes(folder.name)).sort((a, b) => a.name.localeCompare(b.name))
+  const defaultFolders = top
     .filter((folder) => DEFAULT_FOLDERS.includes(folder.name))
     .sort((a, b) => DEFAULT_FOLDERS.indexOf(a.name) - DEFAULT_FOLDERS.indexOf(b.name))
   return { userFolders, defaultFolders, rootFiles }
@@ -235,6 +269,80 @@ const NoteText = ({ store, path }: { store: MyFilesStore; path: string }) => {
   )
 }
 
+/** A folder's toggle row: a button that expands it, or plain text when there is nothing in it. */
+const FolderToggle = ({
+  folder,
+  name,
+  open,
+  onToggle,
+  contentId,
+}: {
+  folder: FolderGroup
+  name: string
+  open: boolean
+  onToggle: () => void
+  contentId: string
+}) => {
+  const { t, i18n } = useTranslation()
+  const label = (
+    <>
+      <FolderOutlined fontSize="small" aria-hidden />
+      <Box component="span" sx={{ fontWeight: 'bold', wordBreak: 'break-word' }}>
+        {name}
+      </Box>
+      <Box component="span" sx={{ color: 'text.secondary', fontSize: '0.875rem' }}>
+        {t('myFiles:folderSummary', { files: folder.fileCount, size: formatBytes(folder.size, i18n.language) })}
+      </Box>
+    </>
+  )
+  // An empty folder has nothing to expand, so it is plain text rather than a button.
+  if (!folder.files.length && !folder.subfolders.length) return <Box sx={rowSx}>{label}</Box>
+  return (
+    <ButtonBase
+      aria-expanded={open}
+      aria-controls={open ? contentId : undefined}
+      onClick={onToggle}
+      sx={{ ...rowSx, '&:hover': { backgroundColor: 'action.hover' }, ...focusIndicatorStyle() }}
+    >
+      {label}
+      <ExpandMore fontSize="small" aria-hidden sx={{ ml: 'auto', transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
+    </ButtonBase>
+  )
+}
+
+interface FolderContentsProps {
+  statuses: Map<string, FileStatus>
+  actions?: (file: MyFilesEntry) => ReactNode
+  details?: (file: MyFilesEntry) => ReactNode
+}
+
+/** An opened folder: its subfolders, each openable in turn, then the files directly in it. */
+const FolderContents = ({ folder, label, id, ...props }: FolderContentsProps & { folder: FolderGroup; label: string; id: string }) => (
+  <Box id={id} sx={{ pl: 4, pb: 1 }}>
+    {folder.subfolders.length > 0 && (
+      <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+        {folder.subfolders.map((subfolder) => (
+          <SubfolderItem key={subfolder.path} folder={subfolder} {...props} />
+        ))}
+      </Box>
+    )}
+    {folder.files.length > 0 && (
+      <FileTable files={folder.files} stripPrefix={folder.path} statuses={props.statuses} label={label} actions={props.actions} details={props.details} />
+    )}
+  </Box>
+)
+
+const SubfolderItem = ({ folder, ...props }: FolderContentsProps & { folder: FolderGroup }) => {
+  const [open, setOpen] = useState(false)
+  const contentId = useId()
+  return (
+    <Box component="li" data-testid="my-files-subfolder" data-folder={folder.path}>
+      <FolderToggle folder={folder} name={folder.name} open={open} onToggle={() => setOpen((value) => !value)} contentId={contentId} />
+      {open && <FolderContents folder={folder} label={folder.path} id={contentId} {...props} />}
+    </Box>
+  )
+}
+
 const FolderItem = ({
   folder,
   statuses,
@@ -257,7 +365,7 @@ const FolderItem = ({
   /** Opens a file in the viewer; not given when the viewer is not available. */
   onOpenFile?: (path: string) => void
 }) => {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [viewing, setViewing] = useState<string[]>([])
   const isOutputs = folder.name === OUTPUTS_FOLDER
@@ -302,37 +410,13 @@ const FolderItem = ({
   const actions = withOpenAction(t, folderActions, onOpenFile)
   const details = isNotes ? (file: MyFilesEntry) => (viewing.includes(file.path) ? <NoteText store={store} path={file.path} /> : null) : undefined
   const contentId = useId()
-  const hasFiles = folder.files.length > 0
+  const hasFiles = folder.fileCount > 0
   const name = folderLabel(t, folder.name)
-  const label = (
-    <>
-      <FolderOutlined fontSize="small" aria-hidden />
-      <Box component="span" sx={{ fontWeight: 'bold', wordBreak: 'break-word' }}>
-        {name}
-      </Box>
-      <Box component="span" sx={{ color: 'text.secondary', fontSize: '0.875rem' }}>
-        {t('myFiles:folderSummary', { files: folder.files.length, size: formatBytes(folder.size, i18n.language) })}
-      </Box>
-    </>
-  )
 
   return (
     <Box component="li" data-testid="my-files-folder" data-folder={folder.name} sx={{ borderBottom: '1px solid', borderColor: 'divider', py: 0.5 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        {hasFiles ? (
-          <ButtonBase
-            aria-expanded={open}
-            aria-controls={open ? contentId : undefined}
-            onClick={() => setOpen((value) => !value)}
-            sx={{ ...rowSx, '&:hover': { backgroundColor: 'action.hover' }, ...focusIndicatorStyle() }}
-          >
-            {label}
-            <ExpandMore fontSize="small" aria-hidden sx={{ ml: 'auto', transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
-          </ButtonBase>
-        ) : (
-          // An empty folder has nothing to expand, so it is plain text rather than a button.
-          <Box sx={rowSx}>{label}</Box>
-        )}
+        <FolderToggle folder={folder} name={name} open={open} onToggle={() => setOpen((value) => !value)} contentId={contentId} />
         {folder.reserved || folder.name === DEFAULT_FOLDER ? (
           <Typography variant="body2" color="text.secondary" sx={{ px: 1 }}>
             {t(folder.reserved ? 'myFiles:reserved' : 'myFiles:defaultFolderHint')}
@@ -353,11 +437,7 @@ const FolderItem = ({
           </Button>
         </Box>
       )}
-      {open && hasFiles && (
-        <Box id={contentId} sx={{ pl: 4, pb: 1 }}>
-          <FileTable files={folder.files} stripPrefix={folder.name} statuses={statuses} label={name} actions={actions} details={details} />
-        </Box>
-      )}
+      {open && <FolderContents folder={folder} label={name} id={contentId} statuses={statuses} actions={actions} details={details} />}
     </Box>
   )
 }
@@ -542,7 +622,7 @@ const MyFilesContent = ({ store, onOpenFile }: { store: MyFilesStore; onOpenFile
 
   const { userFolders, defaultFolders, rootFiles } = useMemo(() => groupEntries(entries ?? []), [entries])
   const statuses = useMemo(() => resultStatuses(result), [result])
-  const hasUserFiles = userFolders.length > 0 || defaultFolders.some((folder) => folder.files.length) || rootFiles.length > 0
+  const hasUserFiles = userFolders.length > 0 || defaultFolders.some((folder) => folder.fileCount) || rootFiles.length > 0
   const userFoldersHeadingId = useId()
   const defaultFoldersHeadingId = useId()
   const folderItem = (folder: FolderGroup) => (
