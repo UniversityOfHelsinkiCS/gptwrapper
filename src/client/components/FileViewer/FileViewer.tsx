@@ -12,7 +12,7 @@ import { baseName } from '../../util/myFiles/paths'
 import type { MyFilesStore } from '../../util/myFiles/store'
 import { MarkdownContent } from '../ChatV2/MarkdownContent'
 import { ExperimentalChip } from '../MyFiles/ExperimentalChip'
-import { MAX_VIEWER_TEXT_BYTES, viewerFileKind } from './fileKind'
+import { MAX_VIEWER_TEXT_BYTES, viewerFileFormat, viewerFileKind } from './fileKind'
 import FileTitleMenu from './FileTitleMenu'
 import { useFileViewer, type ViewerTarget } from './FileViewerContext'
 import { findHeading, headingInView, pdfPageOf, selectionToQuote, type AddQuoteOptions, type PendingQuote } from './selectionQuote'
@@ -41,7 +41,7 @@ const useFileText = (store: MyFilesStore, path: string, enabled: boolean): Conte
         const entry = await store.stat(path)
         let next: Content
         if (!entry || entry.kind !== 'file') next = { state: 'missing' }
-        else if (!viewerFileKind(path)) next = { state: 'unsupported' }
+        else if (!viewerFileKind(entry)) next = { state: 'unsupported' }
         else if (entry.size > MAX_VIEWER_TEXT_BYTES) next = { state: 'tooLarge' }
         else next = { state: 'ready', text: await store.readText(path), path, size: entry.size, lastModified: entry.lastModified }
         if (!cancelled) setContent(next)
@@ -171,7 +171,7 @@ const FileViewer = ({
   const regionRef = useRef<HTMLElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const name = baseName(target.path)
-  const kind = viewerFileKind(target.path)
+  const kind = viewerFileFormat(target.path)
   const isPdf = kind === 'pdf'
   const { selected, floating, onMouseUp, hideFloating } = useSelectionQuote(contentRef, target.path, isPdf ? pdfPageOf : undefined)
   const content = useFileText(store, target.path, !isPdf)

@@ -1,5 +1,5 @@
 import { baseName, isWithin, normalizePath, parentPath, splitPath } from './paths'
-import { MyFilesError, toBytes, type MyFilesData, type MyFilesEntry, type MyFilesStore, type WriteOptions } from './store'
+import { looksLikeText, MyFilesError, TEXT_SNIFF_BYTES, toBytes, type MyFilesData, type MyFilesEntry, type MyFilesStore, type WriteOptions } from './store'
 
 type Node = { kind: 'directory' } | { kind: 'file'; bytes: Uint8Array; lastModified: number }
 
@@ -10,7 +10,14 @@ export const createMemoryStore = (): MyFilesStore => {
 
   const entry = (path: string, node: Node): MyFilesEntry =>
     node.kind === 'file'
-      ? { path, name: baseName(path), kind: 'file', size: node.bytes.byteLength, lastModified: node.lastModified }
+      ? {
+          path,
+          name: baseName(path),
+          kind: 'file',
+          size: node.bytes.byteLength,
+          lastModified: node.lastModified,
+          text: looksLikeText(node.bytes.subarray(0, TEXT_SNIFF_BYTES), node.bytes.byteLength <= TEXT_SNIFF_BYTES),
+        }
       : { path, name: baseName(path), kind: 'directory', size: 0, lastModified: 0 }
 
   const getFile = (path: string) => {

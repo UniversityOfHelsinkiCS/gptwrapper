@@ -442,7 +442,7 @@ const FolderItem = ({
   )
 }
 
-/** Adds an "Open" button for the files the viewer can show (Markdown and text) in front of a folder's own actions. */
+/** Adds an "Open" button for the files the viewer can show (PDF, Markdown and other text) in front of a folder's own actions. */
 const withOpenAction = (
   t: TFunction,
   actions: ((file: MyFilesEntry) => ReactNode) | undefined,
@@ -451,7 +451,7 @@ const withOpenAction = (
   if (!onOpenFile) return actions
   return (file: MyFilesEntry) => (
     <>
-      {viewerFileKind(file.path) && (
+      {viewerFileKind(file) && (
         <Button
           size="small"
           onClick={() => onOpenFile(file.path)}

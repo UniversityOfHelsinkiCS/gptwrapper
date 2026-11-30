@@ -3,7 +3,7 @@ import type { FeatureEvent } from '@shared/featureEvents'
 import { MAX_VIEWER_FILE_HEADING_LENGTH, MAX_VIEWER_FILE_PATH_LENGTH, type ViewerFile } from '@shared/viewerFile'
 import { trackFeatureEvent } from '../../util/featureEvents'
 import { useMyFilesStore } from '../MyFiles/MyFilesStoreContext'
-import { viewerFileKind, type ViewerFileKind } from './fileKind'
+import { viewerFileFormat, type ViewerFileKind } from './fileKind'
 import { nearestKeptFile, readChatFiles, readMinimized, withOpenedFile, writeChatFiles, writeMinimized } from './viewerPersistence'
 
 /**
@@ -138,8 +138,7 @@ export const FileViewerProvider = ({ available, chatContext, children }: { avail
 
   const open = useCallback(
     (next: ViewerTarget, source: ViewerOpenSource) => {
-      const kind = viewerFileKind(next.path)
-      if (kind) trackFeatureEvent({ feature: 'viewer', action: 'open', fileType: eventFileTypes[kind], source })
+      trackFeatureEvent({ feature: 'viewer', action: 'open', fileType: eventFileTypes[viewerFileFormat(next.path)], source })
       const files = withOpenedFile(stateRef.current.files, next.path)
       setState({ context: chatContext, target: next, files, minimized: false, focusOnOpen: true })
       if (chatContext) {

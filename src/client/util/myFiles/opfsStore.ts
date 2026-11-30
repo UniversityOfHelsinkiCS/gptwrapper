@@ -1,5 +1,5 @@
 import { baseName, isWithin, splitPath } from './paths'
-import { MyFilesError, type MyFilesData, type MyFilesEntry, type MyFilesStore, type WriteOptions } from './store'
+import { MyFilesError, sniffText, type MyFilesData, type MyFilesEntry, type MyFilesStore, type WriteOptions } from './store'
 
 /**
  * `MyFilesStore` on the Origin Private File System. The tree lives in the OPFS directory `my-files/`. OPFS sets a
@@ -7,6 +7,10 @@ import { MyFilesError, type MyFilesData, type MyFilesEntry, type MyFilesStore, t
  * `my-files.meta.json` next to it, outside the tree. That metadata is written in the background after writes and on
  * `flush()`, under a Web Lock so tabs do not overwrite each other's changes. If it is lost, an entry falls back to the
  * copy's own time, which at worst makes the next sync copy that file again.
+ *
+ * The metadata also records whether each file looks like text (`MyFilesEntry.text`), in a separate `text` map so that
+ * code reading only `files` keeps working. It is sniffed on write, and on the first `stat`/`list` that finds no flag
+ * (files written before flags were recorded, or after the metadata was lost).
  */
 
 const ROOT_DIR = 'my-files'
@@ -14,8 +18,17 @@ const META_FILE = 'my-files.meta.json'
 const META_LOCK = 'currechat-my-files-meta'
 const FLUSH_DELAY_MS = 300
 
-type MetaFiles = Record<string, number>
-type MetaOp = { type: 'set'; path: string; lastModified: number } | { type: 'delete'; path: string } | { type: 'clear' }
+type Meta = { files: Record<string, number>; text: Record<string, boolean> }
+type MetaOp =
+  | { type: 'set'; path: string; lastModified: number; text: boolean }
+  /** A lazily sniffed text flag; keeps the file's `lastModified` as it is. */
+  | { type: 'text'; path: string; text: boolean }
+  | { type: 'delete'; path: string }
+  | { type: 'clear' }
+
+const emptyMeta = (): Meta => ({ files: {}, text: {} })
+
+const withoutPath = <T>(record: Record<string, T>, path: string) => Object.fromEntries(Object.entries(record).filter(([key]) => !isWithin(key, path)))
 
 // TypeScript's DOM lib only types the async iterators with DOM.AsyncIterable, which this project does not enable.
 type IterableDirectory = FileSystemDirectoryHandle & { entries(): AsyncIterable<[string, FileSystemHandle]> }
@@ -30,15 +43,19 @@ const mapError = (error: unknown, path: string, expected: 'file' | 'directory'):
   return error
 }
 
-const applyOps = (files: MetaFiles, ops: MetaOp[]): MetaFiles => {
-  let result = files
+const applyOps = (meta: Meta, ops: MetaOp[]): Meta => {
+  let result = meta
   for (const op of ops) {
-    if (op.type === 'clear') result = {}
-    else if (op.type === 'set') result = { ...result, [op.path]: op.lastModified }
-    else result = Object.fromEntries(Object.entries(result).filter(([path]) => !isWithin(path, op.path)))
+    if (op.type === 'clear') result = emptyMeta()
+    else if (op.type === 'set') result = { files: { ...result.files, [op.path]: op.lastModified }, text: { ...result.text, [op.path]: op.text } }
+    else if (op.type === 'text') result = { ...result, text: { ...result.text, [op.path]: op.text } }
+    else result = { files: withoutPath(result.files, op.path), text: withoutPath(result.text, op.path) }
   }
   return result
 }
+
+const isRecordOf = <T>(value: unknown, isT: (item: unknown) => item is T): value is Record<string, T> =>
+  !!value && typeof value === 'object' && !Array.isArray(value) && Object.values(value).every(isT)
 
 const writeFile = async (handle: FileSystemFileHandle, data: MyFilesData, path: string) => {
   if (typeof handle.createWritable !== 'function') throw new MyFilesError('unsupported', path)
@@ -64,13 +81,16 @@ export const createOpfsStore = (getRoot: () => Promise<FileSystemDirectoryHandle
   const withLock = <T>(fn: () => Promise<T>): Promise<T> =>
     typeof navigator !== 'undefined' && navigator.locks ? navigator.locks.request(META_LOCK, fn) : fn()
 
-  const readMetaFile = async (): Promise<MetaFiles> => {
+  const readMetaFile = async (): Promise<Meta> => {
     try {
       const file = await (await (await root()).getFileHandle(META_FILE)).getFile()
-      const parsed = JSON.parse(await file.text()) as { files?: MetaFiles }
-      return parsed.files && typeof parsed.files === 'object' ? parsed.files : {}
+      const parsed = JSON.parse(await file.text()) as { files?: unknown; text?: unknown }
+      return {
+        files: isRecordOf(parsed.files, (v): v is number => typeof v === 'number') ? parsed.files : {},
+        text: isRecordOf(parsed.text, (v): v is boolean => typeof v === 'boolean') ? parsed.text : {},
+      }
     } catch {
-      return {}
+      return emptyMeta()
     }
   }
 
@@ -82,9 +102,9 @@ export const createOpfsStore = (getRoot: () => Promise<FileSystemDirectoryHandle
     pending = []
     try {
       await withLock(async () => {
-        const files = applyOps(await readMetaFile(), inFlight)
+        const { files, text } = applyOps(await readMetaFile(), inFlight)
         const handle = await (await root()).getFileHandle(META_FILE, { create: true })
-        await writeFile(handle, JSON.stringify({ version: 1, files }), META_FILE)
+        await writeFile(handle, JSON.stringify({ version: 1, files, text }), META_FILE)
       })
     } finally {
       inFlight = []
@@ -127,21 +147,22 @@ export const createOpfsStore = (getRoot: () => Promise<FileSystemDirectoryHandle
     }
   }
 
-  const fileEntry = (path: string, file: File, meta: MetaFiles): MyFilesEntry => ({
-    path,
-    name: baseName(path),
-    kind: 'file',
-    size: file.size,
-    lastModified: meta[path] ?? file.lastModified,
-  })
+  const fileEntry = async (path: string, file: File, meta: Meta): Promise<MyFilesEntry> => {
+    let text = meta.text[path]
+    if (text === undefined) {
+      text = await sniffText(file)
+      record({ type: 'text', path, text })
+    }
+    return { path, name: baseName(path), kind: 'file', size: file.size, lastModified: meta.files[path] ?? file.lastModified, text }
+  }
 
   const dirEntry = (path: string): MyFilesEntry => ({ path, name: baseName(path), kind: 'directory', size: 0, lastModified: 0 })
 
-  const walk = async (dir: FileSystemDirectoryHandle, dirPath: string, recursive: boolean, meta: MetaFiles, out: MyFilesEntry[]) => {
+  const walk = async (dir: FileSystemDirectoryHandle, dirPath: string, recursive: boolean, meta: Meta, out: MyFilesEntry[]) => {
     for await (const [name, handle] of (dir as IterableDirectory).entries()) {
       const path = dirPath ? `${dirPath}/${name}` : name
       if (handle.kind === 'file') {
-        out.push(fileEntry(path, await (handle as FileSystemFileHandle).getFile(), meta))
+        out.push(await fileEntry(path, await (handle as FileSystemFileHandle).getFile(), meta))
       } else {
         out.push(dirEntry(path))
         if (recursive) await walk(handle as FileSystemDirectoryHandle, path, recursive, meta, out)
@@ -172,7 +193,7 @@ export const createOpfsStore = (getRoot: () => Promise<FileSystemDirectoryHandle
       const name = segments[segments.length - 1]
       try {
         const file = await (await parent.getFileHandle(name)).getFile()
-        return fileEntry(normalized, file, await readMeta())
+        return await fileEntry(normalized, file, await readMeta())
       } catch (error) {
         const mapped = mapError(error, normalized, 'file')
         if (mapped instanceof MyFilesError && mapped.code === 'not_found') return null
@@ -203,9 +224,10 @@ export const createOpfsStore = (getRoot: () => Promise<FileSystemDirectoryHandle
       }
       await writeFile(handle, data, normalized)
       const lastModified = options.lastModified ?? Date.now()
-      record({ type: 'set', path: normalized, lastModified })
       const file = await handle.getFile()
-      return { path: normalized, name: baseName(normalized), kind: 'file', size: file.size, lastModified }
+      const text = await sniffText(file)
+      record({ type: 'set', path: normalized, lastModified, text })
+      return { path: normalized, name: baseName(normalized), kind: 'file', size: file.size, lastModified, text }
     },
 
     async mkdir(path) {

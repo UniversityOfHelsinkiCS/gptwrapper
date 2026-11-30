@@ -4,25 +4,25 @@ import { useFileViewer, type FileViewerControls } from './FileViewerContext'
 import { viewerFileKind } from './fileKind'
 
 /**
- * The viewer's `open` when the file at `path` can be opened in it: the viewer is available here, it can show the file
- * (pdf, md, txt) and the file is still in My files. Null otherwise, and while that is being checked. No path, no file.
+ * The viewer's `open` when the file at `path` can be opened in it: the viewer is available here and the file is in My
+ * files and is one it can show (`viewerFileKind`: PDF or text). Null otherwise, and while that is being checked. No
+ * path, no file.
  */
 export const useOpenableFile = (path: string | null | undefined): FileViewerControls['open'] | null => {
   const store = useMyFilesStore()
   const open = useFileViewer()?.open
-  const viewable = !!path && viewerFileKind(path) !== null
-  const [exists, setExists] = useState<string | null>(null)
+  const [viewable, setViewable] = useState<string | null>(null)
   useEffect(() => {
-    setExists(null)
-    if (!store || !open || !path || !viewable) return
+    setViewable(null)
+    if (!store || !open || !path) return
     let cancelled = false
     store.stat(path).then(
-      (entry) => !cancelled && entry?.kind === 'file' && setExists(path),
+      (entry) => !cancelled && entry && viewerFileKind(entry) && setViewable(path),
       () => {},
     )
     return () => {
       cancelled = true
     }
-  }, [store, open, path, viewable])
-  return open && path && exists === path ? open : null
+  }, [store, open, path])
+  return open && path && viewable === path ? open : null
 }

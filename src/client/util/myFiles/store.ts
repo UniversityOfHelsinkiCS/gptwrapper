@@ -34,6 +34,12 @@ export interface MyFilesEntry {
    * given), in ms since the epoch. 0 for directories.
    */
   lastModified: number
+  /**
+   * For files: whether the file looks like UTF-8 text (`looksLikeText` on its start), which lets the viewer show it.
+   * Sniffed when the file is written, or on the first `stat`/`list` for files written before this was recorded.
+   * Undefined for directories.
+   */
+  text?: boolean
 }
 
 export type MyFilesData = string | Blob | ArrayBuffer | Uint8Array
@@ -72,3 +78,24 @@ export const toBytes = async (data: MyFilesData): Promise<Uint8Array> => {
   if (data instanceof ArrayBuffer) return new Uint8Array(data)
   return new Uint8Array(await data.arrayBuffer())
 }
+
+/** How many bytes from the start of a file `looksLikeText` looks at. */
+export const TEXT_SNIFF_BYTES = 8192
+
+/**
+ * Whether `bytes`, the start of a file, look like UTF-8 text: no NUL bytes and valid UTF-8. With `complete` false the
+ * bytes are only the start, so a character cut at the end is not counted as invalid. An empty file is text.
+ */
+export const looksLikeText = (bytes: Uint8Array, complete: boolean): boolean => {
+  if (bytes.includes(0)) return false
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(bytes, { stream: !complete })
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** `looksLikeText` on the start of a file's contents. */
+export const sniffText = async (file: Blob): Promise<boolean> =>
+  looksLikeText(new Uint8Array(await file.slice(0, TEXT_SNIFF_BYTES).arrayBuffer()), file.size <= TEXT_SNIFF_BYTES)
