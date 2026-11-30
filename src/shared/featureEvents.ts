@@ -51,8 +51,8 @@ const MyFilesAttachFolderEventSchema = z
  *   alongside its `chat` / `send`. The first three come from the message's `quickAction`; `ask_sent` is a message with
  *   quotes and no `quickAction`.
  * - `viewer` / `open`: every user-initiated open of the file viewer, from any entry point (including switching files in
- *   the per-chat file list), recorded on the client in `FileViewerContext.open`. `fileType` is the opened file's type,
- *   `source` the entry point. Restoring the viewer from storage or expanding it from the minimized rail is not an open.
+ *   the per-chat file list), recorded on the client in `FileViewerContext.open`. `fileType` is how the file is shown:
+ *   `pdf`, `md`, or `txt` for any other text file (code, CSV, ...), `source` the entry point. Restoring the viewer from storage or expanding it from the minimized rail is not an open.
  * - `my_files` / `upload`: one event per My files upload action (file picker or drop), not per file, recorded on the
  *   client around the `importFiles` call in `MyFilesDialog`. `fileCount` is the number of files, `fileType` their
  *   extension or `mixed`.
