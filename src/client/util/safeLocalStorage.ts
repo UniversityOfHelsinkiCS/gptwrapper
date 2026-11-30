@@ -36,6 +36,20 @@ class SafeStorage {
     }
   }
 
+  /** All keys in the storage, none when there is no storage. */
+  public keys(): string[] {
+    return (
+      this.run((s) => {
+        const keys: string[] = []
+        for (let i = 0; i < s.length; i++) {
+          const key = s.key(i)
+          if (key !== null) keys.push(key)
+        }
+        return keys
+      }) ?? []
+    )
+  }
+
   public removeItem(key: string) {
     return this.run((s) => s.removeItem(key))
   }

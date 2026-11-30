@@ -10,6 +10,7 @@ import queryClient from './util/queryClient'
 import { inCI, inDevelopment, inStaging } from '../config'
 import { setupWindowMessageListeners } from './util/windowMessages'
 import safeLocalStorage from './util/safeLocalStorage'
+import { migrateLegacyConversationsOnAppStart } from './util/conversations/migrateLegacyConversations'
 
 setupWindowMessageListeners()
 
@@ -34,6 +35,9 @@ if (!inDevelopment && !inStaging && !inCI) {
 }
 
 initializeI18n()
+
+// Before anything renders, so the chat reads the conversation store only after the old conversations are in it.
+migrateLegacyConversationsOnAppStart(window.location.search)
 
 const Main = () => {
   const [showDevtools, setShowDevtools] = React.useState(false)
