@@ -3,6 +3,7 @@ import { describe, expect, test, vi, beforeAll, afterEach } from 'vitest'
 vi.mock('../../../config', async () => ({ ValidModelNameSchema: (await import('zod/v4')).z.string(), DEFAULT_MODEL: 'gpt-5-mini' }))
 vi.mock('../../util/featureEvents', () => ({ trackFeatureEvent: vi.fn() }))
 vi.mock('../common/Snackbar', () => ({ enqueueSnackbar: vi.fn() }))
+vi.mock('../common/accessibility/SnackbarAnnouncer', () => ({ announceToScreenReader: vi.fn() }))
 // Stable references: the same object on every render
 vi.mock('../../hooks/useUserCourses', () => {
   const result = {
@@ -21,7 +22,8 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import en from '../../locales/en.json'
 import { type ConversationMeta, conversationStore, INDEX_KEY } from '../../util/conversations/conversationStore'
 import { trackFeatureEvent } from '../../util/featureEvents'
-import ConversationList, { type ConversationListProps } from './ConversationList'
+import { announceToScreenReader } from '../common/accessibility/SnackbarAnnouncer'
+import ConversationList, { type ConversationListProps, FILTER_ANNOUNCE_DELAY_MS } from './ConversationList'
 
 const i18n = i18next.createInstance()
 
@@ -195,6 +197,25 @@ describe('ConversationList', () => {
     fireEvent.change(filter, { target: { value: 'nothing like this' } })
     expect(links()).toHaveLength(0)
     expect(screen.getByText('No matching conversations')).toBeTruthy()
+  })
+
+  test('the number of matches is announced once the user stops typing in the filter', async () => {
+    vi.mocked(announceToScreenReader).mockClear()
+    seed([...Array.from({ length: 10 }, (_, i) => meta(`c${i}`)), meta('lab-1', { title: 'Lab report' }), meta('lab-2', { title: 'Lab notes' })])
+    renderList()
+    const filter = screen.getByRole('searchbox', { name: 'Filter conversations' })
+
+    for (const value of ['l', 'la', 'lab']) fireEvent.change(filter, { target: { value } })
+    await waitFor(() => expect(announceToScreenReader).toHaveBeenCalledWith('Matching conversations: 2'), { timeout: 2000 })
+    expect(announceToScreenReader).toHaveBeenCalledTimes(1)
+
+    fireEvent.change(filter, { target: { value: 'nothing like this' } })
+    await waitFor(() => expect(announceToScreenReader).toHaveBeenLastCalledWith('No matching conversations'), { timeout: 2000 })
+
+    // Clearing the filter says nothing
+    fireEvent.change(filter, { target: { value: '' } })
+    await new Promise((resolve) => setTimeout(resolve, FILTER_ANNOUNCE_DELAY_MS + 100))
+    expect(announceToScreenReader).toHaveBeenCalledTimes(2)
   })
 
   test('renames a conversation from its menu', async () => {
