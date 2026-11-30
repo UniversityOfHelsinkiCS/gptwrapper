@@ -1,3 +1,12 @@
+/** Result of `trySetItem`: `quota` when the storage is full, `unavailable` when there is no storage or it refused the write for another reason. */
+export type SetItemResult = 'ok' | 'quota' | 'unavailable'
+
+/** Browsers name the error differently, and old ones only set the code. */
+export const isQuotaExceededError = (error: unknown): boolean => {
+  const { name, code } = (error ?? {}) as { name?: string; code?: number }
+  return name === 'QuotaExceededError' || name === 'NS_ERROR_DOM_QUOTA_REACHED' || code === 22 || code === 1014
+}
+
 class SafeStorage {
   private get storage(): Storage | undefined {
     try {
@@ -13,6 +22,18 @@ class SafeStorage {
 
   public setItem(key: string, value: string) {
     return this.run((s) => s.setItem(key, value))
+  }
+
+  /** Like `setItem`, but tells why a write failed, so callers can react to a full storage. */
+  public trySetItem(key: string, value: string): SetItemResult {
+    const s = this.storage
+    if (!s) return 'unavailable'
+    try {
+      s.setItem(key, value)
+      return 'ok'
+    } catch (error) {
+      return isQuotaExceededError(error) ? 'quota' : 'unavailable'
+    }
   }
 
   public removeItem(key: string) {

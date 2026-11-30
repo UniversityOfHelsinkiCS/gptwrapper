@@ -1251,5 +1251,8 @@
     "splitValue": "Keskustelu {{percent}} % leveydestä",
     "backToChat": "Takaisin keskusteluun",
     "backToFile": "Takaisin tiedostoon {{name}}"
+  },
+  "conversations": {
+    "untitled": "Uusi keskustelu {{date, datetime}}"
   }
 }

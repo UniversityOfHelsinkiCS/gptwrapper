@@ -1250,5 +1250,8 @@
     "splitValue": "Chat {{percent}}% of the width",
     "backToChat": "Back to chat",
     "backToFile": "Back to {{name}}"
+  },
+  "conversations": {
+    "untitled": "New conversation {{date, datetime}}"
   }
 }

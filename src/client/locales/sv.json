@@ -1226,5 +1226,8 @@
     "splitValue": "Chatten {{percent}} % av bredden",
     "backToChat": "Tillbaka till chatten",
     "backToFile": "Tillbaka till {{name}}"
+  },
+  "conversations": {
+    "untitled": "Ny konversation {{date, datetime}}"
   }
 }
