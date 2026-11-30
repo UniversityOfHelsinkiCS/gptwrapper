@@ -65,6 +65,41 @@ adminTest('admin adds, syncs and clears a folder in My files', async ({ page }) 
   }
 })
 
+adminTest('admin renames a folder and deletes a file and a folder in My files', async ({ page }) => {
+  const { root, folder } = makeFolder()
+  try {
+    const dialog = await openMyFiles(page)
+    await dialog.getByTestId('my-files-input-folder').setInputFiles(folder)
+    await expect(dialog.getByTestId('my-files-status')).toContainText('New: 2')
+
+    // Renaming copies the files in OPFS and keeps their times, so a sync after it finds them unchanged.
+    await dialog.getByRole('button', { name: 'Rename folder Course notes' }).click()
+    const renameDialog = page.getByRole('dialog', { name: 'Rename folder Course notes' })
+    await renameDialog.getByRole('textbox', { name: 'New name' }).fill('Notes')
+    await renameDialog.getByRole('button', { name: 'Rename' }).click()
+    await expect(dialog.locator('[data-folder="Notes"]')).toContainText('Files: 2')
+    await expect(dialog.locator('[data-folder="Course notes"]')).toHaveCount(0)
+    await page.reload()
+    await page.getByTestId('my-files-button').click()
+    const reloaded = page.getByRole('dialog', { name: 'My files' })
+    await reloaded.getByRole('button', { name: 'Sync folder Notes' }).click()
+    await reloaded.getByTestId('my-files-input-folder').setInputFiles(folder)
+    await expect(reloaded.getByTestId('my-files-status')).toContainText('New: 0, updated: 0, unchanged: 2.')
+
+    await reloaded.getByRole('button', { name: /^Notes/ }).click()
+    await reloaded.getByRole('button', { name: 'Delete syllabus.md' }).click()
+    await page.getByTestId('confirm-dialog-confirm').click()
+    await expect(reloaded.locator('[data-path="Notes/syllabus.md"]')).toHaveCount(0)
+    await expect(reloaded.locator('[data-folder="Notes"]')).toContainText('Files: 1')
+
+    await reloaded.getByRole('button', { name: 'Delete folder Notes' }).click()
+    await page.getByTestId('confirm-dialog-confirm').click()
+    await expect(reloaded.locator('[data-folder="Notes"]')).toHaveCount(0)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 adminTest('uploads into reserved folders are refused', async ({ page }) => {
   const root = mkdtempSync(join(tmpdir(), 'my-files-'))
   try {

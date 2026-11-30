@@ -79,6 +79,31 @@ describe('memory store', () => {
     await store.clear()
     expect(await store.list()).toEqual([])
   })
+
+  test('rename moves a folder with its contents and keeps the files as they were', async () => {
+    const store = createMemoryStore()
+    await store.write('A/x.md', 'x', { lastModified: 7 })
+    await store.write('A/sub/y.md', 'y')
+    await store.mkdir('A/empty')
+    await store.write('B/z.md', 'z')
+    await store.rename('A', 'C')
+    expect((await store.list('', { recursive: true })).map((e) => e.path)).toEqual(['B', 'B/z.md', 'C', 'C/empty', 'C/sub', 'C/sub/y.md', 'C/x.md'])
+    expect(await store.stat('C/x.md')).toMatchObject({ lastModified: 7 })
+    expect(await store.readText('C/sub/y.md')).toBe('y')
+    await store.rename('C/x.md', 'C/sub/renamed.md')
+    expect(await store.readText('C/sub/renamed.md')).toBe('x')
+  })
+
+  test('rename refuses a missing source, an existing target and a move into itself', async () => {
+    const store = createMemoryStore()
+    await store.write('A/x.md', 'x')
+    await store.write('B/z.md', 'z')
+    await expect(store.rename('missing', 'D')).rejects.toSatisfy((e) => isMyFilesError(e, 'not_found'))
+    await expect(store.rename('A', 'B')).rejects.toSatisfy((e) => isMyFilesError(e, 'already_exists'))
+    await expect(store.rename('A', 'A/inner')).rejects.toSatisfy((e) => isMyFilesError(e, 'invalid_path'))
+    await expect(store.rename('', 'D')).rejects.toSatisfy((e) => isMyFilesError(e, 'invalid_path'))
+    await expect(store.rename('A', '../D')).rejects.toSatisfy((e) => isMyFilesError(e, 'invalid_path'))
+  })
 })
 
 describe('importFiles', () => {

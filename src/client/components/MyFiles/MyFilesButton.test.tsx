@@ -153,6 +153,78 @@ describe('MyFilesButton', () => {
     expect(await store.stat('Outputs/x.md')).toBeNull()
   })
 
+  test('deletes a file after confirmation', async () => {
+    const store = createMemoryStore()
+    await store.write('Course/a.md', 'a')
+    await store.write('Course/b.md', 'b')
+    renderButton(admin, store)
+    const dialog = await openDialog()
+    fireEvent.click(await within(dialog).findByRole('button', { name: /^Course/ }))
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete a.md' }))
+    const confirm = await screen.findByRole('dialog', { name: 'Delete a.md?' })
+    await act(async () => {
+      fireEvent.click(within(confirm).getByRole('button', { name: 'Delete' }))
+    })
+
+    await waitFor(() => expect(within(dialog).queryByText('a.md')).toBeNull())
+    expect(await store.stat('Course/a.md')).toBeNull()
+    expect(await store.stat('Course/b.md')).not.toBeNull()
+  })
+
+  test('deletes a subfolder with its files, and offers no delete or rename for the reserved folders', async () => {
+    const store = createMemoryStore()
+    await store.write('Course/a.md', 'a')
+    await store.write('Course/week1/b.md', 'b')
+    await store.write('Course/week1/c.md', 'c')
+    renderButton(admin, store)
+    const dialog = await openDialog()
+    fireEvent.click(await within(dialog).findByRole('button', { name: /^Course/ }))
+
+    expect(within(dialog).queryByRole('button', { name: 'Delete folder Outputs' })).toBeNull()
+    expect(within(dialog).queryByRole('button', { name: 'Rename folder Agent notes' })).toBeNull()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete folder week1' }))
+    const confirm = await screen.findByRole('dialog', { name: 'Delete folder week1?' })
+    expect(confirm.textContent).toContain('the 2 files in it')
+    await act(async () => {
+      fireEvent.click(within(confirm).getByRole('button', { name: 'Delete' }))
+    })
+
+    await waitFor(() => expect(within(dialog).queryByRole('button', { name: /^week1/ })).toBeNull())
+    expect((await store.list('Course', { recursive: true })).map((entry) => entry.path)).toEqual(['Course/a.md'])
+  })
+
+  test('renames a folder, refusing a name that is taken or reserved', async () => {
+    const store = createMemoryStore()
+    await store.write('Course/a.md', 'a')
+    await store.write('Other/b.md', 'b')
+    renderButton(admin, store)
+    const dialog = await openDialog()
+
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Rename folder Course' }))
+    const renameDialog = await screen.findByRole('dialog', { name: 'Rename folder Course' })
+    const input = within(renameDialog).getByRole('textbox', { name: 'New name' })
+    const rename = within(renameDialog).getByRole('button', { name: 'Rename' })
+
+    fireEvent.change(input, { target: { value: 'Other' } })
+    expect(renameDialog.textContent).toContain('There is already a file or folder named Other here.')
+    expect(rename.hasAttribute('disabled')).toBe(true)
+    fireEvent.change(input, { target: { value: 'outputs' } })
+    expect(renameDialog.textContent).toContain('reserved')
+    fireEvent.change(input, { target: { value: 'a/b' } })
+    expect(renameDialog.textContent).toContain('cannot contain')
+
+    fireEvent.change(input, { target: { value: ' Course 2024 ' } })
+    await act(async () => {
+      fireEvent.click(rename)
+    })
+
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: /^Course 2024/ })).toBeTruthy())
+    expect((await store.list('', { recursive: true })).map((entry) => entry.path)).toContain('Course 2024/a.md')
+    expect(await store.stat('Course')).toBeNull()
+  })
+
   test('clears everything after confirmation and recreates the reserved folders', async () => {
     const store = createMemoryStore()
     await store.write('Course/a.md', 'a')
