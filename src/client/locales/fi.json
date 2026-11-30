@@ -1302,6 +1302,13 @@
       "downloadFirst": "Jos haluat säilyttää ne, lataa ne ensin.",
       "deleted": "Keskusteluja poistettu: {{count}}",
       "deleteFailed": "Kaikkia keskusteluja ei voitu poistaa."
+    },
+    "readOnly": {
+      "closed": "Tämän kurssin chat on suljettu.",
+      "noAccess": "Sinulla ei ole enää pääsyä tämän kurssin chattiin.",
+      "notFound": "Tämän kurssin chattia ei ole enää olemassa.",
+      "explanation": "Keskustelu on tallessa tässä selaimessa. Voit lukea, lähettää sähköpostiin, ladata tai poistaa sen, mutta et jatkaa sitä.",
+      "model": "Malli: {{model}}"
     }
   }
 }

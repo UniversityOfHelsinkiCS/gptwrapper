@@ -148,16 +148,18 @@ export const PromptStateProvider: React.FC<{
 
   // A conversation whose prompt is gone (deleted, or no longer shared) continues without one, with a notice. Only for a
   // conversation of this course: one of another course is about to be opened in its own course.
+  // A closed course hides its prompts (they are not gone): its conversations are read-only and keep theirs.
+  const courseClosed = course?.accessLevel === 'STUDENT_CLOSED' && course.status !== 'ACTIVATED'
   const noticedMissingPrompt = useRef<string | null>(null)
   useEffect(() => {
-    if (!listsSettled || !conversationId || !conversation || !conversationPromptId) return
+    if (!listsSettled || courseClosed || !conversationId || !conversation || !conversationPromptId) return
     if (conversation.courseId !== (courseId ?? GENERAL_COURSE_ID) || findListedPrompt(conversationPromptId)) return
     conversationStore.updateMeta(conversationId, { promptId: undefined, promptName: undefined })
     const noticeKey = `${conversationId}:${conversationPromptId}`
     if (noticedMissingPrompt.current === noticeKey) return
     noticedMissingPrompt.current = noticeKey
     enqueueSnackbar(t('conversations:promptMissing'), { variant: 'info' })
-  }, [listsSettled, conversationId, conversation, conversationPromptId, courseId, course, myPrompts, universityPrompts])
+  }, [listsSettled, courseClosed, conversationId, conversation, conversationPromptId, courseId, course, myPrompts, universityPrompts])
 
   // Just the analytics dispatch.
   useEffect(() => {

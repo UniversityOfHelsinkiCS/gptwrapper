@@ -16,6 +16,7 @@ import {
 } from '@mui/material'
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { Link, useParams } from 'react-router-dom'
 import { getLanguageValue } from '@shared/utils'
 import { useConversations } from '../../hooks/useConversations'
@@ -34,6 +35,10 @@ const TITLE_MAX = 200
 
 export const conversationHref = (conversation: Pick<ConversationMeta, 'id' | 'courseId'>) =>
   `/${conversation.courseId}?${CONVERSATION_PARAM}=${encodeURIComponent(conversation.id)}`
+
+/** The conversation's title, or "Conversation <date>" for one without a title. */
+export const conversationTitle = (conversation: Pick<ConversationMeta, 'title' | 'createdAt'>, t: TFunction) =>
+  conversation.title || t('conversations:untitled', { date: new Date(conversation.createdAt), interpolation: { escapeValue: false } })
 
 const menuButtonId = (id: string) => `conversation-menu-button-${id}`
 
@@ -91,8 +96,7 @@ const ConversationList = ({ openConversationId, streamingConversationId, onPick,
     return courseNames.get(conversation.courseId) || conversation.courseName || conversation.courseId
   }
 
-  const titleOf = (conversation: ConversationMeta) =>
-    conversation.title || t('conversations:untitled', { date: new Date(conversation.createdAt), interpolation: { escapeValue: false } })
+  const titleOf = (conversation: ConversationMeta) => conversationTitle(conversation, t)
 
   const showFilter = conversations.length > CONVERSATION_FILTER_THRESHOLD
   const query = showFilter ? filter : ''
@@ -239,7 +243,7 @@ const ConversationList = ({ openConversationId, streamingConversationId, onPick,
         />
       )}
       {dialog?.type === 'delete' && (
-        <DeleteDialog
+        <DeleteConversationDialog
           key={dialog.key}
           open={dialog.open}
           conversation={dialog.conversation}
@@ -412,7 +416,14 @@ const RenameDialog = ({
   )
 }
 
-const DeleteDialog = ({ open, conversation, title, onConfirm, onCancel, onExited }: DialogProps & { onConfirm: (conversation: ConversationMeta) => void }) => {
+export const DeleteConversationDialog = ({
+  open,
+  conversation,
+  title,
+  onConfirm,
+  onCancel,
+  onExited,
+}: DialogProps & { onConfirm: (conversation: ConversationMeta) => void }) => {
   const { t } = useTranslation()
   const dialogTitleId = useId()
 

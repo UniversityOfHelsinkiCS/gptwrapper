@@ -27,6 +27,7 @@ const SideBar = ({
   messages,
   autoFocus = false,
   conversations,
+  readOnly = false,
 }: {
   open: boolean
   autoFocus?: boolean
@@ -36,6 +37,8 @@ const SideBar = ({
   messages: ClientChatMessage[]
   /** The conversation list (full app only; embedded mode has no history). */
   conversations?: Omit<ConversationListProps, 'navRef'>
+  /** A read-only conversation is open: no prompt or source material to pick. */
+  readOnly?: boolean
 }) => {
   const { t } = useTranslation()
   // New conversation opens a confirmation dialog only in embedded mode, unless the user has opted out of it
@@ -175,9 +178,12 @@ const SideBar = ({
               </Button>
             </Box>
 
-            <Divider />
-
-            <ChatConsole user={user} />
+            {!readOnly && (
+              <>
+                <Divider />
+                <ChatConsole user={user} />
+              </>
+            )}
 
             {conversations && (
               <>

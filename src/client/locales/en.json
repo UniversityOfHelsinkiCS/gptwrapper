@@ -1301,6 +1301,13 @@
       "downloadFirst": "If you want to keep them, download them first.",
       "deleted": "Conversations deleted: {{count}}",
       "deleteFailed": "Some conversations could not be deleted."
+    },
+    "readOnly": {
+      "closed": "This course chat has closed.",
+      "noAccess": "You no longer have access to this course chat.",
+      "notFound": "This course chat no longer exists.",
+      "explanation": "The conversation is saved in this browser. You can read, email, download or delete it, but not continue it.",
+      "model": "Model: {{model}}"
     }
   }
 }

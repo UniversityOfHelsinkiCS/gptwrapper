@@ -4,7 +4,7 @@ import { enqueueSnackbar } from '../common/Snackbar'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom'
+import { Navigate, Outlet, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { DEFAULT_MODEL, DEFAULT_STREAM_TIMEOUT, isFreeModel, ValidModelNameSchema, getModelConfig, type ValidModelName } from '../../../config'
 import type { AssistantMessageV2 } from '@shared/agentChat'
 import type { MessageContent, MessageGenerationInfo, ToolCallResultEvent } from '@shared/chat'
@@ -36,7 +36,7 @@ import { WebSocketChatTransport } from './chatSocket'
 import { applyEvent } from './applyEvent'
 import { type ClientChatMessage, messageToolResults, toHistoryMessages } from './messages'
 import { useChatMessages } from './useChatMessages'
-import { type NewConversationInput, useConversationRoute } from './useConversationRoute'
+import { CONVERSATION_PARAM, conversationSearch, type NewConversationInput, useConversationRoute } from './useConversationRoute'
 import ConversationStorageWarning from './ConversationStorageWarning'
 import { ConversationSplash } from './general/ConversationSplash'
 import { PromptStateProvider, usePromptState } from './PromptState'
@@ -52,6 +52,7 @@ import HYLoadingSpinner from './general/HYLoadingSpinner'
 import { CustomIcon } from './general/CustomIcon'
 import { parseFileContent } from '../../util/fileParsing'
 import { ChatExpiredView } from './ChatExpiredView'
+import ReadOnlyConversationView, { type ReadOnlyReason } from './ReadOnlyConversationView'
 import { canManageCourse } from './util'
 import { ApiErrorView } from '../common/ApiErrorView'
 import NotificationBanner from '../common/NotificationBanner'
@@ -86,8 +87,15 @@ const bannerBelowFloatingButtonsSx = { pt: '64px', pr: 2 }
 /** Below this width the file viewer does not fit next to the chat: it covers the chat instead. */
 const NARROW_VIEWER_QUERY = '(max-width:1099.95px)'
 
+const ignoreModelChange = () => {}
+
+/** Leaving a read-only conversation (New conversation, or it was deleted) goes to a new general chat conversation. */
+const GENERAL_NEW_CONVERSATION = { pathname: `/${GENERAL_COURSE_ID}`, search: conversationSearch(new URLSearchParams(), { isNew: true }) }
+
 const ChatV2Content = () => {
   const { courseId } = useParams()
+  const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
   const isEmbeddedMode = useIsEmbedded()
   const theme = useTheme()
   const chatScroll = useChatScroll()
@@ -147,6 +155,21 @@ const ChatV2Content = () => {
   const viewerMinimized = !!viewerTarget && !!fileViewer?.minimized
   const courseName = chatInstance && getLanguageValue(chatInstance.name, i18n.language)
 
+  // A course that can no longer be used: its saved conversations open read-only (`?conversation=<id>` of a conversation
+  // in this browser); without one the course redirects (no access), shows why it is closed, or is not found, as before.
+  const courseStatus = chatInstanceLoadError?.response?.status
+  const courseUnavailable: ReadOnlyReason | null =
+    courseStatus === 403
+      ? 'noAccess'
+      : courseStatus === 404
+        ? 'notFound'
+        : chatInstance?.accessLevel === 'STUDENT_CLOSED' && chatInstance.status !== 'ACTIVATED'
+          ? 'closed'
+          : null
+  // Only a chat that can be used remembers its conversation, and fixes or switches the conversation's model: a read-only
+  // conversation keeps the model it was saved with (also while the course is still loading).
+  const chatUsable = !courseUnavailable && ((courseId ?? GENERAL_COURSE_ID) === GENERAL_COURSE_ID || !!chatInstance)
+
   // The conversation: in the full app one of the conversation store's, picked by the URL; embedded mode keeps one
   // conversation per course in localStorage.
   // A new conversation starts with the model and the prompt picked last, and without folders.
@@ -163,6 +186,7 @@ const ChatV2Content = () => {
     courseName,
     newConversation,
     followExternalChanges: !isStreaming,
+    remember: chatUsable,
   })
   const embedded = useChatMessages(isEmbeddedMode ? `${localStoragePrefix}-chat-messages` : null)
   const { conversationId, startNewConversation } = stored
@@ -174,6 +198,11 @@ const ChatV2Content = () => {
   // which are saved with its first message); the model and the prompt are also the defaults of new conversations.
   const conversation = useConversation(conversationId ?? undefined)
   const isConversationOfCourse = !!conversation && conversation.courseId === (courseId ?? GENERAL_COURSE_ID)
+
+  const readOnlyReason =
+    !isEmbeddedMode && courseUnavailable && isConversationOfCourse && conversationId && searchParams.get(CONVERSATION_PARAM) === conversationId
+      ? courseUnavailable
+      : null
   const savedModel = conversation ? selectableModel(conversation.model, user?.isAdmin) : null
   const activeModel: ValidModelName = savedModel ?? defaultModel
   const setActiveModel = (model: ValidModelName) => {
@@ -189,23 +218,23 @@ const ChatV2Content = () => {
   // A saved model that no longer exists or is not available to the user: the default model, with a notice.
   const noticedModel = useRef<string | null>(null)
   useEffect(() => {
-    if (!conversationId || !conversation || !isConversationOfCourse || !user || !conversation.model) return
+    if (!chatUsable || !conversationId || !conversation || !isConversationOfCourse || !user || !conversation.model) return
     if (selectableModel(conversation.model, user.isAdmin)) return
     conversationStore.updateMeta(conversationId, { model: defaultModel })
     const noticeKey = `${conversationId}:${conversation.model}`
     if (noticedModel.current === noticeKey) return
     noticedModel.current = noticeKey
     enqueueSnackbar(t('conversations:modelUnavailable'), { variant: 'info' })
-  }, [conversationId, conversation, isConversationOfCourse, user, defaultModel])
+  }, [chatUsable, conversationId, conversation, isConversationOfCourse, user, defaultModel])
 
   const attachedFolders = useMemo(() => parseStoredFolders(conversation?.attachedFolders ?? []), [conversation?.attachedFolders])
   const setAttachedFolders = (folders: string[]) => {
     if (conversationId) conversationStore.updateMeta(conversationId, { attachedFolders: folders })
   }
   // Opening a file in the viewer attaches its folder, so the agent can read the rest of it.
-  useAttachOpenedFolder(canAttachFolders ? fileViewer : null, attachedFolders, setAttachedFolders)
+  useAttachOpenedFolder(canAttachFolders && !readOnlyReason ? fileViewer : null, attachedFolders, setAttachedFolders)
 
-  const { tokenLimitExceeded, budgetResetsAt } = useUsageLimit(userStatus, activeModel, setActiveModel)
+  const { tokenLimitExceeded, budgetResetsAt } = useUsageLimit(userStatus, activeModel, chatUsable ? setActiveModel : ignoreModelChange)
 
   // app states
   const [fileName, setFileName] = useState<string>('')
@@ -527,12 +556,26 @@ const ChatV2Content = () => {
       handleResetRequest()
       return
     }
+    // A read-only conversation's course cannot be chatted in.
+    if (readOnlyReason) {
+      navigate(GENERAL_NEW_CONVERSATION)
+      return
+    }
     // When the URL already shows a new conversation nothing is opened, so the UI state is cleared here.
     resetChatUi()
     startNewConversation()
     // The drawer of narrow screens would cover the new conversation.
     if (isMobile) setSideBarOpen(false)
     document.getElementById('chat-input')?.focus()
+  }
+
+  const leaveDeletedConversation = () => {
+    if (readOnlyReason) {
+      navigate(GENERAL_NEW_CONVERSATION, { replace: true })
+      return
+    }
+    resetChatUi()
+    startNewConversation({ replace: true })
   }
 
   // The sidebar's conversation list (full app only).
@@ -546,10 +589,7 @@ const ChatV2Content = () => {
           if (isMobile) setSideBarOpen(false)
         },
         // Deleting the open conversation opens a new one in its place (Back does not return to the deleted one).
-        onOpenConversationDeleted: () => {
-          resetChatUi()
-          startNewConversation({ replace: true })
-        },
+        onOpenConversationDeleted: () => leaveDeletedConversation(),
       }
 
   /** Embedded mode's New conversation: asks first, unless the user has turned the confirmation off. */
@@ -897,10 +937,96 @@ const ChatV2Content = () => {
   const noAccess = chatInstanceLoadError?.response?.status === 403 || isUrlPromptUnavailable
 
   useEffect(() => {
-    if (noAccess) {
+    if (noAccess && !readOnlyReason) {
       enqueueSnackbar(t('error:noCourseAccess'), { variant: 'error' })
     }
-  }, [noAccess])
+  }, [noAccess, readOnlyReason])
+
+  // The sidebar column: the same in the chat and in a read-only conversation.
+  const sideBarColumn = (
+    <Box sx={{ gridColumn: 'sidebar', gridRow: '1 / span 2' }}>
+      {/* Embedded chat keeps the collapsed sidebar visible so that no floating buttons cover the conversation */}
+      {isEmbeddedMode && <SideBar open={false} setOpen={setSideBarOpen} user={user} handleReset={handleNewConversation} messages={messages} />}
+      {isEmbeddedMode || isMobile ? (
+        <Drawer
+          open={sideBarOpen}
+          onClose={() => {
+            setSideBarOpen(!sideBarOpen)
+          }}
+          sx={{ '& .MuiDrawer-paper': { maxWidth: '100vw' } }}
+        >
+          <SideBar
+            open={true} // always open in drawer
+            autoFocus
+            setOpen={setSideBarOpen}
+            user={user}
+            handleReset={handleNewConversation}
+            messages={messages}
+            conversations={conversationListProps}
+            readOnly={!!readOnlyReason}
+          />
+        </Drawer>
+      ) : (
+        <SideBar
+          open={sideBarOpen}
+          setOpen={setSideBarOpen}
+          user={user}
+          handleReset={handleNewConversation}
+          messages={messages}
+          conversations={conversationListProps}
+          readOnly={!!readOnlyReason}
+        />
+      )}
+    </Box>
+  )
+
+  const floatingButtons = showFloatingButtons && (
+    <Box
+      sx={{
+        position: 'fixed',
+        left: 15,
+        top: 10,
+        display: 'flex',
+        alignItems: 'center',
+        gap: 1,
+        zIndex: 999,
+        [SHORT_VIEWPORT]: { position: 'absolute' },
+      }}
+    >
+      <OutlineButtonBlack onClick={() => setSideBarOpen(true)} data-testid="left-panel-open">
+        <CustomIcon src={sidebarOpen} alt={t('sidebar:open')} />
+      </OutlineButtonBlack>
+      <OutlineButtonBlack onClick={handleNewConversation} aria-label={t('sidebar:chatNew')} data-testid="new-conversation-button">
+        <MapsUgc fontSize="small" />
+      </OutlineButtonBlack>
+    </Box>
+  )
+
+  if (readOnlyReason && conversation) {
+    const courseLabel = courseName || conversation.courseName || conversation.courseId
+    return (
+      <Box sx={{ minHeight: '100vh', display: 'grid', gridTemplateColumns: '[sidebar] auto [chat] minmax(0, 1fr)', gridTemplateRows: 'auto 1fr' }}>
+        <NotificationBanner sx={[{ gridColumn: 'chat', gridRow: 1 }, showFloatingButtons ? bannerBelowFloatingButtonsSx : {}]} />
+        {sideBarColumn}
+        <Box
+          data-skip-target
+          tabIndex={-1}
+          sx={{ gridColumn: 'chat', gridRow: 2, minWidth: 0, width: '100%', maxWidth: '1000px', mx: 'auto', '&:focus-visible': { outline: 'none' } }}
+        >
+          {floatingButtons}
+          <ReadOnlyConversationView
+            reason={readOnlyReason}
+            conversation={conversation}
+            messages={messages}
+            loading={isConversationLoading}
+            courseLabel={courseLabel}
+            isMobile={isMobile}
+            onDeleted={leaveDeletedConversation}
+          />
+        </Box>
+      </Box>
+    )
+  }
 
   if (noAccess) {
     return <Navigate to="/general" replace />
@@ -948,38 +1074,7 @@ const ChatV2Content = () => {
         sx={[{ gridColumn: 'chat', gridRow: 1 }, showFloatingButtons ? bannerBelowFloatingButtonsSx : {}, narrowViewerShown ? { display: 'none' } : {}]}
       />
       {/* Chat side panel column -------------------------------------------------------------------------------------------*/}
-      <Box sx={{ gridColumn: 'sidebar', gridRow: '1 / span 2' }}>
-        {/* Embedded chat keeps the collapsed sidebar visible so that no floating buttons cover the conversation */}
-        {isEmbeddedMode && <SideBar open={false} setOpen={setSideBarOpen} user={user} handleReset={handleNewConversation} messages={messages} />}
-        {isEmbeddedMode || isMobile ? (
-          <Drawer
-            open={sideBarOpen}
-            onClose={() => {
-              setSideBarOpen(!sideBarOpen)
-            }}
-            sx={{ '& .MuiDrawer-paper': { maxWidth: '100vw' } }}
-          >
-            <SideBar
-              open={true} // always open in drawer
-              autoFocus
-              setOpen={setSideBarOpen}
-              user={user}
-              handleReset={handleNewConversation}
-              messages={messages}
-              conversations={conversationListProps}
-            />
-          </Drawer>
-        ) : (
-          <SideBar
-            open={sideBarOpen}
-            setOpen={setSideBarOpen}
-            user={user}
-            handleReset={handleNewConversation}
-            messages={messages}
-            conversations={conversationListProps}
-          />
-        )}
-      </Box>
+      {sideBarColumn}
       {/* Chat view column ------------------------------------------------------------------------------------------------ */}
       <Box
         ref={chatColumnRef}
@@ -1008,32 +1103,7 @@ const ChatV2Content = () => {
             marginRight: 'auto',
           }}
         >
-          {showFloatingButtons && (
-            <Box
-              sx={{
-                position: 'fixed',
-                left: 15,
-                top: 10,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 1,
-                zIndex: 999,
-                [SHORT_VIEWPORT]: { position: 'absolute' },
-              }}
-            >
-              <OutlineButtonBlack onClick={() => setSideBarOpen(true)} data-testid="left-panel-open">
-                <CustomIcon src={sidebarOpen} alt={t('sidebar:open')} />
-              </OutlineButtonBlack>
-              <OutlineButtonBlack
-                onClick={handleNewConversation}
-                aria-label={t('sidebar:chatNew')}
-                aria-haspopup={isEmbeddedMode && !user?.preferences?.skipNewConversationConfirm ? 'dialog' : undefined}
-                data-testid="new-conversation-button"
-              >
-                <MapsUgc fontSize="small" />
-              </OutlineButtonBlack>
-            </Box>
-          )}
+          {floatingButtons}
           <Box
             sx={{
               height: '100%',

@@ -73,6 +73,11 @@ type Options = {
   newConversation: () => NewConversationInput
   /** See `useConversationMessages`. Off while streaming. */
   followExternalChanges: boolean
+  /**
+   * False while the course cannot be chatted in (still loading, closed, no access): the open conversation is then not
+   * remembered nor put in the URL, so a bare course URL keeps the course's own redirect or closed view. Default true.
+   */
+  remember?: boolean
 }
 
 /**
@@ -85,7 +90,7 @@ type Options = {
  * - `setMessages` is bound to the conversation it was made for (see `useConversationMessages`): a stream keeps writing
  *   to the conversation it was started in after the user has opened another one.
  */
-export const useConversationRoute = ({ enabled, courseId, courseName, newConversation, followExternalChanges }: Options) => {
+export const useConversationRoute = ({ enabled, courseId, courseName, newConversation, followExternalChanges, remember = true }: Options) => {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -126,14 +131,14 @@ export const useConversationRoute = ({ enabled, courseId, courseName, newConvers
   // A conversation with messages is remembered and in the URL.
   const hasMessages = messages.length > 0
   useEffect(() => {
-    if (!conversationId || !hasMessages) return
+    if (!remember || !conversationId || !hasMessages) return
     const meta = conversationStore.get(conversationId)
     if (!meta || meta.courseId !== courseId) return
     conversationStore.setActive(courseId, conversationId)
     if (searchParams.get(CONVERSATION_PARAM) !== conversationId) {
       navigate({ search: conversationSearch(searchParams, { conversation: conversationId }) }, { replace: true })
     }
-  }, [conversationId, hasMessages, courseId, searchParams, navigate])
+  }, [remember, conversationId, hasMessages, courseId, searchParams, navigate])
 
   // The course name may load after the conversation was made; conversations made before the history (migrated) have none.
   useEffect(() => {

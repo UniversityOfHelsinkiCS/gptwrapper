@@ -163,7 +163,11 @@ const AssistantMessageInfo = ({ message, headingId, number }: { message: Assista
     <Box sx={{ display: 'flex', opacity: 0.7, alignItems: 'center' }}>
       {heading}
       <ArrowRight fontSize="small" />
-      <Typography fontFamily={'monospace'} aria-label={message.generationInfo.promptInfo.type === 'saved' ? t('common:promptAndModel') : t('status:modelInUse')} fontSize="small">
+      <Typography
+        fontFamily={'monospace'}
+        aria-label={message.generationInfo.promptInfo.type === 'saved' ? t('common:promptAndModel') : t('status:modelInUse')}
+        fontSize="small"
+      >
         {title}
       </Typography>
     </Box>
@@ -370,6 +374,7 @@ const Conversation = ({
   onQuizSubmit,
   latestResponseIndex,
   latestResponseRef,
+  readOnly = false,
 }: {
   messages: ClientChatMessage[]
   /** Parts of the response that is being streamed */
@@ -389,6 +394,8 @@ const Conversation = ({
   onQuizSubmit?: () => void
   latestResponseIndex: number | null
   latestResponseRef: React.RefObject<HTMLDivElement | null>
+  /** The conversation can no longer be continued (read-only): no quiz can be answered and nothing retried. */
+  readOnly?: boolean
 }) => {
   const [reminderSeen, setReminderSeen] = useLocalStorageState<boolean>('reminderSeen', false)
 
@@ -414,9 +421,10 @@ const Conversation = ({
 
         {messages.length === 0 && initial}
         {messages.map((message, idx) => {
-          const showRetry = shouldShowRetryButton(message, idx, messages, isStreaming, onRetry)
+          const showRetry = !readOnly && shouldShowRetryButton(message, idx, messages, isStreaming, onRetry)
           const isLatestResponse = idx === latestResponseIndex
-          const isLast = idx === messages.length - 1
+          // A read-only conversation cannot go on, so its quizzes are closed like those of earlier messages.
+          const isOpen = idx === messages.length - 1 && !isStreaming && !readOnly
           const next = messages[idx + 1]
           // A quiz answer is already shown on the answered quiz card, so its user message is not shown again.
           if (message.role === 'user' && message.quizAnswer) return null
@@ -425,10 +433,10 @@ const Conversation = ({
             <QuizAnswerProvider
               key={idx}
               answer={next?.role === 'user' ? next.quizAnswer : undefined}
-              selection={isLast && !isStreaming ? quizSelection : undefined}
-              onSelect={isLast && !isStreaming ? onQuizSelect : undefined}
-              onSubmit={isLast && !isStreaming ? onQuizSubmit : undefined}
-              closed={!isLast}
+              selection={isOpen ? quizSelection : undefined}
+              onSelect={isOpen ? onQuizSelect : undefined}
+              onSubmit={isOpen ? onQuizSubmit : undefined}
+              closed={readOnly || idx !== messages.length - 1}
             >
               <MessageItem
                 message={message}
@@ -461,7 +469,7 @@ const Conversation = ({
             <LoadingMessage />
           ))}
       </Box>
-      {!reminderSeen && !isStreaming && messages.length > 15 && (
+      {!reminderSeen && !readOnly && !isStreaming && messages.length > 15 && (
         <Paper
           variant="outlined"
           sx={{

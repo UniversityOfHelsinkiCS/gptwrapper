@@ -1277,6 +1277,13 @@
       "downloadFirst": "Om du vill behålla dem, ladda ner dem först.",
       "deleted": "Konversationer raderade: {{count}}",
       "deleteFailed": "Alla konversationer kunde inte raderas."
+    },
+    "readOnly": {
+      "closed": "Den här kursens chatt har stängts.",
+      "noAccess": "Du har inte längre tillgång till den här kursens chatt.",
+      "notFound": "Den här kursens chatt finns inte längre.",
+      "explanation": "Konversationen är sparad i den här webbläsaren. Du kan läsa, mejla, ladda ner eller radera den, men inte fortsätta den.",
+      "model": "Modell: {{model}}"
     }
   }
 }
