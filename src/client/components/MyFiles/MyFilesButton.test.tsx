@@ -116,6 +116,32 @@ describe('MyFilesButton', () => {
     expect(within(defaults).queryByRole('button', { name: /^Sync folder/ })).toBeNull()
   })
 
+  test('shows subfolders as their own openable folders', async () => {
+    const store = createMemoryStore()
+    await store.write('Course/syllabus.md', 'x')
+    await store.write('Course/week1/lecture.md', 'xx')
+    await store.write('Course/week1/extra/slides.md', 'xxx')
+    renderButton(admin, store)
+    const dialog = await openDialog()
+
+    const course = await within(dialog).findByRole('button', { name: /^Course/ })
+    expect(course.textContent).toContain('Files: 3')
+    fireEvent.click(course)
+    expect(within(dialog).getByText('syllabus.md')).toBeTruthy()
+    expect(within(dialog).queryByText('lecture.md')).toBeNull()
+
+    const week1 = within(dialog).getByRole('button', { name: /^week1/ })
+    expect(week1.textContent).toContain('Files: 2')
+    expect(week1.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(week1)
+    expect(week1.getAttribute('aria-expanded')).toBe('true')
+    expect(within(dialog).getByText('lecture.md').closest('tr')?.getAttribute('data-path')).toBe('Course/week1/lecture.md')
+    expect(within(dialog).queryByText('slides.md')).toBeNull()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: /^extra/ }))
+    expect(within(dialog).getByText('slides.md')).toBeTruthy()
+  })
+
   test('refuses uploads into reserved folders', async () => {
     const store = createMemoryStore()
     renderButton(admin, store)

@@ -40,6 +40,8 @@ adminTest('admin adds, syncs and clears a folder in My files', async ({ page }) 
     await dialog.getByTestId('my-files-input-folder').setInputFiles(folder)
     await expect(dialog.getByTestId('my-files-status')).toContainText('New: 2, updated: 0, unchanged: 0.')
     await dialog.getByRole('button', { name: /^Course notes/ }).click()
+    await expect(dialog.locator('[data-path="Course notes/syllabus.md"]')).toBeVisible()
+    await dialog.getByRole('button', { name: /^week1/ }).click()
     await expect(dialog.locator('[data-path="Course notes/week1/lecture.md"]')).toBeVisible()
 
     // Change one file, then sync: only it is copied.
