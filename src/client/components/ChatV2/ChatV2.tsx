@@ -541,13 +541,17 @@ const ChatV2Content = () => {
   }
 
   // Opening another conversation (a new one, or another one by the URL) stops the run, which saves its answer so far
-  // into the conversation it was started in, and clears the per-chat UI state.
+  // into the conversation it was started in, and clears the per-chat UI state. The opened conversation starts from the
+  // top with its latest answer not yet visited, like when it is opened by loading the page.
   const shownConversationId = useRef(conversationId)
   useLayoutEffect(() => {
     if (shownConversationId.current === conversationId) return
     shownConversationId.current = conversationId
     detachStream()
     resetChatUi()
+    setVisitedResponseIndex(null)
+    chatScrollY.current = 0
+    if (!chatHidden.current) window.scrollTo(0, 0)
   }, [conversationId])
 
   /** New conversation: in the full app right away (the previous one stays in the history), in embedded mode after a confirmation. */
