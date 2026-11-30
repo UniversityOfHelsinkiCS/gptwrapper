@@ -184,6 +184,7 @@ npm run test       # includes the vitest accessibility tests below
 - first load, global menu, and the settings, disclaimer, feedback and API key dialogs
 - prompt modal: course preview, my-prompt creator and editor, prompt preview, university prompt gallery
 - general chat with a prompt and a mocked response
+- conversation history: the list with its filter, groups and course chips, a conversation's menu (without the `region` rule, the menu is a portal outside landmarks), the rename and delete dialogs, the settings' delete-all confirmation, and a read-only conversation
 - source materials: list, collection creator, collection details
 
 Each `scan()` also runs a strict DOM pass that reports interactive elements with no accessible name, which axe skips when it considers them hidden. Scans soft-assert, so one run reports every failing state. The whole-run report is written to `gitignored/axe-findings.json`. Keep the project single-worker, otherwise the report only sees one worker's findings.
