@@ -1,4 +1,5 @@
-import React, { createContext, useContext, ReactNode, useEffect } from 'react'
+import React, { createContext, useContext, ReactNode, useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import useLocalStorageState from '../../hooks/useLocalStorageState'
 import { useParams, useSearchParams } from 'react-router-dom'
 import type { Prompt } from '../../types'
@@ -10,6 +11,10 @@ import { useAnalyticsDispatch } from '../../stores/analytics'
 import type { PromptCreationParams, PromptEditableParams } from '@shared/prompt'
 import type { MessageGenerationInfo } from '@shared/chat'
 import { invalidateAllPromptLists } from '../../util/promptQueries'
+import { useIsEmbedded } from '../../contexts/EmbeddedContext'
+import { useConversation } from '../../hooks/useConversations'
+import { conversationStore, GENERAL_COURSE_ID } from '../../util/conversations/conversationStore'
+import { enqueueSnackbar } from '../common/Snackbar'
 
 export type CreatePromptMutation = UseMutateAsyncFunction<Prompt, ApiError, Omit<PromptCreationParams, 'userId'>, unknown>
 export type DeletePromptMutation = UseMutateAsyncFunction<void, ApiError, string, unknown>
@@ -17,7 +22,12 @@ export type EditPromptMutation = UseMutateAsyncFunction<Prompt, ApiError, Prompt
 export type SetPromptPublishedMutation = UseMutateAsyncFunction<Prompt, ApiError, { id: string; published: boolean }, unknown>
 
 interface PromptSelectorStateType {
+  /** The prompt of the open conversation (full app), or of the course's one conversation (embedded mode). */
   activePrompt: Prompt | undefined
+  /** The prompt picked last in this course (`${prefix}-active-prompt`): what a new conversation starts with. */
+  defaultPrompt: Prompt | undefined
+  /** The full app tells which conversation is open; its prompt is then `activePrompt`. Null: no conversation (embedded). */
+  bindConversation: (conversationId: string | null) => void
   handleChangePrompt: (newPrompt: Prompt | undefined) => void
   coursePrompts: Prompt[]
   myPrompts: Prompt[]
@@ -66,8 +76,31 @@ export const PromptStateProvider: React.FC<{
   const universityPrompts = universityPromptGroups.flatMap((group) => group.prompts)
 
   const localStoragePrefix = courseId ? `course-${courseId}` : 'general'
+  const { t } = useTranslation()
+  const isEmbedded = useIsEmbedded()
 
-  const [activePrompt, setActivePrompt] = useLocalStorageState<Prompt | undefined>(`${localStoragePrefix}-active-prompt`, undefined)
+  // The last pick in the course. In embedded mode it is the prompt of the chat; in the full app the default of new
+  // conversations, and the open conversation has its own (`promptId` on the conversation).
+  const [storedPrompt, setStoredPrompt] = useLocalStorageState<Prompt | undefined>(`${localStoragePrefix}-active-prompt`, undefined)
+  const [conversationId, bindConversation] = useState<string | null>(null)
+  const conversation = useConversation(conversationId ?? undefined)
+
+  const findListedPrompt = (id: string) =>
+    universityPrompts.find((p) => p.id === id) || course?.prompts?.find((p) => p.id === id) || myPrompts?.find((p) => p.id === id)
+
+  // The conversation's prompt, from the prompt lists (the stored prompt stands in until they have loaded).
+  const conversationPromptId = conversation?.promptId
+  const activePrompt: Prompt | undefined = conversation
+    ? conversationPromptId
+      ? findListedPrompt(conversationPromptId) ?? (storedPrompt?.id === conversationPromptId ? storedPrompt : undefined)
+      : undefined
+    : storedPrompt
+
+  /** Sets the prompt of the open conversation, and the course's default for new conversations. */
+  const setActivePrompt = (prompt: Prompt | undefined) => {
+    setStoredPrompt(prompt)
+    if (conversationId) conversationStore.updateMeta(conversationId, { promptId: prompt?.id, promptName: prompt?.name })
+  }
 
   const urlPrompt = course?.prompts.find((p) => p.id === urlPromptId)
   const isUrlPromptUnavailable = !!urlPromptId && !!course && !urlPrompt
@@ -90,36 +123,41 @@ export const PromptStateProvider: React.FC<{
     }
   }
 
+  // A `?promptId=` link sets the prompt once (in the full app, of the conversation open when it is applied), so that
+  // switching conversations with the param still in the URL does not change the other conversations' prompts.
+  const appliedUrlPromptId = useRef<string | null>(null)
   useEffect(() => {
-    if (urlPrompt) {
-      handleChangePrompt(urlPrompt)
-    }
+    if (!urlPrompt || appliedUrlPromptId.current === urlPrompt.id) return
+    if (!isEmbedded && !conversationId) return
+    appliedUrlPromptId.current = urlPrompt.id
+    handleChangePrompt(urlPrompt)
+  }, [urlPrompt, isEmbedded, conversationId])
 
-    const listsSettled = !isCourseFetching && !isMyPromptsFetching && !universityPromptsPending && !universityPromptsFailed
-    if (course && activePrompt && listsSettled) {
-      const freshPrompt =
-        universityPrompts.find((p) => p.id === activePrompt.id) ||
-        course.prompts?.find((p) => p.id === activePrompt.id) ||
-        myPrompts?.find((p) => p.id === activePrompt.id)
+  const listsSettled = !!course && !isCourseFetching && !isMyPromptsFetching && !universityPromptsPending && !universityPromptsFailed
 
-      if (!freshPrompt) {
-        handleChangePrompt(undefined)
-      } else if (JSON.stringify(freshPrompt) !== JSON.stringify(activePrompt)) {
-        setActivePrompt(freshPrompt)
-      }
+  // The stored prompt follows edits and is dropped when it is deleted.
+  useEffect(() => {
+    if (!listsSettled || !storedPrompt) return
+    const freshPrompt = findListedPrompt(storedPrompt.id)
+    if (!freshPrompt) {
+      setStoredPrompt(undefined)
+    } else if (JSON.stringify(freshPrompt) !== JSON.stringify(storedPrompt)) {
+      setStoredPrompt(freshPrompt)
     }
-  }, [
-    urlPrompt,
-    course,
-    activePrompt,
-    myPrompts,
-    universityPrompts,
-    universityPromptsPending,
-    universityPromptsFailed,
-    isCourseFetching,
-    isMyPromptsFetching,
-    handleChangePrompt,
-  ])
+  }, [listsSettled, storedPrompt, course, myPrompts, universityPrompts])
+
+  // A conversation whose prompt is gone (deleted, or no longer shared) continues without one, with a notice. Only for a
+  // conversation of this course: one of another course is about to be opened in its own course.
+  const noticedMissingPrompt = useRef<string | null>(null)
+  useEffect(() => {
+    if (!listsSettled || !conversationId || !conversation || !conversationPromptId) return
+    if (conversation.courseId !== (courseId ?? GENERAL_COURSE_ID) || findListedPrompt(conversationPromptId)) return
+    conversationStore.updateMeta(conversationId, { promptId: undefined, promptName: undefined })
+    const noticeKey = `${conversationId}:${conversationPromptId}`
+    if (noticedMissingPrompt.current === noticeKey) return
+    noticedMissingPrompt.current = noticeKey
+    enqueueSnackbar(t('conversations:promptMissing'), { variant: 'info' })
+  }, [listsSettled, conversationId, conversation, conversationPromptId, courseId, course, myPrompts, universityPrompts])
 
   // Just the analytics dispatch.
   useEffect(() => {
@@ -176,6 +214,8 @@ export const PromptStateProvider: React.FC<{
 
   const value = {
     activePrompt,
+    defaultPrompt: storedPrompt,
+    bindConversation,
     handleChangePrompt,
     coursePrompts: course?.prompts || [],
     myPrompts,

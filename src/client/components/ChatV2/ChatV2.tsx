@@ -5,7 +5,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom'
-import { DEFAULT_MODEL, DEFAULT_MODEL_TEMPERATURE, DEFAULT_STREAM_TIMEOUT, isFreeModel, ValidModelNameSchema, getModelConfig } from '../../../config'
+import { DEFAULT_MODEL, DEFAULT_STREAM_TIMEOUT, isFreeModel, ValidModelNameSchema, getModelConfig, type ValidModelName } from '../../../config'
 import type { AssistantMessageV2 } from '@shared/agentChat'
 import type { MessageContent, MessageGenerationInfo, ToolCallResultEvent } from '@shared/chat'
 import { getLanguageValue } from '@shared/utils'
@@ -14,7 +14,9 @@ import type { QuickAction, Quote } from '@shared/quote'
 import { useIsEmbedded } from '../../contexts/EmbeddedContext'
 import { useChatScroll } from './useChatScroll'
 import useCourse from '../../hooks/useCourse'
-import useLocalStorageState, { useLocalStorageStateWithURLDefault } from '../../hooks/useLocalStorageState'
+import { useLocalStorageStateWithURLDefault } from '../../hooks/useLocalStorageState'
+import { useConversation } from '../../hooks/useConversations'
+import { conversationStore, GENERAL_COURSE_ID } from '../../util/conversations/conversationStore'
 import useRetryTimeout from '../../hooks/useRetryTimeout'
 import useUserStatus from '../../hooks/useUserStatus'
 import { invalidateUserUsage } from '../../hooks/useUserUsage'
@@ -37,7 +39,7 @@ import { useChatMessages } from './useChatMessages'
 import { type NewConversationInput, useConversationRoute } from './useConversationRoute'
 import { ConversationSplash } from './general/ConversationSplash'
 import { PromptStateProvider, usePromptState } from './PromptState'
-import z from 'zod/v4'
+import { selectableModel } from './ModelSelector'
 import useCurrentUser from '../../hooks/useCurrentUser'
 import { WarningType } from '@shared/aiApi'
 import { ResetConfirmModal } from './ResetConfirmModal'
@@ -92,7 +94,7 @@ const ChatV2Content = () => {
   const isNarrow = useMediaQuery(NARROW_VIEWER_QUERY)
   const isCoarsePointer = useMediaQuery('(pointer: coarse)')
   const { t, i18n } = useTranslation()
-  const { promptInfo, isPromptHidden, activePrompt, isUrlPromptUnavailable } = usePromptState()
+  const { promptInfo, isPromptHidden, activePrompt, defaultPrompt, bindConversation, isUrlPromptUnavailable } = usePromptState()
   const [setRetryTimeout, clearRetryTimeout] = useRetryTimeout()
   const ragHidden = activePrompt?.ragHidden
 
@@ -133,13 +135,8 @@ const ChatV2Content = () => {
 
   // local storage states
   const localStoragePrefix = courseId ? `course-${courseId}` : 'general'
-  const [activeModel, setActiveModel] = useLocalStorageStateWithURLDefault('model-v2', DEFAULT_MODEL, 'model', ValidModelNameSchema)
-  const [modelTemperature, _setModelTemperature] = useLocalStorageStateWithURLDefault(
-    `${localStoragePrefix}-chat-model-temperature`,
-    String(DEFAULT_MODEL_TEMPERATURE),
-    'temperature',
-    z.coerce.number(),
-  )
+  // The model picked last (or `?model=`): the model of embedded mode, and what a new conversation starts with in the full app.
+  const [defaultModel, setDefaultModel] = useLocalStorageStateWithURLDefault('model-v2', DEFAULT_MODEL, 'model', ValidModelNameSchema)
 
   // My files folders attached to this chat, for the agent's file tools. Experimental: over the WebSocket, not embedded.
   const myFilesStore = useMyFilesStore()
@@ -147,22 +144,17 @@ const ChatV2Content = () => {
   const fileViewer = useFileViewer()
   const viewerTarget = myFilesStore ? fileViewer?.target ?? null : null
   const viewerMinimized = !!viewerTarget && !!fileViewer?.minimized
-  const [storedAttachedFolders, setAttachedFolders] = useLocalStorageState<unknown>(`${localStoragePrefix}-attached-folders`, [])
-  const attachedFolders = useMemo(() => parseStoredFolders(storedAttachedFolders), [storedAttachedFolders])
-  // Opening a file in the viewer attaches its folder, so the agent can read the rest of it.
-  useAttachOpenedFolder(canAttachFolders ? fileViewer : null, attachedFolders, setAttachedFolders)
-
   const courseName = chatInstance && getLanguageValue(chatInstance.name, i18n.language)
 
   // The conversation: in the full app one of the conversation store's, picked by the URL; embedded mode keeps one
   // conversation per course in localStorage.
-  // A new conversation starts with the current model, prompt and folders. (TODO 04: per-conversation state.)
+  // A new conversation starts with the model and the prompt picked last, and without folders.
   const newConversation = (): NewConversationInput => ({
     courseName,
-    model: activeModel,
-    promptId: activePrompt?.id,
-    promptName: activePrompt?.name,
-    attachedFolders,
+    model: defaultModel,
+    promptId: defaultPrompt?.id,
+    promptName: defaultPrompt?.name,
+    attachedFolders: [],
   })
   const stored = useConversationRoute({
     enabled: !isEmbeddedMode,
@@ -175,7 +167,42 @@ const ChatV2Content = () => {
   const { conversationId, startNewConversation } = stored
   const [messages, setMessages] = isEmbeddedMode ? embedded : [stored.messages, stored.setMessages]
 
-  const { tokenLimitExceeded, budgetResetsAt } = useUsageLimit(userStatus, setActiveModel)
+  // The open conversation's model, prompt and folders (full app). Changes are saved on the conversation (also a draft's,
+  // which are saved with its first message); the model and the prompt are also the defaults of new conversations.
+  const conversation = useConversation(conversationId ?? undefined)
+  const isConversationOfCourse = !!conversation && conversation.courseId === (courseId ?? GENERAL_COURSE_ID)
+  const savedModel = conversation ? selectableModel(conversation.model, user?.isAdmin) : null
+  const activeModel: ValidModelName = savedModel ?? defaultModel
+  const setActiveModel = (model: ValidModelName) => {
+    setDefaultModel(model)
+    if (conversationId) conversationStore.updateMeta(conversationId, { model })
+  }
+
+  // PromptState gives the open conversation's prompt.
+  useLayoutEffect(() => {
+    bindConversation(conversationId)
+  }, [conversationId])
+
+  // A saved model that no longer exists or is not available to the user: the default model, with a notice.
+  const noticedModel = useRef<string | null>(null)
+  useEffect(() => {
+    if (!conversationId || !conversation || !isConversationOfCourse || !user || !conversation.model) return
+    if (selectableModel(conversation.model, user.isAdmin)) return
+    conversationStore.updateMeta(conversationId, { model: defaultModel })
+    const noticeKey = `${conversationId}:${conversation.model}`
+    if (noticedModel.current === noticeKey) return
+    noticedModel.current = noticeKey
+    enqueueSnackbar(t('conversations:modelUnavailable'), { variant: 'info' })
+  }, [conversationId, conversation, isConversationOfCourse, user, defaultModel])
+
+  const attachedFolders = useMemo(() => parseStoredFolders(conversation?.attachedFolders ?? []), [conversation?.attachedFolders])
+  const setAttachedFolders = (folders: string[]) => {
+    if (conversationId) conversationStore.updateMeta(conversationId, { attachedFolders: folders })
+  }
+  // Opening a file in the viewer attaches its folder, so the agent can read the rest of it.
+  useAttachOpenedFolder(canAttachFolders ? fileViewer : null, attachedFolders, setAttachedFolders)
+
+  const { tokenLimitExceeded, budgetResetsAt } = useUsageLimit(userStatus, activeModel, setActiveModel)
 
   // app states
   const [fileName, setFileName] = useState<string>('')
@@ -360,7 +387,6 @@ const ChatV2Content = () => {
 
     const generationInfo: MessageGenerationInfo = {
       model: acualModel,
-      temperature: modelTemperature,
       promptInfo,
     }
 

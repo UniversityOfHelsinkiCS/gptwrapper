@@ -1253,6 +1253,8 @@
   },
   "conversations": {
     "untitled": "New conversation {{date, datetime}}",
-    "notFound": "Conversation not found on this device"
+    "notFound": "Conversation not found on this device",
+    "modelUnavailable": "This conversation's model is no longer available. Switched to the default model.",
+    "promptMissing": "This conversation's prompt is no longer available. Continuing without a prompt."
   }
 }

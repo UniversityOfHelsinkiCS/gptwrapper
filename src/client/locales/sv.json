@@ -1229,6 +1229,8 @@
   },
   "conversations": {
     "untitled": "Ny konversation {{date, datetime}}",
-    "notFound": "Konversationen hittades inte på den här enheten"
+    "notFound": "Konversationen hittades inte på den här enheten",
+    "modelUnavailable": "Konversationens modell är inte längre tillgänglig. Standardmodellen används.",
+    "promptMissing": "Konversationens prompt är inte längre tillgänglig. Konversationen fortsätter utan prompt."
   }
 }

@@ -38,11 +38,18 @@ const isPointerOver = (element: Element | null | undefined, { clientX, clientY }
   return !!rect && clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom
 }
 
+/** A model the user can pick in the selector (usage limits aside). */
+const isSelectableModel = (model: ModelConfig, isAdmin: boolean | undefined) =>
+  !model.tags.includes('internal') && (!isMockModel(model.name) || !inProduction || !!isAdmin)
+
+/** The model of that name if it exists and the user can pick it, for a model saved on a conversation. */
+export const selectableModel = (name: string, isAdmin: boolean | undefined): ValidModelName | null => {
+  const model = validModels.find((model) => model.name === name)
+  return model && isSelectableModel(model, isAdmin) ? (model.name as ValidModelName) : null
+}
+
 const filterAvailableModels = (models: ModelConfig[], isTokenLimitExceeded: boolean, isAdmin: boolean | undefined): ModelConfig[] => {
-  return models
-    .filter((model) => !model.tags.includes('internal'))
-    .filter((model) => !isTokenLimitExceeded || isFreeModel(model.name))
-    .filter((model) => !isMockModel(model.name) || !inProduction || isAdmin)
+  return models.filter((model) => isSelectableModel(model, isAdmin)).filter((model) => !isTokenLimitExceeded || isFreeModel(model.name))
 }
 
 const ModelSelector = ({
