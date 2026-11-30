@@ -91,6 +91,7 @@ for (const [role, roleTest] of [
       await page.goto('/test-course-course-id?conversation=00000000-0000-4000-8000-000000000000')
       await expect(page.getByText('Conversation not found on this device')).toBeVisible()
       await expect(page.getByTestId('user-message')).toHaveCount(0)
+      await expect(page).toHaveURL(/\/test-course-course-id\?new$/)
 
       await sendChatMessage(page, 'say found')
       await closeSendPreference(page)

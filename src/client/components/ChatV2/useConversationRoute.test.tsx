@@ -4,11 +4,11 @@ vi.mock('../../../config', async () => ({ ValidModelNameSchema: (await import('z
 vi.mock('../../util/featureEvents', () => ({ trackFeatureEvent: vi.fn() }))
 vi.mock('../common/Snackbar', () => ({ enqueueSnackbar: vi.fn() }))
 
-import { act, renderHook } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { MemoryRouter, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import type { ChatEvent } from '@shared/agentChat'
-import { conversationStore } from '../../util/conversations/conversationStore'
+import { conversationStore, INDEX_KEY } from '../../util/conversations/conversationStore'
 import { enqueueSnackbar } from '../common/Snackbar'
 import type { ClientChatMessage } from './messages'
 import { useChatStream, type StreamAbortHandle } from './useChatStream'
@@ -99,18 +99,65 @@ describe('useConversationRoute', () => {
     expect(bare.current.location.search).toBe('')
   })
 
-  test('an unknown ?conversation=<id> opens a new conversation and says it is not on this device, once', () => {
+  test('an unknown ?conversation=<id> opens a new conversation, says it is not on this device once and puts ?new in the URL', () => {
+    vi.mocked(enqueueSnackbar).mockClear()
     const { result } = renderRoute('/general?conversation=elsewhere&lang=fi')
-    expect(result.current.messages).toEqual([])
-    expect(conversationStore.get(result.current.conversationId!)?.courseId).toBe('general')
-    expect(enqueueSnackbar).toHaveBeenCalledWith('conversations:notFound', expect.anything())
-    // Until the new conversation gets its first message
-    expect(result.current.location.search).toBe('?conversation=elsewhere&lang=fi')
     const id = result.current.conversationId!
+    expect(result.current.messages).toEqual([])
+    expect(conversationStore.get(id)?.courseId).toBe('general')
+    expect(enqueueSnackbar).toHaveBeenCalledWith('conversations:notFound', expect.anything())
+    // The bad id leaves the URL (replace), the new conversation stays open
+    expect(result.current.location.search).toBe('?new&lang=fi')
+    expect(result.current.navigationType).toBe('REPLACE')
+    expect(result.current.conversationId).toBe(id)
+
     act(() => result.current.setMessages([user('First')]))
     expect(result.current.location.search).toBe(`?conversation=${id}&lang=fi`)
     expect(result.current.conversationId).toBe(id)
     expect(enqueueSnackbar).toHaveBeenCalledTimes(1)
+  })
+
+  test('an unknown ?conversation=<id> stays in the URL while the course cannot be used (remember: false)', () => {
+    const { result } = renderHook(
+      () => {
+        const route = useConversationRoute({ enabled: true, courseId: 'course-1', newConversation, followExternalChanges: true, remember: false })
+        return { ...route, location: useLocation() }
+      },
+      { wrapper: routerAt('/course-1?conversation=elsewhere') },
+    )
+    expect(result.current.messages).toEqual([])
+    expect(result.current.location.search).toBe('?conversation=elsewhere')
+  })
+
+  test('a conversation in OPFS that cannot be read says so and opens a new conversation in its place (replace)', async () => {
+    vi.mocked(enqueueSnackbar).mockClear()
+    // A cold conversation whose file cannot be read (this test environment has no OPFS)
+    const entry = {
+      id: 'cold-1',
+      courseId: 'general',
+      title: 'Cold',
+      titleSource: 'user',
+      createdAt: 1,
+      updatedAt: 1,
+      model: 'gpt-5-mini',
+      attachedFolders: [],
+      tier: 'cold',
+    }
+    localStorage.setItem(INDEX_KEY, JSON.stringify({ version: 1, entries: [entry], tombstones: [] }))
+
+    const { result } = renderRoute('/general?conversation=cold-1')
+    expect(result.current.conversationId).toBe('cold-1')
+    expect(result.current.loading).toBe(true)
+
+    await waitFor(() => expect(result.current.location.search).toBe('?new'))
+    expect(enqueueSnackbar).toHaveBeenCalledWith('conversations:openFailed', { variant: 'error' })
+    expect(enqueueSnackbar).toHaveBeenCalledTimes(1)
+    expect(result.current.navigationType).toBe('REPLACE')
+    expect(result.current.conversationId).not.toBe('cold-1')
+    expect(result.current.loading).toBe(false)
+    expect(result.current.messages).toEqual([])
+    // The conversation is kept, Back tries it again
+    expect(conversationStore.get('cold-1')?.tier).toBe('cold')
   })
 
   test('the first message saves the conversation, remembers it and puts it in the URL (replace)', () => {
