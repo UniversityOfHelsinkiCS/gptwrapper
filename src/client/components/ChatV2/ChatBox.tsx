@@ -88,7 +88,7 @@ export type ChatBoxActions = {
    * Shows a quote from the file viewer as a chip above the input (replacing an earlier one), moves focus to the input
    * and announces it. The next message is sent with it ("Ask…").
    * With `{ message, send: true }` (a quick action) the quote is sent right away with `message` instead, unless a
-   * response is streaming or the budget is used up. The typed draft and a pending chip stay as they are.
+   * response is streaming, sending is blocked or the budget is used up. The typed draft and a pending chip stay as they are.
    */
   addQuote: (pending: PendingQuote, options?: AddQuoteOptions) => void
   /** Removes the pending quote without announcing it (a new conversation). */
@@ -97,6 +97,7 @@ export type ChatBoxActions = {
 
 export const ChatBox = ({
   disabled,
+  sendBlocked = false,
   isTokenLimitExceeded,
   budgetResetsAt = null,
   fileInputRef,
@@ -119,6 +120,8 @@ export const ChatBox = ({
   notice,
 }: {
   disabled: boolean
+  /** Sending waits, for example while the conversation's prompt is loading. The typed message stays. */
+  sendBlocked?: boolean
   isTokenLimitExceeded: boolean
   /** Set (ISO time of the next reset) when the weekly budget is used up under cost enforcement: sending is blocked. */
   budgetResetsAt?: string | null
@@ -175,7 +178,7 @@ export const ChatBox = ({
   }, [fileName])
 
   // A quiz answer can be sent without an explanation
-  const acuallyDisabled = disabled || !!budgetResetsAt || (message.length === 0 && !quizPrompt)
+  const acuallyDisabled = disabled || sendBlocked || !!budgetResetsAt || (message.length === 0 && !quizPrompt)
 
   const { t, i18n } = useTranslation()
 
@@ -254,7 +257,7 @@ export const ChatBox = ({
 
   const addQuote = (pending: PendingQuote, { message: quickMessage, send: sendNow, action }: AddQuoteOptions = {}) => {
     if (sendNow) {
-      if (disabled || budgetResetsAt || !quickMessage) return
+      if (disabled || sendBlocked || budgetResetsAt || !quickMessage) return
       handleSubmit(quickMessage, [pending.quote], action)
       refetchStatus()
       return

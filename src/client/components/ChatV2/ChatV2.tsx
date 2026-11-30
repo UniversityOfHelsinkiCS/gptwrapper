@@ -103,7 +103,7 @@ const ChatV2Content = () => {
   const isNarrow = useMediaQuery(NARROW_VIEWER_QUERY)
   const isCoarsePointer = useMediaQuery('(pointer: coarse)')
   const { t, i18n } = useTranslation()
-  const { promptInfo, isPromptHidden, activePrompt, defaultPrompt, bindConversation, isUrlPromptUnavailable } = usePromptState()
+  const { promptInfo, isPromptHidden, activePrompt, defaultPrompt, bindConversation, isPromptLoading, isUrlPromptUnavailable } = usePromptState()
   const [setRetryTimeout, clearRetryTimeout] = useRetryTimeout()
   const ragHidden = activePrompt?.ragHidden
 
@@ -300,7 +300,8 @@ const ChatV2Content = () => {
     quotes?: Quote[],
     quickAction?: QuickAction,
   ) => {
-    if (!userStatus || isConversationLoading) return
+    // Nothing to send to yet, or the conversation's prompt is not known yet (it would be sent without it).
+    if (!userStatus || isConversationLoading || isPromptLoading) return
 
     // The chat box shows why sending is blocked.
     if (budgetResetsAt) return
@@ -1200,6 +1201,7 @@ const ChatV2Content = () => {
               )}
               <ChatBox
                 disabled={isStreaming}
+                sendBlocked={isConversationLoading || isPromptLoading}
                 isTokenLimitExceeded={tokenLimitExceeded}
                 budgetResetsAt={budgetResetsAt}
                 fileInputRef={fileInputRef}

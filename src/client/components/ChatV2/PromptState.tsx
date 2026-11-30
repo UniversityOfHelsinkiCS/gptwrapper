@@ -28,6 +28,13 @@ interface PromptSelectorStateType {
   defaultPrompt: Prompt | undefined
   /** The full app tells which conversation is open; its prompt is then `activePrompt`. Null: no conversation (embedded). */
   bindConversation: (conversationId: string | null) => void
+  /**
+   * The open conversation has a prompt that is not known yet (the prompt lists are loading): `activePrompt` is undefined
+   * until then, and nothing may be sent, it would go without the prompt.
+   */
+  isPromptLoading: boolean
+  /** The stored name of the prompt that is loading, to show meanwhile. */
+  loadingPromptName: string | undefined
   handleChangePrompt: (newPrompt: Prompt | undefined) => void
   coursePrompts: Prompt[]
   myPrompts: Prompt[]
@@ -133,7 +140,9 @@ export const PromptStateProvider: React.FC<{
     handleChangePrompt(urlPrompt)
   }, [urlPrompt, isEmbedded, conversationId])
 
-  const listsSettled = !!course && !isCourseFetching && !isMyPromptsFetching && !universityPromptsPending && !universityPromptsFailed
+  // The general chat has no course (and no course prompts).
+  const isGeneral = !courseId || courseId === GENERAL_COURSE_ID
+  const listsSettled = (isGeneral || (!!course && !isCourseFetching)) && !isMyPromptsFetching && !universityPromptsPending && !universityPromptsFailed
 
   // The stored prompt follows edits and is dropped when it is deleted.
   useEffect(() => {
@@ -150,6 +159,9 @@ export const PromptStateProvider: React.FC<{
   // conversation of this course: one of another course is about to be opened in its own course.
   // A closed course hides its prompts (they are not gone): its conversations are read-only and keep theirs.
   const courseClosed = course?.accessLevel === 'STUDENT_CLOSED' && course.status !== 'ACTIVATED'
+  // Until the conversation's prompt is found in the lists (or cleared as missing once they have loaded). If a list fails
+  // to load this stays on: the user can still stop using the prompt.
+  const isPromptLoading = !!conversation && !!conversationPromptId && !activePrompt && !courseClosed
   const noticedMissingPrompt = useRef<string | null>(null)
   useEffect(() => {
     if (!listsSettled || courseClosed || !conversationId || !conversation || !conversationPromptId) return
@@ -218,6 +230,8 @@ export const PromptStateProvider: React.FC<{
     activePrompt,
     defaultPrompt: storedPrompt,
     bindConversation,
+    isPromptLoading,
+    loadingPromptName: isPromptLoading ? conversation?.promptName : undefined,
     handleChangePrompt,
     coursePrompts: course?.prompts || [],
     myPrompts,

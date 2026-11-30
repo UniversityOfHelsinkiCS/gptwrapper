@@ -252,6 +252,7 @@
     "budgetUsedUp": "Viikoittainen CurreChat-käyttösi on käytetty loppuun. Seuraava nollaus: {{resetsAt}}.",
     "contextLimitWarning": "Keskustelu ylittää valitun mallin kontekstirajan, joka on {{contextLimit}} tokenia. Keskustelussasi on {{tokenCount}} tokenia. Jatkaminen katkaisee vanhimmat viestit. Suositeltavaa on aloittaa uusi keskustelu.",
     "noPrompt": "Ei alustusta",
+    "promptLoading": "Ladataan alustusta",
     "showFullDescription": "Näytä koko kuvaus",
     "showLessDescription": "Näytä vähemmän",
     "codeBlock": "Koodikenttä",

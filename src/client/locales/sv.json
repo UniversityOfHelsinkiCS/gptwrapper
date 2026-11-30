@@ -257,6 +257,7 @@
     "budgetUsedUp": "Du har använt upp din veckovisa CurreChat-användning. Nästa återställning: {{resetsAt}}.",
     "contextLimitWarning": "Samtalet överskrider kontextgränsen på {{contextLimit}} token för den valda modellen. Ditt samtal har {{tokenCount}} token. Att klicka på fortsätt kommer att trunkera de äldsta meddelandena. Det rekommenderas att starta ett nytt samtal.",
     "noPrompt": "Ingen prompt",
+    "promptLoading": "Laddar prompten",
     "showFullDescription": "Visa hela beskrivningen",
     "showLessDescription": "Visa mindre",
     "codeBlock": "Kodblock",

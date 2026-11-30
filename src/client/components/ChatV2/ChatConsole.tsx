@@ -1,4 +1,4 @@
-import { Box, Button, IconButton, Tooltip, Typography, Divider } from '@mui/material'
+import { Box, Button, CircularProgress, IconButton, Tooltip, Typography, Divider } from '@mui/material'
 import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -71,6 +71,8 @@ const SelectorRow = ({ icon, label, placeholder, onClick, disabled, selectorTest
 type ContextCardProps = {
   courseLabel?: string | null
   prompt?: Prompt | undefined
+  /** Set while the prompt is loading: its stored name, shown with a spinner. */
+  loadingPromptName?: string
   ragLabel?: string | null
   ragHidden?: boolean | null
   canAccessSourceMaterials?: boolean
@@ -83,6 +85,7 @@ type ContextCardProps = {
 const ContextCard = ({
   courseLabel,
   prompt,
+  loadingPromptName,
   ragLabel,
   ragHidden,
   canAccessSourceMaterials,
@@ -159,7 +162,14 @@ const ContextCard = ({
             color: 'text.primary',
           }}
         >
-          {!hasPrompt ? (
+          {!hasPrompt && loadingPromptName !== undefined ? (
+            <Box data-testid="prompt-loading" sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+              <CircularProgress size={16} aria-label={t('chat:promptLoading')} />
+              <Typography noWrap sx={{ flex: 1, minWidth: 0, fontSize: '0.9375rem', fontWeight: 700, color: 'text.primary' }}>
+                {loadingPromptName || t('chat:promptLoading')}
+              </Typography>
+            </Box>
+          ) : !hasPrompt ? (
             <Typography
               noWrap
               sx={{
@@ -313,7 +323,7 @@ export default function ChatConsole({ user }: { user?: User | null }) {
   const location = useLocation()
   const { courseId } = useParams()
   const { t, i18n } = useTranslation()
-  const { activePrompt, handleChangePrompt } = usePromptState()
+  const { activePrompt, isPromptLoading, loadingPromptName, handleChangePrompt } = usePromptState()
   const isCourseChat = Boolean(courseId) && courseId !== 'general'
   const { data: course } = useCourse(isCourseChat ? courseId : undefined)
   const isEmployeeOrAdmin = user?.isEmployee || user?.isAdmin
@@ -353,11 +363,12 @@ export default function ChatConsole({ user }: { user?: User | null }) {
         <ContextCard
           courseLabel={courseLabel}
           prompt={activePrompt}
+          loadingPromptName={isPromptLoading ? loadingPromptName ?? '' : undefined}
           ragLabel={activePrompt?.ragIndex?.metadata.name}
           ragHidden={activePrompt?.ragHidden}
           canAccessSourceMaterials={Boolean(canAccessSourceMaterials)}
           onClear={
-            activePrompt
+            activePrompt || isPromptLoading
               ? () => {
                   const target = document.getElementById('choose-prompt-button')
                   if (target) target.focus()
