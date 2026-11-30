@@ -167,3 +167,69 @@ adminTest('embedded mode keeps one conversation and asks before clearing it', as
   await expect(page.getByTestId('assistant-message')).toHaveCount(0)
   await expect(page).not.toHaveURL(/conversation=|new/)
 })
+
+studentTest('the sidebar lists the conversations: switch, rename and delete', async ({ page }) => {
+  await page.goto('/test-course-course-id')
+  await acceptDisclaimer(page)
+  await useMockModel(page)
+
+  const list = page.getByTestId('conversation-list')
+  const rows = list.getByTestId('conversation-row')
+  const row = (title: string) => rows.filter({ hasText: title })
+  await expect(list.getByTestId('conversation-list-empty')).toBeVisible()
+
+  await sendChatMessage(page, 'say alpha')
+  await closeSendPreference(page)
+  await expect(page.getByTestId('assistant-message')).toContainText('alpha')
+  await expect(page).toHaveURL(conversationUrl)
+  const firstUrl = page.url()
+
+  await page.getByTestId('new-conversation-button').click()
+  await sendChatMessage(page, 'say beta')
+  await expect(page.getByTestId('assistant-message')).toContainText('beta')
+  await expect(page).toHaveURL(conversationUrl)
+
+  await expect(rows).toHaveCount(2)
+  await expect(row('say beta').getByTestId('conversation-link')).toHaveAttribute('aria-current', 'page')
+
+  // Clicking a row opens that conversation
+  await row('say alpha').getByTestId('conversation-link').click()
+  await expect(page).toHaveURL(firstUrl)
+  await expect(page.getByTestId('assistant-message')).toContainText('alpha')
+  await expect(row('say alpha').getByTestId('conversation-link')).toHaveAttribute('aria-current', 'page')
+
+  // The collapsed sidebar's Conversations button opens the sidebar with focus on the open conversation
+  await page.getByTestId('left-panel-close').click()
+  await expect(list).toHaveCount(0)
+  await page.getByTestId('conversations-open-button').click()
+  await expect(row('say alpha').getByTestId('conversation-link')).toBeFocused()
+
+  // Rename, kept over a reload
+  await row('say alpha').getByTestId('conversation-menu-button').click()
+  await page.getByTestId('conversation-rename').click()
+  await page.getByTestId('conversation-rename-input').fill('Renamed alpha')
+  await page.getByTestId('conversation-rename-save').click()
+  await expect(row('Renamed alpha')).toHaveCount(1)
+  await page.reload()
+  await expect(row('Renamed alpha')).toHaveCount(1)
+  await expect(row('say alpha')).toHaveCount(0)
+
+  // Delete another conversation: the open one stays
+  await row('say beta').getByTestId('conversation-menu-button').click()
+  await page.getByTestId('conversation-delete').click()
+  await expect(page.getByRole('dialog')).toContainText('say beta')
+  await page.getByTestId('conversation-delete-confirm').click()
+  await expect(rows).toHaveCount(1)
+  await expect(page).toHaveURL(firstUrl)
+  await expect(page.getByTestId('assistant-message')).toContainText('alpha')
+
+  // Delete the open conversation: a new conversation opens in its place
+  await row('Renamed alpha').getByTestId('conversation-menu-button').click()
+  await page.getByTestId('conversation-delete').click()
+  await page.getByTestId('conversation-delete-confirm').click()
+  await expect(rows).toHaveCount(0)
+  await expect(page).toHaveURL(/\?new$/)
+  await expect(page.getByTestId('user-message')).toHaveCount(0)
+  await page.reload()
+  await expect(list.getByTestId('conversation-list-empty')).toBeVisible()
+})
