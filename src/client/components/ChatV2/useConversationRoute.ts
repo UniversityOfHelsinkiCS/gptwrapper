@@ -31,7 +31,8 @@ type Current = { id: string; empty: boolean } | null
 
 /**
  * Which conversation the URL opens, given the one open now (`current`, null on the first render):
- * - `?conversation=<id>`: that one; one that is not in this browser opens a new conversation (`notFound`)
+ * - `?conversation=<id>`: that one; one that is not in this browser opens a new conversation (`notFound`), and the URL
+ *   is then replaced with `?new`
  * - `?new`: a new conversation, unless the open one already is a new, empty one
  * - neither: the open one if it is of this course (opening and closing the prompt dialog drops the query), otherwise
  *   the conversation last open in the course, or a new one
@@ -110,14 +111,17 @@ export const useConversationRoute = ({ enabled, courseId, courseName, newConvers
   const [messages, setMessages, status] = useConversationMessages(conversationId, { followExternalChanges })
   isEmpty.current = messages.length === 0
 
-  // A conversation that is not in this browser: say so. The URL keeps its id until the new conversation that was opened
-  // instead gets its first message.
+  // A conversation that is not in this browser: say so, and put the new conversation opened instead in the URL as
+  // `?new` (replace). Not while the course cannot be chatted in, which keeps its own redirect or closed view.
   const announced = useRef<string | null>(null)
   useEffect(() => {
-    if (!current?.notFound || announced.current === current.key) return
-    announced.current = current.key
-    enqueueSnackbar(t('conversations:notFound'), { variant: 'info' })
-  }, [current])
+    if (!current?.notFound) return
+    if (announced.current !== current.key) {
+      announced.current = current.key
+      enqueueSnackbar(t('conversations:notFound'), { variant: 'info' })
+    }
+    if (remember) navigate({ search: conversationSearch(searchParams, { isNew: true }) }, { replace: true })
+  }, [current, remember])
 
   // A conversation of another course opens in its own course. (Runs again if another navigation in the same commit
   // wins, as the URL then changes again.)
