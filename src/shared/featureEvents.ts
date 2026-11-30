@@ -40,6 +40,32 @@ const MyFilesAttachFolderEventSchema = z
   })
   .strict()
 
+const ConversationOpenedEventSchema = z
+  .object({
+    feature: z.literal('conversation_history'),
+    action: z.literal('opened'),
+    /** The storage tier the conversation was in when it was clicked, before opening promoted it. */
+    tier: z.enum(['hot', 'cold']),
+    /** The conversation belongs to another course than the chat it was opened from. */
+    crossCourse: z.boolean(),
+  })
+  .strict()
+
+const ConversationBulkDeletedEventSchema = z
+  .object({
+    feature: z.literal('conversation_history'),
+    action: z.literal('bulk_deleted'),
+    olderThanDays: z.union([z.literal(30), z.literal(90), z.literal(365), z.literal('all')]),
+  })
+  .strict()
+
+const ConversationHistoryPlainEventSchema = z
+  .object({
+    feature: z.literal('conversation_history'),
+    action: z.enum(['renamed', 'deleted', 'exported_zip', 'storage_full']),
+  })
+  .strict()
+
 /**
  * A feature usage ping. Each event becomes exactly one log line `logger.info('FeatureEvent', event)` (Loki in
  * production), which the Grafana feature usage heatmap counts by `feature` and `action`. This JSDoc is the only
@@ -58,6 +84,17 @@ const MyFilesAttachFolderEventSchema = z
  *   extension or `mixed`.
  * - `my_files` / `attach_folder`: the user attaching a folder in `AttachFolders`, recorded on the client. The automatic
  *   attach when a file is opened and detaching are not counted.
+ * - `conversation_history` / `opened`: a past conversation opened by clicking it in the conversation list
+ *   (`ConversationList`), recorded on the client. Page loads, new conversations, URL navigation, Back and clicking the
+ *   already open conversation are not opens. `tier` is the tier the conversation was in before opening it (`cold` =
+ *   OPFS), `crossCourse` whether it belongs to another course than the open chat.
+ * - `conversation_history` / `renamed`: a successful rename from the conversation list.
+ * - `conversation_history` / `deleted`: a successful single delete, from the conversation list or the read-only view.
+ * - `conversation_history` / `bulk_deleted`: a successful delete in the conversations settings. `olderThanDays` is the
+ *   chosen age (30, 90 or 365) for "Delete old conversations", `all` for "Delete all conversations".
+ * - `conversation_history` / `exported_zip`: a successful "Download all conversations" zip in the settings.
+ * - `conversation_history` / `storage_full`: the storage full warning (`ConversationStorageWarning`) shown, at most once
+ *   per page load.
  *
  * Sent by the client to `POST /api/analytics/events` (one event per request).
  */
@@ -66,6 +103,7 @@ export const FeatureEventSchema = z.discriminatedUnion('feature', [
   QuoteEventSchema,
   ViewerEventSchema,
   z.discriminatedUnion('action', [MyFilesUploadEventSchema, MyFilesAttachFolderEventSchema]),
+  z.discriminatedUnion('action', [ConversationOpenedEventSchema, ConversationBulkDeletedEventSchema, ConversationHistoryPlainEventSchema]),
 ])
 
 export type FeatureEvent = z.infer<typeof FeatureEventSchema>
