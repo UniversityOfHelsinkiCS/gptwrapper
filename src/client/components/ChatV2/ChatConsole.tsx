@@ -14,26 +14,7 @@ import useCourse from '../../hooks/useCourse'
 import { consumePendingFocusTarget } from '../../util/accessibility'
 import { announceToScreenReader } from '../common/accessibility/SnackbarAnnouncer'
 import type { Prompt } from '../../types'
-
-const SectionLabel = ({ children }: { children: ReactNode }) => (
-  <Typography
-    variant="overline"
-    component="h2"
-    sx={{
-      display: 'block',
-      fontSize: '0.75rem',
-      fontWeight: 700,
-      letterSpacing: '0.1em',
-      color: 'text.secondary',
-      px: 3,
-      pt: 1.5,
-      pb: 0.5,
-      lineHeight: 1.6,
-    }}
-  >
-    {children}
-  </Typography>
-)
+import { SectionLabel } from './general/SectionLabel'
 
 type SelectorRowProps = {
   icon: ReactNode

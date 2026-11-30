@@ -532,6 +532,23 @@ const ChatV2Content = () => {
     document.getElementById('chat-input')?.focus()
   }
 
+  // The sidebar's conversation list (full app only).
+  const conversationListProps = isEmbeddedMode
+    ? undefined
+    : {
+        openConversationId: conversationId,
+        streamingConversationId: isStreaming ? conversationId : null,
+        // The drawer of narrow screens would cover the conversation.
+        onPick: () => {
+          if (isMobile) setSideBarOpen(false)
+        },
+        // Deleting the open conversation opens a new one in its place (Back does not return to the deleted one).
+        onOpenConversationDeleted: () => {
+          resetChatUi()
+          startNewConversation({ replace: true })
+        },
+      }
+
   /** Embedded mode's New conversation: asks first, unless the user has turned the confirmation off. */
   const handleResetRequest = () => {
     if (user?.preferences?.skipNewConversationConfirm) {
@@ -946,10 +963,18 @@ const ChatV2Content = () => {
               user={user}
               handleReset={handleNewConversation}
               messages={messages}
+              conversations={conversationListProps}
             />
           </Drawer>
         ) : (
-          <SideBar open={sideBarOpen} setOpen={setSideBarOpen} user={user} handleReset={handleNewConversation} messages={messages} />
+          <SideBar
+            open={sideBarOpen}
+            setOpen={setSideBarOpen}
+            user={user}
+            handleReset={handleNewConversation}
+            messages={messages}
+            conversations={conversationListProps}
+          />
         )}
       </Box>
       {/* Chat view column ------------------------------------------------------------------------------------------------ */}

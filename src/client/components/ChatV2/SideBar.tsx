@@ -16,6 +16,8 @@ import Footer from '../Footer'
 import { CustomIcon } from './general/CustomIcon'
 import ChatConsole from './ChatConsole'
 import { useIsEmbedded } from '../../contexts/EmbeddedContext'
+import ConversationList, { type ConversationListProps, focusConversationList } from './ConversationList'
+import HistoryIcon from '@mui/icons-material/History'
 
 const SideBar = ({
   open,
@@ -24,6 +26,7 @@ const SideBar = ({
   handleReset,
   messages,
   autoFocus = false,
+  conversations,
 }: {
   open: boolean
   autoFocus?: boolean
@@ -31,6 +34,8 @@ const SideBar = ({
   user?: User | null
   handleReset: () => void
   messages: ClientChatMessage[]
+  /** The conversation list (full app only; embedded mode has no history). */
+  conversations?: Omit<ConversationListProps, 'navRef'>
 }) => {
   const { t } = useTranslation()
   // New conversation opens a confirmation dialog only in embedded mode, unless the user has opted out of it
@@ -45,6 +50,13 @@ const SideBar = ({
     toggledHereRef.current = true
     setOpen((prev) => !prev)
   }
+  const conversationListRef = useRef<HTMLElement>(null)
+  // The collapsed sidebar's Conversations button opens the sidebar with focus in the list.
+  const focusListOnOpenRef = useRef(false)
+  const openToConversations = () => {
+    focusListOnOpenRef.current = true
+    toggle()
+  }
 
   useEffect(() => {
     if (autoFocus) closeButtonRef.current?.focus()
@@ -55,7 +67,11 @@ const SideBar = ({
     prevOpenRef.current = open
     if (!toggledHereRef.current) return
     toggledHereRef.current = false
-    if (open) {
+    const focusList = focusListOnOpenRef.current
+    focusListOnOpenRef.current = false
+    if (open && focusList && conversationListRef.current) {
+      focusConversationList(conversationListRef.current)
+    } else if (open) {
       closeButtonRef.current?.focus()
     } else {
       openButtonRef.current?.focus()
@@ -104,12 +120,20 @@ const SideBar = ({
                 <MapsUgcIcon fontSize="small" />
               </TextButton>
             </Tooltip>
+            {conversations && (
+              <Tooltip arrow placement="right" title={t('conversations:title')}>
+                <TextButton onClick={openToConversations} data-testid="conversations-open-button">
+                  <HistoryIcon fontSize="small" />
+                </TextButton>
+              </Tooltip>
+            )}
             <EmailButton messages={messages} disabled={!messages.length} collapsed />
             {user?.isAdmin && <DownloadButton messages={messages} disabled={!messages.length} collapsed />}
             <MyFilesButton user={user} collapsed />
           </Box>
         ) : (
-          <Box>
+          // Only the conversation list scrolls; the top and the bottom buttons stay in place.
+          <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
             <Box
               sx={{
                 position: 'absolute',
@@ -154,10 +178,17 @@ const SideBar = ({
             <Divider />
 
             <ChatConsole user={user} />
+
+            {conversations && (
+              <>
+                <Divider />
+                <ConversationList {...conversations} navRef={conversationListRef} />
+              </>
+            )}
           </Box>
         )}
         {open && (
-          <Box>
+          <Box sx={{ flexShrink: 0 }}>
             <Divider />
             <Box sx={{ px: 3, py: 1 }}>
               <EmailButton messages={messages} disabled={!messages.length} />

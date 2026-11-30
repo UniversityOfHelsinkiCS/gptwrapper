@@ -1256,6 +1256,28 @@
     "untitled": "Uusi keskustelu {{date, datetime}}",
     "notFound": "Keskustelua ei löytynyt tältä laitteelta",
     "modelUnavailable": "Keskustelun kielimalli ei ole enää käytettävissä. Käytössä on oletusmalli.",
-    "promptMissing": "Keskustelun alustus ei ole enää käytettävissä. Keskustelu jatkuu ilman alustusta."
+    "promptMissing": "Keskustelun alustus ei ole enää käytettävissä. Keskustelu jatkuu ilman alustusta.",
+    "title": "Keskustelut",
+    "filter": "Suodata keskusteluja",
+    "empty": "Ei vielä keskusteluja",
+    "noMatches": "Ei hakua vastaavia keskusteluja",
+    "groups": {
+      "today": "Tänään",
+      "yesterday": "Eilen",
+      "previous7Days": "Edelliset 7 päivää",
+      "previous30Days": "Edelliset 30 päivää",
+      "older": "Vanhemmat"
+    },
+    "showMore": "Näytä lisää",
+    "streaming": "Vastaa",
+    "actions": "Toiminnot: {{title}}",
+    "rename": "Nimeä uudelleen",
+    "renameTitle": "Nimeä keskustelu uudelleen",
+    "titleLabel": "Otsikko",
+    "delete": "Poista",
+    "deleteTitle": "Poistetaanko keskustelu?",
+    "deleteMessage": "\"{{title}}\" poistetaan pysyvästi tältä laitteelta.",
+    "saveFailed": "Muutosta ei voitu tallentaa. Selaimen tallennustila voi olla täynnä.",
+    "deleteFailed": "Keskustelua ei voitu poistaa."
   }
 }

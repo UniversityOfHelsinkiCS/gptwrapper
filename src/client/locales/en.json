@@ -1255,6 +1255,28 @@
     "untitled": "New conversation {{date, datetime}}",
     "notFound": "Conversation not found on this device",
     "modelUnavailable": "This conversation's model is no longer available. Switched to the default model.",
-    "promptMissing": "This conversation's prompt is no longer available. Continuing without a prompt."
+    "promptMissing": "This conversation's prompt is no longer available. Continuing without a prompt.",
+    "title": "Conversations",
+    "filter": "Filter conversations",
+    "empty": "No conversations yet",
+    "noMatches": "No matching conversations",
+    "groups": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "previous7Days": "Previous 7 days",
+      "previous30Days": "Previous 30 days",
+      "older": "Older"
+    },
+    "showMore": "Show more",
+    "streaming": "Answering",
+    "actions": "Actions for {{title}}",
+    "rename": "Rename",
+    "renameTitle": "Rename conversation",
+    "titleLabel": "Title",
+    "delete": "Delete",
+    "deleteTitle": "Delete conversation?",
+    "deleteMessage": "\"{{title}}\" will be deleted permanently from this device.",
+    "saveFailed": "The change could not be saved. The browser's storage may be full.",
+    "deleteFailed": "The conversation could not be deleted."
   }
 }

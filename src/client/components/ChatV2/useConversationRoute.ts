@@ -142,10 +142,14 @@ export const useConversationRoute = ({ enabled, courseId, courseName, newConvers
     if (meta && meta.courseId === courseId && !meta.courseName) conversationStore.updateMeta(conversationId, { courseName })
   }, [conversationId, courseId, courseName])
 
-  const startNewConversation = useCallback(() => {
-    const alreadyNew = searchParams.has(NEW_CONVERSATION_PARAM) && !searchParams.has(CONVERSATION_PARAM)
-    navigate({ search: conversationSearch(searchParams, { isNew: true }) }, { replace: alreadyNew })
-  }, [navigate, searchParams])
+  /** `replace` replaces the open conversation in the history (it was deleted, so Back should not return to it). */
+  const startNewConversation = useCallback(
+    ({ replace = false }: { replace?: boolean } = {}) => {
+      const alreadyNew = searchParams.has(NEW_CONVERSATION_PARAM) && !searchParams.has(CONVERSATION_PARAM)
+      navigate({ search: conversationSearch(searchParams, { isNew: true }) }, { replace: replace || alreadyNew })
+    },
+    [navigate, searchParams],
+  )
 
   return {
     /** Null in embedded mode. */

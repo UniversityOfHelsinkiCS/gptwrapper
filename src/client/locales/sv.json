@@ -1231,6 +1231,28 @@
     "untitled": "Ny konversation {{date, datetime}}",
     "notFound": "Konversationen hittades inte på den här enheten",
     "modelUnavailable": "Konversationens modell är inte längre tillgänglig. Standardmodellen används.",
-    "promptMissing": "Konversationens prompt är inte längre tillgänglig. Konversationen fortsätter utan prompt."
+    "promptMissing": "Konversationens prompt är inte längre tillgänglig. Konversationen fortsätter utan prompt.",
+    "title": "Konversationer",
+    "filter": "Filtrera konversationer",
+    "empty": "Inga konversationer ännu",
+    "noMatches": "Inga matchande konversationer",
+    "groups": {
+      "today": "I dag",
+      "yesterday": "I går",
+      "previous7Days": "Föregående 7 dagar",
+      "previous30Days": "Föregående 30 dagar",
+      "older": "Äldre"
+    },
+    "showMore": "Visa fler",
+    "streaming": "Svarar",
+    "actions": "Åtgärder för {{title}}",
+    "rename": "Byt namn",
+    "renameTitle": "Byt namn på konversationen",
+    "titleLabel": "Rubrik",
+    "delete": "Radera",
+    "deleteTitle": "Radera konversationen?",
+    "deleteMessage": "\"{{title}}\" raderas permanent från den här enheten.",
+    "saveFailed": "Ändringen kunde inte sparas. Webbläsarens lagringsutrymme kan vara fullt.",
+    "deleteFailed": "Konversationen kunde inte raderas."
   }
 }
