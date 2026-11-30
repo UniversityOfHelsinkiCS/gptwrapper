@@ -28,7 +28,7 @@ export const QuickActionMessage = ({ message, action }: { message: UserMessage; 
         component="p"
         variant="subtitle2"
         data-testid="quick-action-header"
-        sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1, color: 'text.primary', fontWeight: 600 }}
+        sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1, color: 'primary.main', fontWeight: 600 }}
       >
         <Icon fontSize="small" aria-hidden />
         {labels[action]}

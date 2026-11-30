@@ -114,7 +114,7 @@ export const MarkdownContent = ({ text, source = 'chat', outputPaths = [] }: { t
       const { node, ...rest } = props
       return (
         <ScrollableRegion label={t('accessibility:scrollableTable')} sx={{ '& th, & td': { wordBreak: 'normal', overflowWrap: 'normal' } }}>
-          <table {...rest} />
+          <table className="markdown-table" {...rest} />
         </ScrollableRegion>
       )
     },

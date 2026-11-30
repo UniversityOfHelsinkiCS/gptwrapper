@@ -63,3 +63,15 @@
 .scrollable-code-highlight:hover {
   scrollbar-color: rgba(255, 255, 255, 0.8) transparent;
 }
+
+.markdown-table {
+    border-collapse: collapse;
+    th, td {
+      border: 1px solid #AAA;
+      padding: 0.15rem 0.75rem;
+      font-size: small;
+    }
+    th {
+      background-color: #DDD;
+    }
+}

@@ -38,7 +38,7 @@ export const QuoteCard = ({ quote }: { quote: Quote }) => {
   const source = [quoteFileName(quote), quote.page ? t('fileViewer:pageShort', { page: quote.page }) : undefined, quote.heading].filter(Boolean).join(' · ')
 
   return (
-    <Box component="figure" data-testid="quote-card" sx={{ m: 0, mb: 1.5, pl: 1.5, borderLeft: '3px solid', borderLeftColor: 'divider', whiteSpace: 'normal' }}>
+    <Box component="figure" data-testid="quote-card" sx={{ m: 0, mb: 1.5, pl: 1.5, borderLeft: '3px solid', borderLeftColor: 'primary.main', whiteSpace: 'normal' }}>
       {openSource ? (
         <Typography component="figcaption" variant="body2" fontWeight={600} data-testid="quote-card-source" sx={{ mb: 0.5 }}>
           <Tooltip title={quote.path} describeChild>

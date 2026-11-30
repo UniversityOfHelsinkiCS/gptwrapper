@@ -915,9 +915,9 @@ const ChatV2Content = () => {
               width: '100%',
               margin: '0 auto',
               overflow: 'hidden',
-              paddingLeft: '1rem',
-              paddingRight: '1rem',
-              paddingTop: '1rem',
+              paddingLeft: '0rem',
+              paddingRight: '0rem',
+              paddingTop: '0rem',
               maxWidth: '1000px',
             }}
             ref={scrollRef}
@@ -986,7 +986,7 @@ const ChatV2Content = () => {
                     startIcon={<Description />}
                     onClick={showNarrowViewer}
                     data-testid="file-viewer-show"
-                    sx={{ textTransform: 'none' }}
+                    sx={{ textTransform: 'none', backgroundColor: '#FFFFFFAA', backdropFilter: 'blur(10px)' }}
                   >
                     {t('fileViewer:backToFile', { name: baseName(viewerTarget.path), interpolation: { escapeValue: false } })}
                   </Button>

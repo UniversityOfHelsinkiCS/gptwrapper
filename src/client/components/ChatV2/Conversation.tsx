@@ -38,14 +38,12 @@ const UserMessageItem = ({ message }: { message: UserMessage }) => (
   <Box
     sx={{
       backgroundColor: 'action.hover',
-      padding: '1rem 1.5rem',
-      marginLeft: { xs: 4, sm: 10 },
+      padding: '0.5rem 0.75rem',
       borderRadius: '1rem 0.0rem 1rem 1rem',
-      boxShadow: '0px 2px 2px rgba(0, 0, 0, 0.2)',
       whiteSpace: 'pre-wrap',
+      border: 'solid 1px #CCC',
       // on mobile relative to the chat column, not the viewport, so the bubble cannot overflow it
       maxWidth: { xs: '100%', sm: '60vw', md: '50vw' },
-      // minWidth: { xs: '70vw', sm: 0 },
       wordBreak: 'break-word',
       width: 'fit-content',
     }}
@@ -165,7 +163,7 @@ const AssistantMessageInfo = ({ message, headingId, number }: { message: Assista
     <Box sx={{ display: 'flex', opacity: 0.7, alignItems: 'center' }}>
       {heading}
       <ArrowRight fontSize="small" />
-      <Typography aria-label={message.generationInfo.promptInfo.type === 'saved' ? t('common:promptAndModel') : t('status:modelInUse')} fontSize="small">
+      <Typography fontFamily={'monospace'} aria-label={message.generationInfo.promptInfo.type === 'saved' ? t('common:promptAndModel') : t('status:modelInUse')} fontSize="small">
         {title}
       </Typography>
     </Box>
@@ -241,7 +239,6 @@ const AssistantMessageItem = ({
       sx={(theme) => ({
         width: '100%',
         position: 'relative',
-        pr: 4,
         wordBreak: 'break-word',
         '&:hover .copy-message-button': {
           opacity: 0.7,
@@ -407,7 +404,7 @@ const Conversation = ({
           display: 'flex',
           flexDirection: 'column',
           gap: '2.5rem',
-          padding: isMobile ? '4rem 0rem' : '4rem 1rem',
+          padding: '4rem 1rem',
           justifyContent: messages.length === 0 ? 'center' : 'flex-start',
         }}
         role="region"
