@@ -1253,6 +1253,7 @@
     "backToFile": "Takaisin tiedostoon {{name}}"
   },
   "conversations": {
-    "untitled": "Uusi keskustelu {{date, datetime}}"
+    "untitled": "Uusi keskustelu {{date, datetime}}",
+    "notFound": "Keskustelua ei löytynyt tältä laitteelta"
   }
 }

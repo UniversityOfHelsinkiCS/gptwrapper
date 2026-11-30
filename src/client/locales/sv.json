@@ -1228,6 +1228,7 @@
     "backToFile": "Tillbaka till {{name}}"
   },
   "conversations": {
-    "untitled": "Ny konversation {{date, datetime}}"
+    "untitled": "Ny konversation {{date, datetime}}",
+    "notFound": "Konversationen hittades inte på den här enheten"
   }
 }

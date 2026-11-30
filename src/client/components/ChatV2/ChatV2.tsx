@@ -34,6 +34,7 @@ import { WebSocketChatTransport } from './chatSocket'
 import { applyEvent } from './applyEvent'
 import { type ClientChatMessage, messageToolResults, toHistoryMessages } from './messages'
 import { useChatMessages } from './useChatMessages'
+import { type NewConversationInput, useConversationRoute } from './useConversationRoute'
 import { ConversationSplash } from './general/ConversationSplash'
 import { PromptStateProvider, usePromptState } from './PromptState'
 import z from 'zod/v4'
@@ -95,31 +96,35 @@ const ChatV2Content = () => {
   const [setRetryTimeout, clearRetryTimeout] = useRetryTimeout()
   const ragHidden = activePrompt?.ragHidden
 
-  const { processStream, streamingParts, isStreaming, setIsStreaming, streamControllerRef, generationInfo, hasPotentialError } = useChatStream({
-    onComplete: ({ message }) => {
-      // Counts file searches (finished document_search parts) once they are in the message.
-      messageToolResults(message).forEach(() => dispatchAnalytics({ type: 'INCREMENT_FILE_SEARCHES' }))
-      if (message.parts.length > 0 || message.error) {
-        setMessages((prev: ClientChatMessage[]) => prev.concat(message))
-        refetchStatus()
-      }
-      if (message.error) {
-        setEndState('error')
-      }
-      chatScroll.autoScroll()
-    },
-    onText: () => {
-      if (performance.now() - lastRearmRef.current > 1000) {
-        armStreamTimeoutRef.current?.()
-      }
-      chatScroll.autoScroll()
-    },
-    onError: (error) => {
-      handleCompletionStreamError(error, fileName)
-      enqueueSnackbar(t('chat:errorInstructions'), { variant: 'error' })
-      handleCancel('error')
-    },
-  })
+  const { processStream, streamingParts, isStreaming, setIsStreaming, streamControllerRef, detachStream, isDetached, generationInfo, hasPotentialError } =
+    useChatStream({
+      // `processStream` calls the `onComplete` of the render that sent the message, so `setMessages` is the setter of
+      // the conversation the message was sent in, also when another conversation has been opened since (`detached`).
+      onComplete: ({ message, detached }) => {
+        // Counts file searches (finished document_search parts) once they are in the message.
+        messageToolResults(message).forEach(() => dispatchAnalytics({ type: 'INCREMENT_FILE_SEARCHES' }))
+        if (message.parts.length > 0 || message.error) {
+          setMessages((prev: ClientChatMessage[]) => prev.concat(message))
+          refetchStatus()
+        }
+        if (detached) return
+        if (message.error) {
+          setEndState('error')
+        }
+        chatScroll.autoScroll()
+      },
+      onText: () => {
+        if (performance.now() - lastRearmRef.current > 1000) {
+          armStreamTimeoutRef.current?.()
+        }
+        chatScroll.autoScroll()
+      },
+      onError: (error) => {
+        handleCompletionStreamError(error, fileName)
+        enqueueSnackbar(t('chat:errorInstructions'), { variant: 'error' })
+        handleCancel('error')
+      },
+    })
 
   // queries
   const { data: chatInstance, isLoading: chatInstanceLoading, error: chatInstanceLoadError } = useCourse(courseId)
@@ -129,7 +134,6 @@ const ChatV2Content = () => {
   // local storage states
   const localStoragePrefix = courseId ? `course-${courseId}` : 'general'
   const [activeModel, setActiveModel] = useLocalStorageStateWithURLDefault('model-v2', DEFAULT_MODEL, 'model', ValidModelNameSchema)
-  const [messages, setMessages] = useChatMessages(`${localStoragePrefix}-chat-messages`)
   const [modelTemperature, _setModelTemperature] = useLocalStorageStateWithURLDefault(
     `${localStoragePrefix}-chat-model-temperature`,
     String(DEFAULT_MODEL_TEMPERATURE),
@@ -147,6 +151,29 @@ const ChatV2Content = () => {
   const attachedFolders = useMemo(() => parseStoredFolders(storedAttachedFolders), [storedAttachedFolders])
   // Opening a file in the viewer attaches its folder, so the agent can read the rest of it.
   useAttachOpenedFolder(canAttachFolders ? fileViewer : null, attachedFolders, setAttachedFolders)
+
+  const courseName = chatInstance && getLanguageValue(chatInstance.name, i18n.language)
+
+  // The conversation: in the full app one of the conversation store's, picked by the URL; embedded mode keeps one
+  // conversation per course in localStorage.
+  // A new conversation starts with the current model, prompt and folders. (TODO 04: per-conversation state.)
+  const newConversation = (): NewConversationInput => ({
+    courseName,
+    model: activeModel,
+    promptId: activePrompt?.id,
+    promptName: activePrompt?.name,
+    attachedFolders,
+  })
+  const stored = useConversationRoute({
+    enabled: !isEmbeddedMode,
+    courseId: courseId ?? 'general',
+    courseName,
+    newConversation,
+    followExternalChanges: !isStreaming,
+  })
+  const embedded = useChatMessages(isEmbeddedMode ? `${localStoragePrefix}-chat-messages` : null)
+  const { conversationId, startNewConversation } = stored
+  const [messages, setMessages] = isEmbeddedMode ? embedded : [stored.messages, stored.setMessages]
 
   const { tokenLimitExceeded, budgetResetsAt } = useUsageLimit(userStatus, setActiveModel)
 
@@ -194,7 +221,6 @@ const ChatV2Content = () => {
   const latestResponseIndex = !isStreaming && messages.length > 0 && messages[messages.length - 1].role === 'assistant' ? messages.length - 1 : null
   const [visitedResponseIndex, setVisitedResponseIndex] = useState<number | null>(null)
   const isNewResponseAvailable = latestResponseIndex !== null && latestResponseIndex !== visitedResponseIndex
-  const courseName = chatInstance && getLanguageValue(chatInstance.name, i18n.language)
   usePageTitle(courseId === 'general' ? t('chat:generalChat') : courseName)
 
   const handleGoToLatestResponse = () => {
@@ -270,6 +296,8 @@ const ChatV2Content = () => {
         })
         return
       }
+      // Another conversation was opened while the file was read.
+      if (isDetached(transport)) return
     }
 
     // On retry, `messages` in this closure is stale (the slice from handleRetry
@@ -373,6 +401,9 @@ const ChatV2Content = () => {
 
       logAdminTiming(`headers received after ${Math.round(performance.now() - armedAt)}ms`)
 
+      // Another conversation was opened while the run started: the message stays in its conversation, unanswered.
+      if (isDetached(transport)) return
+
       if ('error' in res) {
         console.error('API error:', res)
         handleCompletionStreamError(res, fileName)
@@ -409,8 +440,9 @@ const ChatV2Content = () => {
       }
 
       if ('events' in res) {
-        await processStream(res.events, generationInfo, failedAnswer?.parts)
-        clearRetryTimeout()
+        await processStream(res.events, generationInfo, failedAnswer?.parts, transport)
+        // A detached run's timer was cleared already; the one running now belongs to the next run.
+        if (!isDetached(transport)) clearRetryTimeout()
         invalidateUserUsage()
       } else {
         console.error('API error: No stream in response')
@@ -418,7 +450,11 @@ const ChatV2Content = () => {
         enqueueSnackbar(t('chat:errorInstructions'), { variant: 'error' })
       }
     } catch (err: any) {
-      const abortReason = streamControllerRef.current?.signal.reason
+      if (isDetached(transport)) {
+        invalidateUserUsage()
+        return
+      }
+      const abortReason = transport.signal.reason
       const wasTimeout = abortReason === 'timeout_error'
       if (wasTimeout) {
         setMessages((prev: ClientChatMessage[]) => prev.concat({ role: 'assistant', parts: [], error: 'timeout_error', generationInfo }))
@@ -430,6 +466,47 @@ const ChatV2Content = () => {
     }
   }
 
+  /** Clears the per-chat UI state, for a cleared or newly opened conversation. */
+  const resetChatUi = () => {
+    setActiveToolResults0(undefined)
+    setRightMenuExpanded0(false)
+    if (fileInputRef.current) {
+      fileInputRef.current.value = ''
+    }
+    setFileName('')
+    setMessageWarning({})
+    setEndState('none')
+    setQuizSelection(null)
+    chatBoxRef.current?.clearQuote()
+    clearRetryTimeout()
+    dispatchAnalytics({ type: 'RESET_CHAT' })
+  }
+
+  // Opening another conversation (a new one, or another one by the URL) stops the run, which saves its answer so far
+  // into the conversation it was started in, and clears the per-chat UI state.
+  const shownConversationId = useRef(conversationId)
+  useLayoutEffect(() => {
+    if (shownConversationId.current === conversationId) return
+    shownConversationId.current = conversationId
+    detachStream()
+    resetChatUi()
+  }, [conversationId])
+
+  /** New conversation: in the full app right away (the previous one stays in the history), in embedded mode after a confirmation. */
+  const handleNewConversation = () => {
+    if (isEmbeddedMode) {
+      handleResetRequest()
+      return
+    }
+    // When the URL already shows a new conversation nothing is opened, so the UI state is cleared here.
+    resetChatUi()
+    startNewConversation()
+    // The drawer of narrow screens would cover the new conversation.
+    if (isMobile) setSideBarOpen(false)
+    document.getElementById('chat-input')?.focus()
+  }
+
+  /** Embedded mode's New conversation: asks first, unless the user has turned the confirmation off. */
   const handleResetRequest = () => {
     if (user?.preferences?.skipNewConversationConfirm) {
       handleReset({ sendEmail: false, downloadFile: false, downloadFormat: 'md' })
@@ -471,18 +548,7 @@ const ChatV2Content = () => {
 
     streamControllerRef.current?.abort('conversation_cleared')
     setMessages([])
-    setActiveToolResults0(undefined)
-    setRightMenuExpanded0(false)
-    if (fileInputRef.current) {
-      fileInputRef.current.value = ''
-    }
-    setFileName('')
-    setMessageWarning({})
-    setEndState('none')
-    setQuizSelection(null)
-    chatBoxRef.current?.clearQuote()
-    clearRetryTimeout()
-    dispatchAnalytics({ type: 'RESET_CHAT' })
+    resetChatUi()
   }
 
   const handleCancel = (reason: 'canceled' | 'error' = 'canceled') => {
@@ -838,7 +904,7 @@ const ChatV2Content = () => {
       {/* Chat side panel column -------------------------------------------------------------------------------------------*/}
       <Box sx={{ gridColumn: 'sidebar', gridRow: '1 / span 2' }}>
         {/* Embedded chat keeps the collapsed sidebar visible so that no floating buttons cover the conversation */}
-        {isEmbeddedMode && <SideBar open={false} setOpen={setSideBarOpen} user={user} handleReset={handleResetRequest} messages={messages} />}
+        {isEmbeddedMode && <SideBar open={false} setOpen={setSideBarOpen} user={user} handleReset={handleNewConversation} messages={messages} />}
         {isEmbeddedMode || isMobile ? (
           <Drawer
             open={sideBarOpen}
@@ -852,12 +918,12 @@ const ChatV2Content = () => {
               autoFocus
               setOpen={setSideBarOpen}
               user={user}
-              handleReset={handleResetRequest}
+              handleReset={handleNewConversation}
               messages={messages}
             />
           </Drawer>
         ) : (
-          <SideBar open={sideBarOpen} setOpen={setSideBarOpen} user={user} handleReset={handleResetRequest} messages={messages} />
+          <SideBar open={sideBarOpen} setOpen={setSideBarOpen} user={user} handleReset={handleNewConversation} messages={messages} />
         )}
       </Box>
       {/* Chat view column ------------------------------------------------------------------------------------------------ */}
@@ -905,9 +971,9 @@ const ChatV2Content = () => {
                 <CustomIcon src={sidebarOpen} alt={t('sidebar:open')} />
               </OutlineButtonBlack>
               <OutlineButtonBlack
-                onClick={handleResetRequest}
+                onClick={handleNewConversation}
                 aria-label={t('sidebar:chatNew')}
-                aria-haspopup={user?.preferences?.skipNewConversationConfirm ? undefined : 'dialog'}
+                aria-haspopup={isEmbeddedMode && !user?.preferences?.skipNewConversationConfirm ? 'dialog' : undefined}
                 data-testid="new-conversation-button"
               >
                 <MapsUgc fontSize="small" />
@@ -1011,7 +1077,7 @@ const ChatV2Content = () => {
                   document.getElementById('chat-input')?.focus()
                 }}
                 handleSubmit={handleChatBoxSubmit}
-                handleReset={handleResetRequest}
+                handleReset={handleNewConversation}
                 handleStop={() => {
                   streamControllerRef.current?.abort('user_aborted')
                   setEndState('canceled')
@@ -1174,7 +1240,7 @@ const ChatV2Content = () => {
           </Route>
         </Routes>
       </PromptEditorState.Provider>
-      <ResetConfirmModal open={resetConfirmModalOpen} setOpen={setResetConfirmModalOpen} onConfirm={handleReset} />
+      {isEmbeddedMode && <ResetConfirmModal open={resetConfirmModalOpen} setOpen={setResetConfirmModalOpen} onConfirm={handleReset} />}
     </Box>
   )
 }

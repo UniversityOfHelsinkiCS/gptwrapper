@@ -1252,6 +1252,7 @@
     "backToFile": "Back to {{name}}"
   },
   "conversations": {
-    "untitled": "New conversation {{date, datetime}}"
+    "untitled": "New conversation {{date, datetime}}",
+    "notFound": "Conversation not found on this device"
   }
 }

@@ -23,14 +23,16 @@ export const useConversation = (id: string | undefined): ConversationMeta | unde
 export const useConversationStorageFull = (): boolean => useSyncExternalStore(subscribeStatus, conversationStore.isStorageFull)
 
 type MessagesState = {
-  id: string
+  id: string | null
   messages: ClientChatMessage[]
   /** The messages as they were read from the store; they are not written back. */
   loaded: ClientChatMessage[]
 }
 
-const loadState = (id: string): MessagesState => {
-  const messages = conversationStore.readHotMessages(id) ?? []
+const NO_MESSAGES: ClientChatMessage[] = []
+
+const loadState = (id: string | null): MessagesState => {
+  const messages = (id && conversationStore.readHotMessages(id)) || NO_MESSAGES
   return { id, messages, loaded: messages }
 }
 
@@ -46,9 +48,11 @@ type Options = {
  * `setMessages` belongs to the conversation that was open when it was made: called after the user has switched to
  * another conversation (a late stream event), it updates the original conversation in the store and leaves the open
  * one alone.
+ *
+ * Without an `id` (embedded mode, which does not use the store) there are no messages and nothing is saved.
  */
 export const useConversationMessages = (
-  id: string,
+  id: string | null,
   { followExternalChanges = true }: Options = {},
 ): [ClientChatMessage[], Dispatch<SetStateAction<ClientChatMessage[]>>] => {
   const [state, setState] = useState(() => loadState(id))
@@ -66,20 +70,19 @@ export const useConversationMessages = (
   follow.current = followExternalChanges
 
   useEffect(() => {
-    if (state.messages !== state.loaded) conversationStore.saveMessages(state.id, state.messages)
+    if (state.id && state.messages !== state.loaded) conversationStore.saveMessages(state.id, state.messages)
   }, [state])
 
-  useEffect(
-    () =>
-      conversationStore.subscribe((event) => {
-        if (event.type === 'messages' && event.external && event.id === id && follow.current) setState(loadState(id))
-      }),
-    [id],
-  )
+  useEffect(() => {
+    if (!id) return
+    return conversationStore.subscribe((event) => {
+      if (event.type === 'messages' && event.external && event.id === id && follow.current) setState(loadState(id))
+    })
+  }, [id])
 
   const setMessages = useCallback<Dispatch<SetStateAction<ClientChatMessage[]>>>(
     (action) => {
-      if (openId.current !== id) {
+      if (id && openId.current !== id) {
         const save = (previous: ClientChatMessage[]) => conversationStore.saveMessages(id, typeof action === 'function' ? action(previous) : action)
         const hot = conversationStore.readHotMessages(id)
         if (hot) save(hot)

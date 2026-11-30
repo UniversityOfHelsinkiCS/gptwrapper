@@ -15,6 +15,7 @@ import { HYLogo } from './general/HYLogo'
 import Footer from '../Footer'
 import { CustomIcon } from './general/CustomIcon'
 import ChatConsole from './ChatConsole'
+import { useIsEmbedded } from '../../contexts/EmbeddedContext'
 
 const SideBar = ({
   open,
@@ -32,8 +33,9 @@ const SideBar = ({
   messages: ClientChatMessage[]
 }) => {
   const { t } = useTranslation()
-  // New conversation opens a confirmation dialog unless the user has opted out of it
-  const resetPopup = user?.preferences?.skipNewConversationConfirm ? undefined : 'dialog'
+  // New conversation opens a confirmation dialog only in embedded mode, unless the user has opted out of it
+  const isEmbeddedMode = useIsEmbedded()
+  const resetPopup = isEmbeddedMode && !user?.preferences?.skipNewConversationConfirm ? 'dialog' : undefined
   const openButtonRef = useRef<HTMLButtonElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
   const prevOpenRef = useRef(open)
