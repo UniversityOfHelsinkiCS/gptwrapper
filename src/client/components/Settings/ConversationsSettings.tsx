@@ -1,8 +1,25 @@
-import { Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, MenuItem, TextField, Typography } from '@mui/material'
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import {
+  Box,
+  Button,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  MenuItem,
+  TextField,
+  Typography,
+} from '@mui/material'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import DownloadIcon from '@mui/icons-material/Download'
+import { getLanguageValue } from '@shared/utils'
 import { useConversations } from '../../hooks/useConversations'
+import useUserCourses from '../../hooks/useUserCourses'
 import { conversationStore } from '../../util/conversations/conversationStore'
+import { exportConversationsZip } from '../../util/conversations/exportConversationsZip'
+import { saveBlob } from '../../util/myFiles/download'
 import { formatBytes } from '../../util/formatBytes'
 import { enqueueSnackbar } from '../common/Snackbar'
 
@@ -30,6 +47,8 @@ const estimateStorage = async (): Promise<StorageEstimate | null> => {
 export const ConversationsSettings = ({ headingRef }: { headingRef?: React.Ref<HTMLElement> }) => {
   const { t, i18n } = useTranslation()
   const conversations = useConversations()
+  const { courses } = useUserCourses()
+  const [downloading, setDownloading] = useState(false)
   const [days, setDays] = useState<OlderThanDays>(DELETE_OLDER_THAN_DAYS[0])
   const [pending, setPending] = useState<Pending | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -49,6 +68,31 @@ export const ConversationsSettings = ({ headingRef }: { headingRef?: React.Ref<H
   useEffect(() => {
     void refreshEstimate()
   }, [refreshEstimate])
+
+  const courseNames = useMemo(() => {
+    const names = new Map<string, string>()
+    for (const course of courses ?? []) {
+      if (course.courseId) names.set(course.courseId, getLanguageValue(course.name, i18n.language))
+    }
+    return names
+  }, [courses, i18n.language])
+
+  const download = async () => {
+    setDownloading(true)
+    try {
+      const { blob, fileName, failed } = await exportConversationsZip({ t, courseName: (courseId) => courseNames.get(courseId) })
+      saveBlob(blob, fileName)
+      if (failed.length > 0) {
+        enqueueSnackbar(t('conversations:settings.downloadPartial', { count: failed.length, titles: failed.map((entry) => entry.title).join(', ') }), {
+          variant: 'warning',
+        })
+      }
+    } catch {
+      enqueueSnackbar(t('conversations:settings.downloadFailed'), { variant: 'error' })
+    } finally {
+      setDownloading(false)
+    }
+  }
 
   const cutoff = Date.now() - days * DAY_MS
   const olderIds = conversations.filter((conversation) => conversation.updatedAt < cutoff).map((conversation) => conversation.id)
@@ -103,7 +147,18 @@ export const ConversationsSettings = ({ headingRef }: { headingRef?: React.Ref<H
         </Typography>
       )}
 
-      {/* 08: the "Download all conversations (.zip)" button goes here, before the delete actions. */}
+      <Box sx={{ mt: 2 }}>
+        <Button
+          variant="outlined"
+          disabled={conversations.length === 0 || downloading}
+          aria-busy={downloading}
+          startIcon={downloading ? <CircularProgress size={16} color="inherit" aria-hidden /> : <DownloadIcon />}
+          onClick={() => void download()}
+          data-testid="conversations-settings-download"
+        >
+          {downloading ? t('conversations:settings.downloading') : t('conversations:settings.download')}
+        </Button>
+      </Box>
 
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, mt: 2 }}>
         <TextField
