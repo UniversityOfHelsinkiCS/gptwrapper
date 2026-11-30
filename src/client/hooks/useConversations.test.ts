@@ -117,6 +117,24 @@ describe('useConversationMessages', () => {
     expect(conversationStore.readHotMessages(first)).toEqual([user('First'), assistant('Late answer')])
   })
 
+  // The answer finishes in the same React batch as the navigation to another conversation: the setter still belongs to
+  // the open conversation when it is called, but the update is rendered together with the switch.
+  test('an update made just before the conversation changes is saved to its own conversation', () => {
+    const first = saved([user('First')])
+    const second = saved([user('Second')])
+    const { result, rerender } = renderHook(({ id }) => useConversationMessages(id), { initialProps: { id: second } })
+    const setSecond = result.current[1]
+
+    act(() => {
+      setSecond((prev) => [...prev, assistant('Answer')])
+      rerender({ id: first })
+    })
+
+    expect(result.current[0]).toEqual([user('First')])
+    expect(conversationStore.readHotMessages(second)).toEqual([user('Second'), assistant('Answer')])
+    expect(conversationStore.readHotMessages(first)).toEqual([user('First')])
+  })
+
   test('reloads when another tab changes the messages', () => {
     const id = saved([user('Hello')])
     const { result } = renderHook(() => useConversationMessages(id))
