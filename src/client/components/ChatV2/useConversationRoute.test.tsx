@@ -145,6 +145,20 @@ describe('useConversationRoute', () => {
     expect(result.current.location.search).toBe(`?conversation=${id}`)
   })
 
+  test('the open conversation deleted elsewhere (bulk delete in the settings) opens a new conversation in its place', async () => {
+    const id = saved('general', [user('Hello')])
+    const { result } = renderRoute(`/general?conversation=${id}`)
+    expect(result.current.conversationId).toBe(id)
+
+    await act(() => conversationStore.deleteMany([id]))
+
+    expect(result.current.location.search).toBe('?new')
+    expect(result.current.navigationType).toBe('REPLACE')
+    expect(result.current.conversationId).not.toBe(id)
+    expect(result.current.messages).toEqual([])
+    expect(conversationStore.list()).toEqual([])
+  })
+
   test('does nothing when disabled (embedded mode)', () => {
     const { result } = renderHook(() => useConversationRoute({ enabled: false, courseId: 'general', newConversation, followExternalChanges: true }), {
       wrapper: routerAt('/general?embedded=true'),

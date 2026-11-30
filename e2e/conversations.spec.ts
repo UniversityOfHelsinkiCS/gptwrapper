@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { acceptDisclaimer, closeSendPreference, sendChatMessage, useMockModel } from './utils/test-helpers'
+import { acceptDisclaimer, closeSendPreference, closeSnackbars, sendChatMessage, useMockModel } from './utils/test-helpers'
 import { adminTest, studentTest } from './fixtures'
 
 const conversationUrl = /\?conversation=[0-9a-f-]{36}$/
@@ -306,4 +306,130 @@ studentTest('older conversations move to OPFS and open from there, and delete wo
   }
   const gone = { tier: undefined, body: false, file: false }
   await expect.poll(tiers).toEqual([hot, gone, cold, hot, hot, hot, gone])
+})
+
+studentTest('the settings delete conversations older than an age and all conversations', async ({ page }) => {
+  await page.goto('/test-course-course-id')
+  await acceptDisclaimer(page)
+
+  const DAY = 24 * 60 * 60 * 1000
+  const seeded = [
+    { id: '00000000-0000-4000-8000-000000000010', title: 'Seeded today', age: 0 },
+    { id: '00000000-0000-4000-8000-000000000011', title: 'Seeded 40 days', age: 40 },
+    { id: '00000000-0000-4000-8000-000000000012', title: 'Seeded 100 days', age: 100 },
+    { id: '00000000-0000-4000-8000-000000000013', title: 'Seeded 400 days', age: 400 },
+  ]
+  await page.evaluate(
+    ({ seeded, DAY }) => {
+      const now = Date.now()
+      const entries = seeded.map(({ id, title, age }) => ({
+        id,
+        courseId: 'test-course-course-id',
+        title,
+        titleSource: 'user',
+        createdAt: now - age * DAY,
+        updatedAt: now - age * DAY,
+        model: 'mock',
+        attachedFolders: [],
+        tier: 'hot',
+      }))
+      localStorage.setItem('chat-conversations', JSON.stringify({ version: 1, entries, tombstones: [] }))
+      for (const { id, title } of seeded) {
+        const messages = [{ role: 'user', content: `question of ${title}` }]
+        localStorage.setItem(`chat-conversation-${id}`, JSON.stringify({ value: messages, messagesVersion: 2 }))
+      }
+    },
+    { seeded, DAY },
+  )
+
+  // The 100 days old one is open: deleting it leaves the chat on a new conversation
+  await page.goto(`/test-course-course-id?conversation=${seeded[2].id}`)
+  await expect(page.getByTestId('user-message')).toContainText('question of Seeded 100 days')
+  const rows = page.getByTestId('conversation-list').getByTestId('conversation-row')
+  await expect(rows).toHaveCount(4)
+
+  const openSettings = async () => {
+    await page.getByTestId('global-menu-button').click()
+    await page.getByTestId('open-global-settings-button').click()
+    const section = page.getByRole('region', { name: 'Conversations' })
+    await expect(section).toBeVisible()
+    return section
+  }
+
+  let section = await openSettings()
+  await expect(section.getByTestId('conversations-settings-count')).toHaveText('Saved conversations: 4')
+  await expect(section).toContainText('stored only in this browser')
+
+  await section.getByRole('combobox', { name: 'Delete conversations older than' }).click()
+  await page.getByRole('option', { name: '90 days' }).click()
+  await section.getByTestId('conversations-settings-delete-older').click()
+  const confirm = page.getByRole('dialog', { name: 'Delete old conversations?' })
+  await expect(confirm).toContainText('more than 90 days ago')
+  await expect(confirm).toContainText('2 in total')
+  await confirm.getByTestId('conversations-settings-confirm').click()
+  await expect(confirm).toHaveCount(0)
+  await expect(section.getByTestId('conversations-settings-count')).toHaveText('Saved conversations: 2')
+  await expect(page.getByText('Conversations deleted: 2')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await closeSnackbars(page)
+
+  await expect(page).toHaveURL(/\?new$/)
+  await expect(page.getByTestId('user-message')).toHaveCount(0)
+  await expect(rows).toHaveCount(2)
+  await expect(rows.filter({ hasText: 'Seeded today' })).toHaveCount(1)
+  await expect(rows.filter({ hasText: 'Seeded 40 days' })).toHaveCount(1)
+
+  section = await openSettings()
+  await section.getByTestId('conversations-settings-delete-all').click()
+  const confirmAll = page.getByRole('dialog', { name: 'Delete all conversations?' })
+  await expect(confirmAll).toContainText('2 in total')
+  await confirmAll.getByTestId('conversations-settings-confirm').click()
+  await expect(section.getByTestId('conversations-settings-count')).toHaveText('Saved conversations: 0')
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('conversation-list-empty')).toBeVisible()
+
+  await page.reload()
+  await expect(page.getByTestId('conversation-list-empty')).toBeVisible()
+  expect(
+    await page.evaluate(
+      (ids) => ids.filter((id) => localStorage.getItem(`chat-conversation-${id}`) !== null),
+      seeded.map((s) => s.id),
+    ),
+  ).toEqual([])
+})
+
+studentTest('a full storage shows a warning whose action opens the conversations settings', async ({ page }) => {
+  await page.goto('/test-course-course-id')
+  await acceptDisclaimer(page)
+  await useMockModel(page)
+
+  // Conversation bodies no longer fit (nothing else can be moved to OPFS: the open one is the only one)
+  await page.evaluate(() => {
+    const setItem = Storage.prototype.setItem
+    ;(window as { restoreSetItem?: () => void }).restoreSetItem = () => {
+      Storage.prototype.setItem = setItem
+    }
+    Storage.prototype.setItem = function (key: string, value: string) {
+      if (key.startsWith('chat-conversation-')) throw new DOMException('full', 'QuotaExceededError')
+      return setItem.call(this, key, value)
+    }
+  })
+  await sendChatMessage(page, 'say not saved')
+  await closeSendPreference(page)
+  await expect(page.getByTestId('assistant-message')).toContainText('not saved')
+  const warning = page.getByTestId('conversation-storage-full')
+  await expect(warning).toContainText('Storage is full, this conversation is not being saved.')
+
+  await warning.getByRole('button', { name: 'Manage conversations' }).click()
+  const heading = page.getByRole('dialog').getByRole('heading', { name: 'Conversations' })
+  await expect(heading).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  // Saving works again: the warning goes away with the next save
+  await page.evaluate(() => (window as { restoreSetItem?: () => void }).restoreSetItem?.())
+  await sendChatMessage(page, 'say saved again')
+  await expect(page.getByTestId('assistant-message').last()).toContainText('saved again')
+  await expect(warning).toHaveCount(0)
+  await expect(page).toHaveURL(conversationUrl)
 })
