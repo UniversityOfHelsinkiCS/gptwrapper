@@ -1170,7 +1170,21 @@
     "defaultFolders": "Standardmappar",
     "defaultFolderHint": "Enskilda filer som du lägger till",
     "open": "Öppna",
-    "openNamed": "Öppna {{name}}"
+    "openNamed": "Öppna {{name}}",
+    "rename": "Byt namn",
+    "renameFolderNamed": "Byt namn på mappen {{name}}",
+    "deleteFolderNamed": "Radera mappen {{name}}",
+    "deleteNamed": "Radera {{name}}",
+    "deleteFileConfirmTitle": "Radera {{name}}?",
+    "deleteFileConfirmMessage": "Filen raderas från Mina filer i den här webbläsaren. Originalet på din enhet påverkas inte.",
+    "deleteFolderConfirmTitle": "Radera mappen {{name}}?",
+    "deleteFolderConfirmMessage": "Mappen och de {{files}} filerna i den raderas från Mina filer i den här webbläsaren. Originalen på din enhet påverkas inte.",
+    "renameFolderTitle": "Byt namn på mappen {{name}}",
+    "newName": "Nytt namn",
+    "renameEmpty": "Ange ett namn.",
+    "renameInvalid": "Namnet får inte innehålla / eller \\ och får inte vara . eller ..",
+    "renameReserved": "{{name}} är reserverat för assistentens mappar.",
+    "renameExists": "Det finns redan en fil eller mapp med namnet {{name}} här."
   },
   "fileViewer": {
     "minimize": "Minimera",

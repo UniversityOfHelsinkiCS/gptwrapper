@@ -535,6 +535,8 @@ const storeErrorMessage = (error: unknown): string | null => {
       return `${quote(error.path)} is a file, not a folder.`
     case 'invalid_path':
       return `${quote(error.path)} is not a valid path.`
+    case 'already_exists':
+      return `${quote(error.path)} already exists in My files.`
     case 'unsupported':
       return 'This browser cannot read My files.'
   }

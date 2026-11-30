@@ -1194,7 +1194,21 @@
     "defaultFolders": "Default folders",
     "defaultFolderHint": "Single files you add",
     "open": "Open",
-    "openNamed": "Open {{name}}"
+    "openNamed": "Open {{name}}",
+    "rename": "Rename",
+    "renameFolderNamed": "Rename folder {{name}}",
+    "deleteFolderNamed": "Delete folder {{name}}",
+    "deleteNamed": "Delete {{name}}",
+    "deleteFileConfirmTitle": "Delete {{name}}?",
+    "deleteFileConfirmMessage": "The file is deleted from My files in this browser. The original on your device is not affected.",
+    "deleteFolderConfirmTitle": "Delete folder {{name}}?",
+    "deleteFolderConfirmMessage": "The folder and the {{files}} files in it are deleted from My files in this browser. The originals on your device are not affected.",
+    "renameFolderTitle": "Rename folder {{name}}",
+    "newName": "New name",
+    "renameEmpty": "Enter a name.",
+    "renameInvalid": "The name cannot contain / or \\ and cannot be . or ..",
+    "renameReserved": "{{name}} is reserved for the assistant's folders.",
+    "renameExists": "There is already a file or folder named {{name}} here."
   },
   "fileViewer": {
     "minimize": "Minimize",

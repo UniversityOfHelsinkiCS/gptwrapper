@@ -1195,7 +1195,21 @@
     "defaultFolders": "Oletuskansiot",
     "defaultFolderHint": "Yksittäin lisätyt tiedostot",
     "open": "Avaa",
-    "openNamed": "Avaa {{name}}"
+    "openNamed": "Avaa {{name}}",
+    "rename": "Nimeä uudelleen",
+    "renameFolderNamed": "Nimeä kansio {{name}} uudelleen",
+    "deleteFolderNamed": "Poista kansio {{name}}",
+    "deleteNamed": "Poista {{name}}",
+    "deleteFileConfirmTitle": "Poistetaanko {{name}}?",
+    "deleteFileConfirmMessage": "Tiedosto poistetaan Omista tiedostoista tässä selaimessa. Laitteellasi olevaan alkuperäiseen tämä ei vaikuta.",
+    "deleteFolderConfirmTitle": "Poistetaanko kansio {{name}}?",
+    "deleteFolderConfirmMessage": "Kansio ja sen {{files}} tiedostoa poistetaan Omista tiedostoista tässä selaimessa. Laitteellasi oleviin alkuperäisiin tämä ei vaikuta.",
+    "renameFolderTitle": "Nimeä kansio {{name}} uudelleen",
+    "newName": "Uusi nimi",
+    "renameEmpty": "Anna nimi.",
+    "renameInvalid": "Nimessä ei voi olla merkkejä / tai \\, eikä se voi olla . tai ..",
+    "renameReserved": "{{name}} on varattu avustajan kansioille.",
+    "renameExists": "Täällä on jo tiedosto tai kansio nimeltä {{name}}."
   },
   "fileViewer": {
     "minimize": "Pienennä",

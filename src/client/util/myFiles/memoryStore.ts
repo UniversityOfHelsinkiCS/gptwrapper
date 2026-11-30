@@ -86,6 +86,20 @@ export const createMemoryStore = (): MyFilesStore => {
       }
     },
 
+    async rename(from, to) {
+      const source = normalizePath(from)
+      const target = normalizePath(to)
+      if (source === '' || target === '' || isWithin(target, source)) throw new MyFilesError('invalid_path', target)
+      if (!nodes.has(source)) throw new MyFilesError('not_found', source)
+      if (nodes.has(target)) throw new MyFilesError('already_exists', target)
+      mkdirSync(parentPath(target))
+      for (const [path, node] of [...nodes.entries()]) {
+        if (!isWithin(path, source)) continue
+        nodes.delete(path)
+        nodes.set(target + path.slice(source.length), node)
+      }
+    },
+
     async clear() {
       nodes.clear()
       nodes.set('', { kind: 'directory' })

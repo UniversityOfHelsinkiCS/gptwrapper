@@ -1,5 +1,8 @@
+import DeleteOutline from '@mui/icons-material/DeleteOutline'
+import DriveFileRenameOutline from '@mui/icons-material/DriveFileRenameOutline'
 import ExpandMore from '@mui/icons-material/ExpandMore'
 import FolderOutlined from '@mui/icons-material/FolderOutlined'
+import Refresh from '@mui/icons-material/Refresh'
 import {
   Alert,
   Box,
@@ -11,16 +14,19 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
+  IconButton,
   LinearProgress,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableRow,
+  TextField,
+  Tooltip,
   Typography,
 } from '@mui/material'
 import { visuallyHidden } from '@mui/utils'
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type DragEvent, type FocusEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { focusIndicatorStyle } from '../../util/accessibility'
@@ -37,9 +43,19 @@ import {
 } from '../../util/myFiles/importFiles'
 import { downloadMyFile, saveBlob } from '../../util/myFiles/download'
 import { exportAgentNotes, NOTES_ZIP_FILE_NAME, NotesZipError, readAgentNotesZip, replaceAgentNotes, type NotesZipFile } from '../../util/myFiles/notesZip'
-import { AGENT_NOTES_FOLDER, DEFAULT_FOLDER, OUTPUTS_FOLDER, RESERVED_FOLDERS, baseName, isReservedPath } from '../../util/myFiles/paths'
+import {
+  AGENT_NOTES_FOLDER,
+  DEFAULT_FOLDER,
+  OUTPUTS_FOLDER,
+  RESERVED_FOLDERS,
+  baseName,
+  isReservedPath,
+  joinPath,
+  parentPath,
+  splitPath,
+} from '../../util/myFiles/paths'
 import { getPdfTextCache } from '../../util/myFiles/pdfText'
-import type { MyFilesEntry, MyFilesStore } from '../../util/myFiles/store'
+import { isMyFilesError, type MyFilesEntry, type MyFilesStore } from '../../util/myFiles/store'
 import ConfirmDialog from '../ChatV2/general/ConfirmDialog'
 import { folderLabel } from './folderLabel'
 import { ExperimentalChip } from './ExperimentalChip'
@@ -155,6 +171,87 @@ const rowSx = {
   font: 'inherit',
   color: 'inherit',
 } as const
+
+/** What the delete confirmation is about: a file, or a folder with the number of files in it. */
+type DeleteTarget = { path: string; name: string; kind: 'file' } | { path: string; name: string; kind: 'directory'; fileCount: number }
+
+/** The app's own top-level folders cannot be renamed; Outputs and Agent notes cannot be deleted either (they are recreated). */
+const canRenameFolder = (folder: FolderGroup) => folder.path.includes('/') || !(folder.reserved || folder.name === DEFAULT_FOLDER)
+const canDeleteFolder = (folder: FolderGroup) => folder.path.includes('/') || !folder.reserved
+
+/** An icon button with a tooltip. The tooltip is left out while it is disabled, as MUI cannot show one there. */
+const IconAction = ({
+  label,
+  tooltip,
+  onClick,
+  disabled,
+  testId,
+  children,
+}: {
+  label: string
+  tooltip: string
+  onClick: () => void
+  disabled?: boolean
+  testId: string
+  children: ReactNode
+}) => {
+  const button = (
+    <IconButton size="small" aria-label={label} onClick={onClick} disabled={disabled} data-testid={testId}>
+      {children}
+    </IconButton>
+  )
+  return disabled ? (
+    button
+  ) : (
+    <Tooltip title={tooltip} describeChild>
+      {button}
+    </Tooltip>
+  )
+}
+
+/** Rename and delete buttons for a folder, for the actions the folder allows. */
+const FolderActions = ({
+  folder,
+  name,
+  disabled,
+  onRename,
+  onDelete,
+}: {
+  folder: FolderGroup
+  name: string
+  disabled: boolean
+  onRename: (folder: FolderGroup) => void
+  onDelete: (target: DeleteTarget) => void
+}) => {
+  const { t } = useTranslation()
+  const params = { name, interpolation: { escapeValue: false } }
+  return (
+    <Box sx={{ display: 'flex', flexShrink: 0 }}>
+      {canRenameFolder(folder) && (
+        <IconAction
+          label={t('myFiles:renameFolderNamed', params)}
+          tooltip={t('myFiles:rename')}
+          onClick={() => onRename(folder)}
+          disabled={disabled}
+          testId="my-files-rename-folder"
+        >
+          <DriveFileRenameOutline fontSize="small" />
+        </IconAction>
+      )}
+      {canDeleteFolder(folder) && (
+        <IconAction
+          label={t('myFiles:deleteFolderNamed', params)}
+          tooltip={t('common:delete')}
+          onClick={() => onDelete({ path: folder.path, name, kind: 'directory', fileCount: folder.fileCount })}
+          disabled={disabled}
+          testId="my-files-delete-folder"
+        >
+          <DeleteOutline fontSize="small" />
+        </IconAction>
+      )}
+    </Box>
+  )
+}
 
 const FileTable = ({
   files,
@@ -314,6 +411,9 @@ interface FolderContentsProps {
   statuses: Map<string, FileStatus>
   actions?: (file: MyFilesEntry) => ReactNode
   details?: (file: MyFilesEntry) => ReactNode
+  disabled: boolean
+  onRename: (folder: FolderGroup) => void
+  onDelete: (target: DeleteTarget) => void
 }
 
 /** An opened folder: its subfolders, each openable in turn, then the files directly in it. */
@@ -337,7 +437,10 @@ const SubfolderItem = ({ folder, ...props }: FolderContentsProps & { folder: Fol
   const contentId = useId()
   return (
     <Box component="li" data-testid="my-files-subfolder" data-folder={folder.path}>
-      <FolderToggle folder={folder} name={folder.name} open={open} onToggle={() => setOpen((value) => !value)} contentId={contentId} />
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <FolderToggle folder={folder} name={folder.name} open={open} onToggle={() => setOpen((value) => !value)} contentId={contentId} />
+        <FolderActions folder={folder} name={folder.name} disabled={props.disabled} onRename={props.onRename} onDelete={props.onDelete} />
+      </Box>
       {open && <FolderContents folder={folder} label={folder.path} id={contentId} {...props} />}
     </Box>
   )
@@ -353,6 +456,8 @@ const FolderItem = ({
   onImportNotes,
   onDownloadError,
   onOpenFile,
+  onRename,
+  onDelete,
 }: {
   folder: FolderGroup
   statuses: Map<string, FileStatus>
@@ -364,6 +469,8 @@ const FolderItem = ({
   onDownloadError: () => void
   /** Opens a file in the viewer; not given when the viewer is not available. */
   onOpenFile?: (path: string) => void
+  onRename: (folder: FolderGroup) => void
+  onDelete: (target: DeleteTarget) => void
 }) => {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
@@ -407,7 +514,7 @@ const FolderItem = ({
           )
         }
       : undefined
-  const actions = withOpenAction(t, folderActions, onOpenFile)
+  const actions = fileActions(t, folderActions, { onOpenFile, onDelete, disabled })
   const details = isNotes ? (file: MyFilesEntry) => (viewing.includes(file.path) ? <NoteText store={store} path={file.path} /> : null) : undefined
   const contentId = useId()
   const hasFiles = folder.fileCount > 0
@@ -422,10 +529,17 @@ const FolderItem = ({
             {t(folder.reserved ? 'myFiles:reserved' : 'myFiles:defaultFolderHint')}
           </Typography>
         ) : (
-          <Button size="small" onClick={() => onSync(folder.name)} disabled={disabled} aria-label={t('myFiles:syncFolderNamed', { ...params, name })}>
-            {t('myFiles:syncFolder')}
-          </Button>
+          <IconAction
+            label={t('myFiles:syncFolderNamed', { ...params, name })}
+            tooltip={t('myFiles:syncFolder')}
+            onClick={() => onSync(folder.name)}
+            disabled={disabled}
+            testId="my-files-sync-folder"
+          >
+            <Refresh fontSize="small" />
+          </IconAction>
         )}
+        <FolderActions folder={folder} name={name} disabled={disabled} onRename={onRename} onDelete={onDelete} />
       </Box>
       {isNotes && (
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, pl: 4, pb: 0.5 }}>
@@ -437,33 +551,55 @@ const FolderItem = ({
           </Button>
         </Box>
       )}
-      {open && <FolderContents folder={folder} label={name} id={contentId} statuses={statuses} actions={actions} details={details} />}
+      {open && (
+        <FolderContents
+          folder={folder}
+          label={name}
+          id={contentId}
+          statuses={statuses}
+          actions={actions}
+          details={details}
+          disabled={disabled}
+          onRename={onRename}
+          onDelete={onDelete}
+        />
+      )}
     </Box>
   )
 }
 
-/** Adds an "Open" button for the files the viewer can show (PDF, Markdown and other text) in front of a folder's own actions. */
-const withOpenAction = (
+/**
+ * A file's buttons: "Open" for the files the viewer can show (PDF, Markdown and other text), then the folder's own
+ * actions, then a delete icon.
+ */
+const fileActions = (
   t: TFunction,
   actions: ((file: MyFilesEntry) => ReactNode) | undefined,
-  onOpenFile: ((path: string) => void) | undefined,
-): ((file: MyFilesEntry) => ReactNode) | undefined => {
-  if (!onOpenFile) return actions
-  return (file: MyFilesEntry) => (
-    <>
-      {viewerFileKind(file) && (
-        <Button
-          size="small"
-          onClick={() => onOpenFile(file.path)}
-          aria-label={t('myFiles:openNamed', { name: file.name, interpolation: { escapeValue: false } })}
-          data-testid="my-files-open"
+  { onOpenFile, onDelete, disabled }: { onOpenFile: ((path: string) => void) | undefined; onDelete: (target: DeleteTarget) => void; disabled: boolean },
+): ((file: MyFilesEntry) => ReactNode) => {
+  const ActionsFor = (file: MyFilesEntry) => {
+    const params = { name: file.name, interpolation: { escapeValue: false } }
+    return (
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
+        {onOpenFile && viewerFileKind(file) && (
+          <Button size="small" onClick={() => onOpenFile(file.path)} aria-label={t('myFiles:openNamed', params)} data-testid="my-files-open">
+            {t('myFiles:open')}
+          </Button>
+        )}
+        {actions?.(file)}
+        <IconAction
+          label={t('myFiles:deleteNamed', params)}
+          tooltip={t('common:delete')}
+          onClick={() => onDelete({ path: file.path, name: file.name, kind: 'file' })}
+          disabled={disabled}
+          testId="my-files-delete-file"
         >
-          {t('myFiles:open')}
-        </Button>
-      )}
-      {actions?.(file)}
-    </>
-  )
+          <DeleteOutline fontSize="small" />
+        </IconAction>
+      </Box>
+    )
+  }
+  return ActionsFor
 }
 
 const resultStatuses = (result: ImportResult | null) => {
@@ -483,6 +619,8 @@ const MyFilesContent = ({ store, onOpenFile }: { store: MyFilesStore; onOpenFile
   const [confirmClear, setConfirmClear] = useState(false)
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null)
   const [pendingImport, setPendingImport] = useState<{ name: string; files: NotesZipFile[] } | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<DeleteTarget | null>(null)
+  const [renaming, setRenaming] = useState<FolderGroup | null>(null)
   const notesZipInputRef = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
   const filesInputRef = useRef<HTMLInputElement>(null)
@@ -620,6 +758,31 @@ const MyFilesContent = ({ store, onOpenFile }: { store: MyFilesStore; onOpenFile
     await refresh()
   }
 
+  const confirmDelete = async () => {
+    const target = pendingDelete
+    setPendingDelete(null)
+    if (!target) return
+    setNotice(null)
+    try {
+      await store.delete(target.path)
+    } catch (deleteError) {
+      // Already gone, e.g. deleted in another tab: the refresh shows that.
+      if (!isMyFilesError(deleteError, 'not_found')) setError(true)
+    }
+    await refresh()
+  }
+
+  const renameFolder = async (folder: FolderGroup, newName: string) => {
+    setRenaming(null)
+    setNotice(null)
+    try {
+      await store.rename(folder.path, joinPath(parentPath(folder.path), newName))
+    } catch {
+      setError(true)
+    }
+    await refresh()
+  }
+
   const { userFolders, defaultFolders, rootFiles } = useMemo(() => groupEntries(entries ?? []), [entries])
   const statuses = useMemo(() => resultStatuses(result), [result])
   const hasUserFiles = userFolders.length > 0 || defaultFolders.some((folder) => folder.fileCount) || rootFiles.length > 0
@@ -637,6 +800,8 @@ const MyFilesContent = ({ store, onOpenFile }: { store: MyFilesStore; onOpenFile
       onImportNotes={() => notesZipInputRef.current?.click()}
       onDownloadError={() => setNotice({ text: t('myFiles:downloadFailed'), error: true })}
       onOpenFile={onOpenFile}
+      onRename={setRenaming}
+      onDelete={setPendingDelete}
     />
   )
   const folderList = (headingId: string, heading: string, folders: FolderGroup[], testId: string) => (
@@ -766,7 +931,7 @@ const MyFilesContent = ({ store, onOpenFile }: { store: MyFilesStore; onOpenFile
                 stripPrefix=""
                 statuses={statuses}
                 label={t('myFiles:looseFiles')}
-                actions={withOpenAction(t, undefined, onOpenFile)}
+                actions={fileActions(t, undefined, { onOpenFile, onDelete: setPendingDelete, disabled: busy })}
               />
             </Box>
           )}
@@ -805,7 +970,118 @@ const MyFilesContent = ({ store, onOpenFile }: { store: MyFilesStore; onOpenFile
         onCancel={() => setPendingImport(null)}
         onConfirm={confirmImport}
       />
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title={t(pendingDelete?.kind === 'directory' ? 'myFiles:deleteFolderConfirmTitle' : 'myFiles:deleteFileConfirmTitle', {
+          name: pendingDelete?.name ?? '',
+          interpolation: { escapeValue: false },
+        })}
+        message={
+          pendingDelete?.kind === 'directory'
+            ? t('myFiles:deleteFolderConfirmMessage', { files: pendingDelete.fileCount })
+            : t('myFiles:deleteFileConfirmMessage')
+        }
+        confirmText={t('common:delete')}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => void confirmDelete()}
+      />
+      <RenameFolderDialog
+        folder={renaming}
+        entries={entries ?? []}
+        onCancel={() => setRenaming(null)}
+        onRename={(folder, newName) => void renameFolder(folder, newName)}
+      />
     </>
+  )
+}
+
+/** A single valid path segment: no slashes, no '.' or '..', no control characters, not too long. */
+const isFolderName = (name: string) => {
+  try {
+    const segments = splitPath(name)
+    return segments.length === 1 && segments[0] === name
+  } catch {
+    return false
+  }
+}
+
+type RenameError = 'renameEmpty' | 'renameInvalid' | 'renameReserved' | 'renameExists'
+
+/** Why `name` cannot be the new name of `folder`, or null when it can. */
+const renameError = (folder: FolderGroup, name: string, entries: MyFilesEntry[]): RenameError | null => {
+  if (!name) return 'renameEmpty'
+  if (!isFolderName(name)) return 'renameInvalid'
+  const isTopLevel = !folder.path.includes('/')
+  if (isTopLevel && isReservedPath(name)) return 'renameReserved'
+  const target = joinPath(parentPath(folder.path), name)
+  if (target !== folder.path && entries.some((entry) => entry.path === target)) return 'renameExists'
+  return null
+}
+
+const RenameFolderDialog = ({
+  folder,
+  entries,
+  onCancel,
+  onRename,
+}: {
+  folder: FolderGroup | null
+  entries: MyFilesEntry[]
+  onCancel: () => void
+  onRename: (folder: FolderGroup, newName: string) => void
+}) => {
+  const { t } = useTranslation()
+  const [name, setName] = useState('')
+  const [touched, setTouched] = useState(false)
+  useEffect(() => {
+    setName(folder?.name ?? '')
+    setTouched(false)
+  }, [folder])
+
+  const trimmed = name.trim()
+  const error = folder ? renameError(folder, trimmed, entries) : null
+  const params = { name: trimmed, interpolation: { escapeValue: false } }
+
+  const submit = () => {
+    setTouched(true)
+    if (!folder || error) return
+    if (trimmed === folder.name) onCancel()
+    else onRename(folder, trimmed)
+  }
+
+  return (
+    <Dialog open={folder !== null} onClose={onCancel} fullWidth maxWidth="xs" data-testid="my-files-rename-dialog">
+      <Box
+        component="form"
+        onSubmit={(event) => {
+          event.preventDefault()
+          submit()
+        }}
+      >
+        <DialogTitle>{t('myFiles:renameFolderTitle', { name: folder?.name ?? '', interpolation: { escapeValue: false } })}</DialogTitle>
+        <DialogContent>
+          <TextField
+            autoFocus
+            fullWidth
+            margin="dense"
+            label={t('myFiles:newName')}
+            value={name}
+            onChange={(event) => {
+              setName(event.target.value)
+              setTouched(true)
+            }}
+            error={touched && error !== null}
+            helperText={touched && error ? t(`myFiles:${error}`, params) : ' '}
+            slotProps={{ htmlInput: { 'data-testid': 'my-files-rename-input', onFocus: (event: FocusEvent<HTMLInputElement>) => event.target.select() } }}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={onCancel}>{t('common:cancel')}</Button>
+          <Button type="submit" variant="contained" disabled={touched && error !== null} data-testid="my-files-rename-confirm">
+            {t('myFiles:rename')}
+          </Button>
+        </DialogActions>
+      </Box>
+    </Dialog>
   )
 }
 

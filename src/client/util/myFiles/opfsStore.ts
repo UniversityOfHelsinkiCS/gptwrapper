@@ -1,4 +1,4 @@
-import { baseName, isWithin, splitPath } from './paths'
+import { baseName, isWithin, normalizePath, splitPath } from './paths'
 import { MyFilesError, sniffText, type MyFilesData, type MyFilesEntry, type MyFilesStore, type WriteOptions } from './store'
 
 /**
@@ -170,7 +170,7 @@ export const createOpfsStore = (getRoot: () => Promise<FileSystemDirectoryHandle
     }
   }
 
-  return {
+  const store: MyFilesStore = {
     async list(dir = '', { recursive = false } = {}) {
       const segments = splitPath(dir)
       const handle = await getDir(segments, false)
@@ -247,6 +247,32 @@ export const createOpfsStore = (getRoot: () => Promise<FileSystemDirectoryHandle
       record({ type: 'delete', path: normalized })
     },
 
+    async rename(from, to) {
+      const source = normalizePath(from)
+      const target = normalizePath(to)
+      if (source === '' || target === '' || isWithin(target, source)) throw new MyFilesError('invalid_path', target)
+      const entry = await store.stat(source)
+      if (!entry) throw new MyFilesError('not_found', source)
+      if (await store.stat(target)) throw new MyFilesError('already_exists', target)
+      // OPFS cannot move directories in every browser, so the files are copied and the original deleted. The metadata
+      // keeps each file's own lastModified and text flag.
+      const entries = entry.kind === 'file' ? [entry] : [entry, ...(await store.list(source, { recursive: true }))]
+      for (const item of entries) {
+        const segments = splitPath(target + item.path.slice(source.length))
+        const path = segments.join('/')
+        if (item.kind === 'directory') {
+          await getDir(segments, true)
+          continue
+        }
+        const dir = await getDir(segments.slice(0, -1), true)
+        const handle = await dir.getFileHandle(segments[segments.length - 1], { create: true })
+        await writeFile(handle, await (await getFileHandle(item.path)).getFile(), path)
+        record({ type: 'set', path, lastModified: item.lastModified, text: item.text ?? false })
+      }
+      await store.delete(source)
+      await flush()
+    },
+
     async clear() {
       const dir = await base()
       const names: string[] = []
@@ -258,6 +284,7 @@ export const createOpfsStore = (getRoot: () => Promise<FileSystemDirectoryHandle
 
     flush,
   }
+  return store
 }
 
 let defaultStore: MyFilesStore | null = null

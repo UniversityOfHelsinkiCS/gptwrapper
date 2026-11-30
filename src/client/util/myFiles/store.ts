@@ -5,7 +5,7 @@
  * on top of it.
  */
 
-export type MyFilesErrorCode = 'invalid_path' | 'not_found' | 'not_a_file' | 'not_a_directory' | 'unsupported'
+export type MyFilesErrorCode = 'invalid_path' | 'not_found' | 'not_a_file' | 'not_a_directory' | 'already_exists' | 'unsupported'
 
 export class MyFilesError extends Error {
   readonly code: MyFilesErrorCode
@@ -66,6 +66,12 @@ export interface MyFilesStore {
   mkdir(path: string): Promise<void>
   /** Deletes a file, or a directory with everything in it. Throws `not_found`. Deleting the root is refused (`invalid_path`); use `clear`. */
   delete(path: string): Promise<void>
+  /**
+   * Moves a file, or a directory with everything in it, to `to`, creating its parent directories. Keeps the files'
+   * `lastModified`. Throws `not_found` when `from` is missing, `already_exists` when something is at `to`, and
+   * `invalid_path` for the root or a move into itself.
+   */
+  rename(from: string, to: string): Promise<void>
   /** Deletes everything. */
   clear(): Promise<void>
   /** Waits until metadata from earlier writes is persisted. Call after a batch of writes. */
