@@ -171,6 +171,56 @@ test.describe('axe wcag scan for chat', () => {
     await scan(page, testInfo.title)
   })
 
+  test('scan a read-only conversation of a course without access', async ({ page }, testInfo) => {
+    await page.goto('/general')
+    await acceptDisclaimer(page)
+
+    // The student is not enrolled on `sandbox`
+    const id = '00000000-0000-4000-8000-000000000030'
+    await page.evaluate((id) => {
+      const now = Date.now()
+      const entry = {
+        id,
+        courseId: 'sandbox',
+        courseName: 'Sandbox',
+        title: 'Old question',
+        titleSource: 'user',
+        createdAt: now,
+        updatedAt: now,
+        model: 'gpt-5.1',
+        attachedFolders: [],
+        tier: 'hot',
+      }
+      localStorage.setItem('chat-conversations', JSON.stringify({ version: 1, entries: [entry], tombstones: [] }))
+      const quiz = {
+        question: 'Which is prime?',
+        options: [
+          { id: 'a', text: '4' },
+          { id: 'b', text: '7' },
+        ],
+        multiSelect: false,
+        correct: ['b'],
+        explanation: 'Seven.',
+      }
+      const messages = [
+        { role: 'user', content: 'Quiz me' },
+        {
+          role: 'assistant',
+          parts: [
+            { type: 'text', text: 'Here is a quiz.' },
+            { type: 'tool', callId: 'quiz_1', name: 'present_quiz', input: quiz, status: 'ok', result: { correct: ['b'], explanation: 'Seven.' } },
+          ],
+        },
+      ]
+      localStorage.setItem(`chat-conversation-${id}`, JSON.stringify({ value: messages, messagesVersion: 2 }))
+    }, id)
+
+    await page.goto(`/sandbox?conversation=${id}`)
+    await expect(page.getByTestId('read-only-conversation')).toBeVisible()
+    await expect(page.getByTestId('quiz-card')).toHaveAttribute('data-quiz-state', 'closed')
+    await scan(page, testInfo.title)
+  })
+
   test('scan chat with the weekly budget used up', async ({ page }, testInfo) => {
     // The dev server enforces tokens; the cost mode status is faked to show the blocked chat box.
     const budget = { limit: 2.5, base: 2.5, bonuses: [] }

@@ -56,6 +56,35 @@ describe('useConversationRoute', () => {
     expect(result.current.location.search).toBe(`?conversation=${id}`)
   })
 
+  test('while the course cannot be used (remember: false) the open conversation is not remembered nor put in the URL', () => {
+    const id = saved('course-1', [user('Hello')])
+    conversationStore.setActive('course-1', id)
+    const { result, rerender } = renderHook(
+      ({ remember }) => {
+        const route = useConversationRoute({ enabled: true, courseId: 'course-1', newConversation, followExternalChanges: true, remember })
+        return { ...route, location: useLocation() }
+      },
+      { wrapper: routerAt('/course-1'), initialProps: { remember: false } },
+    )
+    expect(result.current.conversationId).toBe(id)
+    expect(result.current.location.search).toBe('')
+
+    const other = saved('course-1', [user('Other')])
+    const { result: opened } = renderHook(
+      () => {
+        const route = useConversationRoute({ enabled: true, courseId: 'course-1', newConversation, followExternalChanges: true, remember: false })
+        return route
+      },
+      { wrapper: routerAt(`/course-1?conversation=${other}`) },
+    )
+    expect(opened.current.conversationId).toBe(other)
+    expect(conversationStore.getActive('course-1')).toBe(id)
+
+    // Once the course can be used, it is
+    rerender({ remember: true })
+    expect(result.current.location.search).toBe(`?conversation=${id}`)
+  })
+
   test('a bare URL without a remembered conversation and ?new open a new, empty one', () => {
     const id = saved('general', [user('Hello')])
     conversationStore.setActive('general', id)

@@ -514,3 +514,82 @@ studentTest('the settings download all conversations from both tiers as a zip', 
   expect(backup.conversations.map((c) => c.entry.id).sort()).toEqual(seeded.map((s) => s.id))
   expect(backup.conversations.every((c) => c.messages.messagesVersion === 2)).toBe(true)
 })
+
+studentTest('a conversation of a course that can no longer be used opens read-only', async ({ page }) => {
+  await page.goto('/general')
+  await acceptDisclaimer(page)
+
+  // `sandbox`: the student is not enrolled (403); `example-course-id`: enrolled, but the course has ended
+  const seeded = [
+    { id: '00000000-0000-4000-8000-000000000020', courseId: 'sandbox', title: 'Left course' },
+    { id: '00000000-0000-4000-8000-000000000021', courseId: 'example-course-id', title: 'Ended course' },
+  ]
+  await page.evaluate((seeded) => {
+    const now = Date.now()
+    const entries = seeded.map(({ id, courseId, title }) => ({
+      id,
+      courseId,
+      courseName: `Stored ${title}`,
+      title,
+      titleSource: 'user',
+      createdAt: now,
+      updatedAt: now,
+      model: 'gpt-5.1',
+      attachedFolders: [],
+      tier: 'hot',
+    }))
+    localStorage.setItem('chat-conversations', JSON.stringify({ version: 1, entries, tombstones: [] }))
+    for (const { id, title } of seeded) {
+      const messages = [
+        { role: 'user', content: `question of ${title}` },
+        { role: 'assistant', parts: [{ type: 'text', text: `answer of ${title}` }] },
+      ]
+      localStorage.setItem(`chat-conversation-${id}`, JSON.stringify({ value: messages, messagesVersion: 2 }))
+    }
+  }, seeded)
+
+  const view = page.getByTestId('read-only-conversation')
+  const rows = page.getByTestId('conversation-list').getByTestId('conversation-row')
+
+  // No access
+  await page.goto(`/sandbox?conversation=${seeded[0].id}`)
+  await expect(view).toBeVisible()
+  await expect(page).toHaveURL(`/sandbox?conversation=${seeded[0].id}`)
+  await expect(view.getByRole('heading', { level: 1 })).toHaveText('Left course')
+  await expect(page.getByTestId('read-only-reason')).toContainText('You no longer have access to this course chat.')
+  await expect(page.getByTestId('read-only-model')).toHaveText('Model: GPT-5.1')
+  await expect(page.getByTestId('user-message')).toContainText('question of Left course')
+  await expect(page.getByTestId('assistant-message')).toContainText('answer of Left course')
+  await expect(page.getByTestId('chat-input')).toHaveCount(0)
+  await expect(view.getByTestId('email-button')).toBeEnabled()
+  await expect(view.getByTestId('download-button')).toBeEnabled()
+  await expect(rows).toHaveCount(2)
+
+  // Ended course, opened from the list
+  await rows.filter({ hasText: 'Ended course' }).getByTestId('conversation-link').click()
+  await expect(page).toHaveURL(`/example-course-id?conversation=${seeded[1].id}`)
+  await expect(page.getByTestId('read-only-reason')).toContainText('This course chat has closed.')
+  await expect(page.getByTestId('user-message')).toContainText('question of Ended course')
+  await expect(page.getByTestId('chat-expired-view')).toHaveCount(0)
+  await expect(page.getByTestId('chat-input')).toHaveCount(0)
+
+  // The download menu opens from the read-only view (saving goes through the browser's save dialog)
+  await view.getByTestId('download-button').click()
+  await expect(page.getByTestId('download-md')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('download-md')).toHaveCount(0)
+
+  // Delete leaves for a new general chat conversation
+  await view.getByTestId('read-only-delete').click()
+  await page.getByTestId('conversation-delete-confirm').click()
+  await expect(page).toHaveURL('/general?new')
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText('Left course')
+
+  // Without ?conversation= the course behaves as before
+  await page.goto('/sandbox')
+  await expect(page).toHaveURL(/\/general/)
+  await page.goto('/example-course-id')
+  await expect(page.getByTestId('chat-expired-view')).toBeVisible()
+  await expect(view).toHaveCount(0)
+})
