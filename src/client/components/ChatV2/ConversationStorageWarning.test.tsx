@@ -14,6 +14,7 @@ import { I18nextProvider, initReactI18next } from 'react-i18next'
 import en from '../../locales/en.json'
 import { GlobalSettingsProvider } from '../../contexts/GlobalSettingsContext'
 import { conversationStore } from '../../util/conversations/conversationStore'
+import { trackFeatureEvent } from '../../util/featureEvents'
 import ConversationStorageWarning from './ConversationStorageWarning'
 
 const i18n = i18next.createInstance()
@@ -47,6 +48,7 @@ const withFullStorage = <T,>(fn: () => T): T => {
 }
 
 describe('ConversationStorageWarning', () => {
+  // The once-per-page-load flag is module state, so this test covers both showings in one render.
   test('shows while the storage is full, opens the settings, and clears once a save succeeds', () => {
     const openSettings = vi.fn()
     render(
@@ -63,6 +65,7 @@ describe('ConversationStorageWarning', () => {
       expect(withFullStorage(() => conversationStore.saveMessages(id, [{ role: 'user', content: 'Hello' }]))).toBe('storage_full')
     })
 
+    expect(vi.mocked(trackFeatureEvent).mock.calls).toEqual([[{ feature: 'conversation_history', action: 'storage_full' }]])
     const alert = screen.getByRole('alert')
     expect(alert.textContent).toContain('Storage is full, this conversation is not being saved.')
     fireEvent.click(screen.getByRole('button', { name: 'Manage conversations' }))
@@ -72,5 +75,12 @@ describe('ConversationStorageWarning', () => {
       expect(conversationStore.saveMessages(id, [{ role: 'user', content: 'Hello again' }])).toBe('saved')
     })
     expect(screen.queryByTestId('conversation-storage-full')).toBeNull()
+
+    // A second full storage in the same page load shows the warning again but is not recorded again
+    act(() => {
+      expect(withFullStorage(() => conversationStore.saveMessages(id, [{ role: 'user', content: 'Hello once more' }]))).toBe('storage_full')
+    })
+    expect(screen.getByTestId('conversation-storage-full')).toBeTruthy()
+    expect(vi.mocked(trackFeatureEvent)).toHaveBeenCalledTimes(1)
   })
 })

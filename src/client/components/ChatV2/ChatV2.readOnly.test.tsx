@@ -57,6 +57,7 @@ import { FREE_MODEL } from '../../../config'
 import en from '../../locales/en.json'
 import { AnalyticsProvider } from '../../stores/analytics'
 import { conversationStore } from '../../util/conversations/conversationStore'
+import { trackFeatureEvent } from '../../util/featureEvents'
 import { ChatV2 } from './ChatV2'
 // Loaded lazily by the views: loaded here, so that it is there in time also when the whole suite runs
 import './Conversation'
@@ -68,7 +69,10 @@ beforeAll(async () => {
   await i18n.use(initReactI18next).init({ resources: { en }, lng: 'en', fallbackLng: 'en', defaultNS: 'common', interpolation: { escapeValue: false } })
 })
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.mocked(trackFeatureEvent).mockClear()
+})
 
 const COURSE = 'course-ended'
 
@@ -230,11 +234,14 @@ describe('ChatV2 for a closed course (STUDENT_CLOSED, not activated)', () => {
     // The course hides its prompts from a closed course's students: the conversation keeps its prompt
     expect(conversationStore.get(id)).toMatchObject({ model: 'gpt-5.1', promptId: 'course-prompt' })
 
+    // Opening it by URL is not an `opened` event
+    expect(trackFeatureEvent).not.toHaveBeenCalled()
     fireEvent.click(screen.getByTestId('read-only-delete'))
     fireEvent.click(await screen.findByTestId('conversation-delete-confirm'))
     await screen.findByTestId('general-chat')
     expect(location()).toBe('/general?new')
     await waitFor(() => expect(conversationStore.get(id)).toBeUndefined())
+    await waitFor(() => expect(vi.mocked(trackFeatureEvent).mock.calls).toEqual([[{ feature: 'conversation_history', action: 'deleted' }]]))
   })
 })
 

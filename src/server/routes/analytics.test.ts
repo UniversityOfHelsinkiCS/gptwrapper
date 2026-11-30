@@ -22,6 +22,14 @@ describe('POST /analytics/events', () => {
     vi.clearAllMocks()
   })
 
+  test('records a conversation history event', async () => {
+    const event = { feature: 'conversation_history', action: 'opened', tier: 'cold', crossCourse: true }
+    const res = await post(event)
+
+    expect(res.status).toBe(204)
+    expect(vi.mocked(logger.info).mock.calls).toEqual([['FeatureEvent', event]])
+  })
+
   test('records a valid event with no user fields and returns 204', async () => {
     const event = { feature: 'my_files', action: 'upload', fileCount: 2, fileType: 'pdf' }
     const res = await post(event)

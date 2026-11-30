@@ -20,6 +20,7 @@ import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import en from '../../locales/en.json'
 import { type ConversationMeta, conversationStore, INDEX_KEY } from '../../util/conversations/conversationStore'
+import { trackFeatureEvent } from '../../util/featureEvents'
 import ConversationList, { type ConversationListProps } from './ConversationList'
 
 const i18n = i18next.createInstance()
@@ -28,7 +29,10 @@ beforeAll(async () => {
   await i18n.use(initReactI18next).init({ resources: { en }, lng: 'en', fallbackLng: 'en', defaultNS: 'common', interpolation: { escapeValue: false } })
 })
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.mocked(trackFeatureEvent).mockClear()
+})
 
 const HOUR = 60 * 60 * 1000
 const DAY = 24 * HOUR
@@ -101,6 +105,24 @@ describe('ConversationList', () => {
     fireEvent.click(links()[0])
     expect(screen.getByTestId('location').textContent).toBe('/course-a?conversation=one')
     expect(onPick).toHaveBeenCalled()
+  })
+
+  test('records opening another conversation from the list with its tier and course, not the page load', () => {
+    seed([meta('one'), meta('cold', { tier: 'cold', courseId: 'course-b', updatedAt: Date.now() - HOUR }), meta('open', { updatedAt: Date.now() - 2 * HOUR })])
+    renderList({ openConversationId: 'open' })
+    expect(trackFeatureEvent).not.toHaveBeenCalled()
+
+    fireEvent.click(links()[0])
+    expect(vi.mocked(trackFeatureEvent).mock.calls).toEqual([[{ feature: 'conversation_history', action: 'opened', tier: 'hot', crossCourse: false }]])
+
+    // The click navigated to course-a's own conversation; the cold one is of course-b
+    fireEvent.click(links()[1])
+    expect(vi.mocked(trackFeatureEvent).mock.lastCall).toEqual([{ feature: 'conversation_history', action: 'opened', tier: 'cold', crossCourse: true }])
+
+    // The already open conversation and clicks that open a new tab are not opens here
+    fireEvent.click(links()[2])
+    fireEvent.click(links()[0], { ctrlKey: true })
+    expect(trackFeatureEvent).toHaveBeenCalledTimes(2)
   })
 
   test('groups the conversations by date', () => {
@@ -189,6 +211,7 @@ describe('ConversationList', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
 
     expect(conversationStore.get('one')).toMatchObject({ title: 'Better title', titleSource: 'user' })
+    expect(vi.mocked(trackFeatureEvent).mock.calls).toEqual([[{ feature: 'conversation_history', action: 'renamed' }]])
     await waitFor(() => expect(links()[0].textContent).toBe('Better title'))
   })
 
@@ -202,6 +225,7 @@ describe('ConversationList', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(links()).toHaveLength(2)
+    expect(trackFeatureEvent).not.toHaveBeenCalled()
 
     openMenu('Title one')
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }))
@@ -213,6 +237,7 @@ describe('ConversationList', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(links().map((link) => link.textContent)).toEqual(['Title two'])
     expect(onOpenConversationDeleted).not.toHaveBeenCalled()
+    expect(vi.mocked(trackFeatureEvent).mock.calls).toEqual([[{ feature: 'conversation_history', action: 'deleted' }]])
   })
 
   test('deleting the open conversation opens a new one first', async () => {

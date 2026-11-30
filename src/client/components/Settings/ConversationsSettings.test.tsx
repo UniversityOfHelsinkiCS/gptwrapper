@@ -14,6 +14,7 @@ import { I18nextProvider, initReactI18next } from 'react-i18next'
 import en from '../../locales/en.json'
 import { type ConversationMeta, conversationStore, INDEX_KEY } from '../../util/conversations/conversationStore'
 import { exportConversationsZip } from '../../util/conversations/exportConversationsZip'
+import { trackFeatureEvent } from '../../util/featureEvents'
 import { saveBlob } from '../../util/myFiles/download'
 import { enqueueSnackbar } from '../common/Snackbar'
 import { ConversationsSettings } from './ConversationsSettings'
@@ -29,6 +30,7 @@ afterEach(() => {
   vi.mocked(enqueueSnackbar).mockClear()
   vi.mocked(exportConversationsZip).mockReset()
   vi.mocked(saveBlob).mockClear()
+  vi.mocked(trackFeatureEvent).mockClear()
 })
 
 const DAY = 24 * 60 * 60 * 1000
@@ -93,6 +95,7 @@ describe('ConversationsSettings', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(ids()).toEqual(['new', 'month', 'quarter', 'year'])
+    expect(trackFeatureEvent).not.toHaveBeenCalled()
 
     fireEvent.click(deleteOlder)
     fireEvent.click(screen.getByTestId('conversations-settings-confirm'))
@@ -103,6 +106,7 @@ describe('ConversationsSettings', () => {
     expect(deleteOlder.textContent).toBe('Delete old conversations (0)')
     expect((deleteOlder as HTMLButtonElement).disabled).toBe(true)
     expect(enqueueSnackbar).toHaveBeenCalledWith('Conversations deleted: 2', { variant: 'success' })
+    expect(vi.mocked(trackFeatureEvent).mock.calls).toEqual([[{ feature: 'conversation_history', action: 'bulk_deleted', olderThanDays: 90 }]])
   })
 
   test('deletes all conversations after a confirmation', async () => {
@@ -116,6 +120,7 @@ describe('ConversationsSettings', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(ids()).toEqual([])
+    expect(vi.mocked(trackFeatureEvent).mock.calls).toEqual([[{ feature: 'conversation_history', action: 'bulk_deleted', olderThanDays: 'all' }]])
     expect(screen.getByTestId('conversations-settings-count').textContent).toBe('Saved conversations: 0')
     expect((screen.getByTestId('conversations-settings-delete-all') as HTMLButtonElement).disabled).toBe(true)
     // The focus goes to the section, as the button that opened the dialog is now disabled
@@ -134,12 +139,14 @@ describe('ConversationsSettings', () => {
     fireEvent.click(button)
     await waitFor(() => expect(button.disabled).toBe(true))
     expect(button.getAttribute('aria-busy')).toBe('true')
+    expect(trackFeatureEvent).not.toHaveBeenCalled()
     const { courseName } = vi.mocked(exportConversationsZip).mock.calls[0][0]
     expect([courseName?.('otm-1'), courseName?.('otm-2')]).toEqual(['Course', undefined])
 
     finish({ blob, fileName: 'currechat-conversations-2026-11-30.zip', failed: [meta('b', 1)] })
     await waitFor(() => expect(button.disabled).toBe(false))
     expect(saveBlob).toHaveBeenCalledWith(blob, 'currechat-conversations-2026-11-30.zip')
+    expect(vi.mocked(trackFeatureEvent).mock.calls).toEqual([[{ feature: 'conversation_history', action: 'exported_zip' }]])
     expect(enqueueSnackbar).toHaveBeenCalledWith('Some conversations could not be read and are missing from the zip (1): Title b', { variant: 'warning' })
   })
 
