@@ -99,6 +99,57 @@ for (const [role, roleTest] of [
   })
 }
 
+adminTest('each conversation restores its own model and prompt', async ({ page }) => {
+  const promptName = `mocktest conversation prompt ${adminTest.info().workerIndex}`
+  await page.goto('/general')
+  await acceptDisclaimer(page)
+  await useMockModel(page)
+
+  // Conversation A: the mock model and a prompt
+  await page.getByTestId('choose-prompt-button').click()
+  await page.getByTestId('create-personal-prompt-button').click()
+  await page.getByTestId('prompt-name-input').fill(promptName)
+  await page.getByTestId('system-message-input').fill(promptName)
+  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByTestId('close-modal').click()
+  await expect(page.getByTestId('prompt-name')).toContainText(promptName)
+  await sendChatMessage(page, 'say first')
+  await closeSendPreference(page)
+  await expect(page.getByTestId('assistant-message')).toContainText(promptName)
+  await expect(page).toHaveURL(conversationUrl)
+  const firstUrl = page.url()
+
+  // Conversation B starts with the same model and prompt, then gets no prompt and another model
+  await page.getByTestId('new-conversation-button').click()
+  await expect(page).toHaveURL(/\?new$/)
+  await expect(page.getByTestId('prompt-name')).toContainText(promptName)
+  await page.getByRole('button', { name: 'Stop using the prompt' }).click()
+  await expect(page.getByTestId('prompt-name')).toHaveCount(0)
+  await sendChatMessage(page, 'say second')
+  await expect(page.getByTestId('assistant-message')).toContainText('second')
+  await expect(page).toHaveURL(conversationUrl)
+  const secondUrl = page.url()
+  await page.getByTestId('model-selector').first().click()
+  await page.getByTestId('gpt-6-luna-option').first().click()
+  await expect(page.getByTestId('model-selector').first()).toContainText('GPT-6 Luna')
+
+  await page.goto(firstUrl)
+  await expect(page.getByTestId('assistant-message')).toContainText(promptName)
+  await expect(page.getByTestId('model-selector').first()).toContainText('Mock')
+  await expect(page.getByTestId('prompt-name')).toContainText(promptName)
+
+  await page.goto(secondUrl)
+  await expect(page.getByTestId('assistant-message')).toContainText('second')
+  await expect(page.getByTestId('model-selector').first()).toContainText('GPT-6 Luna')
+  await expect(page.getByTestId('prompt-name')).toHaveCount(0)
+
+  // A new conversation starts from the model and the prompt picked last
+  await page.getByTestId('new-conversation-button').click()
+  await expect(page).toHaveURL(/\?new$/)
+  await expect(page.getByTestId('model-selector').first()).toContainText('GPT-6 Luna')
+  await expect(page.getByTestId('prompt-name')).toHaveCount(0)
+})
+
 adminTest('embedded mode keeps one conversation and asks before clearing it', async ({ page }) => {
   await page.goto('/test-course-course-id?embedded=true')
   await acceptDisclaimer(page)
