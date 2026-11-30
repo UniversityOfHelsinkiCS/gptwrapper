@@ -233,3 +233,77 @@ studentTest('the sidebar lists the conversations: switch, rename and delete', as
   await page.reload()
   await expect(list.getByTestId('conversation-list-empty')).toBeVisible()
 })
+
+studentTest('older conversations move to OPFS and open from there, and delete works in both tiers', async ({ page }) => {
+  await page.goto('/test-course-course-id')
+  await acceptDisclaimer(page)
+
+  // Seven saved conversations, as if from earlier sessions; the next start moves all but the five newest to OPFS.
+  const ids = Array.from({ length: 7 }, (_, i) => `00000000-0000-4000-8000-00000000000${i}`)
+  await page.evaluate((ids) => {
+    const now = Date.now()
+    const entries = ids.map((id, i) => ({
+      id,
+      courseId: 'test-course-course-id',
+      title: `Seeded ${i}`,
+      titleSource: 'user',
+      createdAt: now - (ids.length - i) * 60_000,
+      updatedAt: now - (ids.length - i) * 60_000,
+      model: 'mock',
+      attachedFolders: [],
+      tier: 'hot',
+    }))
+    localStorage.setItem('chat-conversations', JSON.stringify({ version: 1, entries, tombstones: [] }))
+    ids.forEach((id, i) => {
+      const messages = [
+        { role: 'user', content: `seeded question ${i}` },
+        { role: 'assistant', parts: [{ type: 'text', text: `seeded answer ${i}` }] },
+      ]
+      localStorage.setItem(`chat-conversation-${id}`, JSON.stringify({ value: messages, messagesVersion: 2 }))
+    })
+  }, ids)
+  await page.reload()
+
+  const tiers = () =>
+    page.evaluate(async (ids) => {
+      const index = JSON.parse(localStorage.getItem('chat-conversations') ?? '{"entries":[]}') as { entries: { id: string; tier: string }[] }
+      const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('conversations', { create: true })
+      const hasFile = async (id: string) =>
+        dir.getFileHandle(`${id}.json`).then(
+          () => true,
+          () => false,
+        )
+      return Promise.all(
+        ids.map(async (id) => ({
+          tier: index.entries.find((entry) => entry.id === id)?.tier,
+          body: localStorage.getItem(`chat-conversation-${id}`) !== null,
+          file: await hasFile(id),
+        })),
+      )
+    }, ids)
+  const cold = { tier: 'cold', body: false, file: true }
+  const hot = { tier: 'hot', body: true, file: false }
+
+  await expect.poll(tiers).toEqual([cold, cold, hot, hot, hot, hot, hot])
+
+  // The oldest opens from OPFS with its messages and is hot after that; the least recently updated other one moves out.
+  const rows = page.getByTestId('conversation-list').getByTestId('conversation-row')
+  await rows.filter({ hasText: 'Seeded 0' }).getByTestId('conversation-link').click()
+  await expect(page.getByTestId('user-message')).toContainText('seeded question 0')
+  await expect(page.getByTestId('assistant-message')).toContainText('seeded answer 0')
+  await expect.poll(tiers).toEqual([hot, cold, cold, hot, hot, hot, hot])
+
+  // Reopened over a reload, from localStorage now
+  await page.reload()
+  await expect(page.getByTestId('assistant-message')).toContainText('seeded answer 0')
+
+  // Delete a cold one and a hot one
+  for (const title of ['Seeded 1', 'Seeded 6']) {
+    await rows.filter({ hasText: title }).getByTestId('conversation-menu-button').click()
+    await page.getByTestId('conversation-delete').click()
+    await page.getByTestId('conversation-delete-confirm').click()
+    await expect(rows.filter({ hasText: title })).toHaveCount(0)
+  }
+  const gone = { tier: undefined, body: false, file: false }
+  await expect.poll(tiers).toEqual([hot, gone, cold, hot, hot, hot, gone])
+})
