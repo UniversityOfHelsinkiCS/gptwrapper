@@ -17,7 +17,7 @@ vi.mock('./PromptState', () => ({ usePromptState: () => promptState }))
 vi.mock('../../contexts/EmbeddedContext', () => ({ useIsEmbedded: () => embedded.value }))
 
 import en from '../../locales/en.json'
-import ModelSelector from './ModelSelector'
+import ModelSelector, { selectableModel } from './ModelSelector'
 
 const i18n = i18next.createInstance()
 
@@ -233,5 +233,41 @@ describe('ModelSelector price indicator', () => {
     const mock = screen.getByTestId('mock-option')
     expect(screen.queryByTestId('mock-price')).toBeNull()
     expect(mock.getAttribute('aria-label')).not.toMatch(/Cost/)
+  })
+})
+
+describe('selectableModel (the model saved on a conversation, if the user can still pick it)', () => {
+  test('a model in the selector is kept', () => {
+    expect(selectableModel('gpt-6-luna', false)).toBe('gpt-6-luna')
+    expect(selectableModel('gpt-5.1', undefined)).toBe('gpt-5.1')
+  })
+
+  test('a model that no longer exists is not', () => {
+    expect(selectableModel('gpt-3.5-turbo', true)).toBeNull()
+    expect(selectableModel('', false)).toBeNull()
+  })
+
+  test('an internal model (used by subagent tools) is not, also for admins', () => {
+    expect(selectableModel('Qwen3.5', false)).toBeNull()
+    expect(selectableModel('Qwen3.5', true)).toBeNull()
+  })
+
+  test('the mock model is kept outside production', () => {
+    expect(selectableModel('mock', false)).toBe('mock')
+  })
+
+  test('in production the mock model is kept for admins only', async () => {
+    vi.resetModules()
+    vi.doMock('@config', async (importOriginal) => ({ ...(await importOriginal<typeof import('@config')>()), inProduction: true }))
+    try {
+      const { selectableModel: inProduction } = await import('./ModelSelector')
+      expect(inProduction('mock', false)).toBeNull()
+      expect(inProduction('mock', undefined)).toBeNull()
+      expect(inProduction('mock', true)).toBe('mock')
+      expect(inProduction('gpt-6-luna', false)).toBe('gpt-6-luna')
+    } finally {
+      vi.doUnmock('@config')
+      vi.resetModules()
+    }
   })
 })

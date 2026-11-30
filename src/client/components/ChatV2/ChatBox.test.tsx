@@ -41,7 +41,8 @@ const renderChatBox = ({
   quizPrompt = null,
   budgetResetsAt = null,
   disabled = false,
-}: { quizPrompt?: QuizPrompt | null; budgetResetsAt?: string | null; disabled?: boolean } = {}) => {
+  sendBlocked = false,
+}: { quizPrompt?: QuizPrompt | null; budgetResetsAt?: string | null; disabled?: boolean; sendBlocked?: boolean } = {}) => {
   const handleSubmit = vi.fn()
   const actionsRef = createRef<ChatBoxActions>()
   const fileInputRef = createRef<HTMLInputElement>()
@@ -50,6 +51,7 @@ const renderChatBox = ({
       <I18nextProvider i18n={i18n}>
         <ChatBox
           disabled={disabled}
+          sendBlocked={sendBlocked}
           isTokenLimitExceeded={false}
           budgetResetsAt={budgetResetsAt}
           fileInputRef={fileInputRef}
@@ -86,6 +88,18 @@ const description = () =>
     .join(' ')
 
 describe('ChatBox', () => {
+  test('while sending is blocked (the prompt is loading) nothing is sent and the typed message stays', () => {
+    const { handleSubmit, actionsRef } = renderChatBox({ sendBlocked: true })
+    fireEvent.change(input(), { target: { value: 'hello' } })
+    expect(sendButton().disabled).toBe(true)
+    fireEvent.submit(input().closest('form')!)
+    act(() => actionsRef.current?.submit())
+    const quote: PendingQuote = { quote: { kind: 'text', path: 'Course/notes.md', text: 'Entropy grows.' }, truncated: false }
+    act(() => actionsRef.current?.addQuote(quote, { message: 'Explain', send: true }))
+    expect(handleSubmit).not.toHaveBeenCalled()
+    expect(input().value).toBe('hello')
+  })
+
   test('without a picked quiz option, Send needs text and sends it as a message', () => {
     const { handleSubmit } = renderChatBox()
     expect(input().placeholder).toBe('Type your message here...')
