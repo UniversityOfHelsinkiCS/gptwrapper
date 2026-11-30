@@ -3,12 +3,18 @@ import { describe, expect, test, vi, beforeAll, afterEach } from 'vitest'
 vi.mock('../../../config', async () => ({ ValidModelNameSchema: (await import('zod/v4')).z.string(), DEFAULT_MODEL: 'gpt-5-mini' }))
 vi.mock('../../util/featureEvents', () => ({ trackFeatureEvent: vi.fn() }))
 vi.mock('../common/Snackbar', () => ({ enqueueSnackbar: vi.fn() }))
+const userCourses = { courses: [{ courseId: 'otm-1', name: { fi: 'Kurssi', en: 'Course', sv: 'Kurs' } }] }
+vi.mock('../../hooks/useUserCourses', () => ({ default: () => userCourses }))
+vi.mock('../../util/conversations/exportConversationsZip', () => ({ exportConversationsZip: vi.fn() }))
+vi.mock('../../util/myFiles/download', () => ({ saveBlob: vi.fn() }))
 
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import en from '../../locales/en.json'
 import { type ConversationMeta, conversationStore, INDEX_KEY } from '../../util/conversations/conversationStore'
+import { exportConversationsZip } from '../../util/conversations/exportConversationsZip'
+import { saveBlob } from '../../util/myFiles/download'
 import { enqueueSnackbar } from '../common/Snackbar'
 import { ConversationsSettings } from './ConversationsSettings'
 
@@ -21,6 +27,8 @@ beforeAll(async () => {
 afterEach(() => {
   cleanup()
   vi.mocked(enqueueSnackbar).mockClear()
+  vi.mocked(exportConversationsZip).mockReset()
+  vi.mocked(saveBlob).mockClear()
 })
 
 const DAY = 24 * 60 * 60 * 1000
@@ -112,5 +120,31 @@ describe('ConversationsSettings', () => {
     expect((screen.getByTestId('conversations-settings-delete-all') as HTMLButtonElement).disabled).toBe(true)
     // The focus goes to the section, as the button that opened the dialog is now disabled
     expect(document.activeElement?.textContent).toBe('Conversations')
+  })
+
+  test('downloads all conversations as a zip, naming courses by their live name, and reports the ones that failed', async () => {
+    seed([meta('a', 0), meta('b', 1)])
+    const blob = new Blob(['zip'])
+    let finish: (value: Awaited<ReturnType<typeof exportConversationsZip>>) => void = () => {}
+    vi.mocked(exportConversationsZip).mockReturnValue(new Promise((resolve) => (finish = resolve)))
+    renderSettings()
+
+    const button = screen.getByTestId('conversations-settings-download') as HTMLButtonElement
+    expect(button.textContent).toBe('Download all conversations (.zip)')
+    fireEvent.click(button)
+    await waitFor(() => expect(button.disabled).toBe(true))
+    expect(button.getAttribute('aria-busy')).toBe('true')
+    const { courseName } = vi.mocked(exportConversationsZip).mock.calls[0][0]
+    expect([courseName?.('otm-1'), courseName?.('otm-2')]).toEqual(['Course', undefined])
+
+    finish({ blob, fileName: 'currechat-conversations-2026-11-30.zip', failed: [meta('b', 1)] })
+    await waitFor(() => expect(button.disabled).toBe(false))
+    expect(saveBlob).toHaveBeenCalledWith(blob, 'currechat-conversations-2026-11-30.zip')
+    expect(enqueueSnackbar).toHaveBeenCalledWith('Some conversations could not be read and are missing from the zip (1): Title b', { variant: 'warning' })
+  })
+
+  test('the download is disabled when there are no conversations', () => {
+    renderSettings()
+    expect((screen.getByTestId('conversations-settings-download') as HTMLButtonElement).disabled).toBe(true)
   })
 })

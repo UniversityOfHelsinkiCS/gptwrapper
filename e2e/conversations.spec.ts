@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs'
 import { expect } from '@playwright/test'
+import { strFromU8, unzipSync } from 'fflate'
 import { acceptDisclaimer, closeSendPreference, closeSnackbars, sendChatMessage, useMockModel } from './utils/test-helpers'
 import { adminTest, studentTest } from './fixtures'
 
@@ -432,4 +434,83 @@ studentTest('a full storage shows a warning whose action opens the conversations
   await expect(page.getByTestId('assistant-message').last()).toContainText('saved again')
   await expect(warning).toHaveCount(0)
   await expect(page).toHaveURL(conversationUrl)
+})
+
+studentTest('the settings download all conversations from both tiers as a zip', async ({ page }) => {
+  await page.goto('/test-course-course-id')
+  await acceptDisclaimer(page)
+
+  // Seven conversations: the next start moves the two oldest to OPFS. Two have the same title on the same day.
+  const DAY = 24 * 60 * 60 * 1000
+  const seeded = [
+    { courseId: 'general', title: 'Seeded general', age: 10 },
+    { courseId: 'test-course-course-id', title: 'Same title', age: 9 },
+    { courseId: 'test-course-course-id', title: 'Same title', age: 9 },
+    { courseId: 'test-course-course-id', title: 'What is a/b?', age: 3 },
+    { courseId: 'test-course-course-id', title: 'Seeded 4', age: 2 },
+    { courseId: 'test-course-course-id', title: 'Seeded 5', age: 1 },
+    { courseId: 'test-course-course-id', title: 'Seeded 6', age: 0 },
+  ].map((conversation, i) => ({ ...conversation, id: `00000000-0000-4000-8000-00000000002${i}` }))
+  await page.evaluate(
+    ({ seeded, DAY }) => {
+      const now = Date.now()
+      const entries = seeded.map(({ id, courseId, title, age }, i) => ({
+        id,
+        courseId,
+        courseName: courseId === 'general' ? undefined : 'Stored course name',
+        title,
+        titleSource: 'user',
+        createdAt: now - age * DAY + i,
+        updatedAt: now - age * DAY + i,
+        model: 'mock',
+        attachedFolders: [],
+        tier: 'hot',
+      }))
+      localStorage.setItem('chat-conversations', JSON.stringify({ version: 1, entries, tombstones: [] }))
+      for (const { id, title } of seeded) {
+        const messages = [
+          { role: 'user', content: `question of ${title}` },
+          { role: 'assistant', parts: [{ type: 'text', text: `answer of ${title}` }] },
+        ]
+        localStorage.setItem(`chat-conversation-${id}`, JSON.stringify({ value: messages, messagesVersion: 2 }))
+      }
+    },
+    { seeded, DAY },
+  )
+  await page.reload()
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (JSON.parse(localStorage.getItem('chat-conversations') ?? '{"entries":[]}') as { entries: { tier: string }[] }).entries.filter(
+            (e) => e.tier === 'cold',
+          ).length,
+      ),
+    )
+    .toBe(2)
+
+  await page.getByTestId('global-menu-button').click()
+  await page.getByTestId('open-global-settings-button').click()
+  const section = page.getByRole('region', { name: 'Conversations' })
+  const [download] = await Promise.all([page.waitForEvent('download'), section.getByRole('button', { name: 'Download all conversations (.zip)' }).click()])
+  expect(download.suggestedFilename()).toMatch(/^currechat-conversations-\d{4}-\d{2}-\d{2}\.zip$/)
+
+  const files = unzipSync(new Uint8Array(readFileSync(await download.path())))
+  const names = Object.keys(files).sort()
+  const date = (age: number) => {
+    const d = new Date(Date.now() - age * DAY)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  }
+  expect(names).toHaveLength(8)
+  expect(names).toContain('conversations.json')
+  expect(names).toContain(`general/${date(10)} Seeded general.md`)
+  const courseFolder = names.find((name) => name.endsWith(`${date(9)} Same title.md`))?.split('/')[0]
+  expect(courseFolder).toMatch(/^.+ \(test-course-course-id\)$/)
+  for (const name of [`${date(9)} Same title (2).md`, `${date(3)} What is a_b_.md`, `${date(0)} Seeded 6.md`])
+    expect(names).toContain(`${courseFolder}/${name}`)
+
+  expect(strFromU8(files[`general/${date(10)} Seeded general.md`])).toContain('answer of Seeded general')
+  const backup = JSON.parse(strFromU8(files['conversations.json'])) as { conversations: { entry: { id: string }; messages: { messagesVersion: number } }[] }
+  expect(backup.conversations.map((c) => c.entry.id).sort()).toEqual(seeded.map((s) => s.id))
+  expect(backup.conversations.every((c) => c.messages.messagesVersion === 2)).toBe(true)
 })
