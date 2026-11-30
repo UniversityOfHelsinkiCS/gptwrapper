@@ -307,11 +307,11 @@ describe('FileViewerProvider feature events', () => {
     ])
   })
 
-  test('sends nothing for a file the viewer cannot show', async () => {
+  test('other text files, such as CSV, are sent as txt', async () => {
     const store = await storeWith('f.csv')
     render(ui(store, 'course-1'))
     click('open-f.csv')
-    expect(trackFeatureEvent).not.toHaveBeenCalled()
+    expect(vi.mocked(trackFeatureEvent).mock.calls).toEqual([[{ feature: 'viewer', action: 'open', fileType: 'txt', source: 'my_files' }]])
   })
 
   test('restoring from storage, expanding, minimizing and removing send nothing', async () => {

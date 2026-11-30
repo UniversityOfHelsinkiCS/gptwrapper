@@ -130,6 +130,64 @@ adminTest('opens a Markdown file from My files in the viewer next to the chat', 
   }
 })
 
+/** The text flags in the OPFS metadata of My files. */
+const readTextFlags = (page: Page) =>
+  page.evaluate(async () => {
+    try {
+      const root = await navigator.storage.getDirectory()
+      const meta = JSON.parse(await (await (await root.getFileHandle('my-files.meta.json')).getFile()).text())
+      return (meta.text ?? {}) as Record<string, boolean>
+    } catch {
+      return {}
+    }
+  })
+
+adminTest('opens code and other text files, not binary ones, also when their text flag was never recorded', async ({ page }) => {
+  const root = mkdtempSync(join(tmpdir(), 'my-files-text-'))
+  try {
+    const folder = join(root, 'Code')
+    mkdirSync(folder, { recursive: true })
+    writeFileSync(join(folder, 'main.py'), 'def area(r):\n    return 3.14 * r * r  # πr²\n')
+    writeFileSync(join(folder, 'photo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]))
+
+    let dialog = await openMyFiles(page)
+    await dialog.getByTestId('my-files-input-folder').setInputFiles(folder)
+    await expect(dialog.getByTestId('my-files-status')).toContainText('New: 2')
+    await dialog.getByRole('button', { name: /^Code/ }).click()
+    await expect(dialog.getByRole('button', { name: 'Open main.py' })).toBeVisible()
+    await expect(dialog.locator('[data-path="Code/photo.png"]')).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Open photo.png' })).toHaveCount(0)
+    await expect.poll(() => readTextFlags(page)).toEqual({ 'Code/main.py': true, 'Code/photo.png': false })
+
+    // Files from before the flags were recorded have none; they are sniffed again when listed.
+    await page.evaluate(async () => {
+      const root = await navigator.storage.getDirectory()
+      const handle = await root.getFileHandle('my-files.meta.json')
+      const meta = JSON.parse(await (await handle.getFile()).text())
+      delete meta.text
+      const writable = await handle.createWritable()
+      await writable.write(JSON.stringify(meta))
+      await writable.close()
+    })
+    expect(await readTextFlags(page)).toEqual({})
+
+    await page.reload()
+    await page.getByTestId('my-files-button').click()
+    dialog = page.getByRole('dialog', { name: 'My files' })
+    await dialog.getByRole('button', { name: /^Code/ }).click()
+    await expect(dialog.getByRole('button', { name: 'Open main.py' })).toBeVisible()
+    await expect(dialog.locator('[data-path="Code/photo.png"]')).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Open photo.png' })).toHaveCount(0)
+    await expect.poll(() => readTextFlags(page)).toEqual({ 'Code/main.py': true, 'Code/photo.png': false })
+
+    await dialog.getByRole('button', { name: 'Open main.py' }).click()
+    const viewer = page.getByRole('region', { name: 'main.py' })
+    await expect(viewer.getByTestId('file-viewer-text')).toHaveText('def area(r):\n    return 3.14 * r * r  # πr²\n')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 adminTest('asks about text selected in the viewer, sending it as a quote', async ({ page }) => {
   const root = mkdtempSync(join(tmpdir(), 'my-files-quote-'))
   const sentFrames: string[] = []

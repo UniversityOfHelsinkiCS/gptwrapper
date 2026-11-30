@@ -119,9 +119,10 @@ const renderWith = (store: MyFilesStore, children: ReactNode, available = true) 
     </I18nextProvider>,
   )
 
+/** A store with these files; `.png` files get binary content, the rest text. */
 const storeWith = async (...paths: string[]) => {
   const store = createMemoryStore()
-  for (const path of paths) await store.write(path, 'content')
+  for (const path of paths) await store.write(path, path.endsWith('.png') ? new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x00]) : 'content')
   return store
 }
 
@@ -163,13 +164,18 @@ describe('Open links on file tool steps', () => {
     expect(screen.queryByTestId('open-file-link')).toBeNull()
   })
 
-  test('no link, and no stat, for a file the viewer cannot show', async () => {
-    const store = await storeWith('Course notes/slides.pptx')
+  test('no link for a file the viewer cannot show', async () => {
+    const store = await storeWith('Course notes/photo.png')
     const stat = vi.spyOn(store, 'stat')
-    renderWith(store, <FileToolPart part={readText('Course notes/slides.pptx')} />)
-    await Promise.resolve()
-    expect(stat).not.toHaveBeenCalled()
+    renderWith(store, <FileToolPart part={readText('Course notes/photo.png')} />)
+    await settled(stat)
     expect(screen.queryByTestId('open-file-link')).toBeNull()
+  })
+
+  test('a code file has a link', async () => {
+    const store = await storeWith('Course notes/main.py')
+    renderWith(store, <FileToolPart part={readText('Course notes/main.py')} />)
+    expect(await screen.findByRole('button', { name: 'Open main.py' })).toBeTruthy()
   })
 
   test('no link without the viewer', async () => {
@@ -205,9 +211,9 @@ describe('Open links on file tool steps', () => {
 
 describe('Open on the output files list', () => {
   test('opens a viewable output, and offers no Open for other kinds', async () => {
-    const store = await storeWith('Outputs/plan.md', 'Outputs/data.csv')
+    const store = await storeWith('Outputs/plan.md', 'Outputs/chart.png')
     const stat = vi.spyOn(store, 'stat')
-    const parts: AssistantPart[] = [write('Outputs/plan.md'), write('Outputs/data.csv')]
+    const parts: AssistantPart[] = [write('Outputs/plan.md'), write('Outputs/chart.png')]
     renderWith(store, <OutputFiles paths={outputFilesOf(parts)} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Open plan.md' }))
     expect(viewerTarget()).toEqual({ path: 'Outputs/plan.md' })

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { ensureReservedFolders, importFiles, intoFolder, sourcesFromFiles, uploadFileType, type ImportSource } from './importFiles'
 import { createMemoryStore } from './memoryStore'
 import { isReservedPath, isWithin, normalizePath } from './paths'
-import { isMyFilesError } from './store'
+import { isMyFilesError, looksLikeText, sniffText, TEXT_SNIFF_BYTES } from './store'
 
 const source = (path: string, content: string, lastModified = 1_000): ImportSource => ({
   path,
@@ -52,7 +52,7 @@ describe('memory store', () => {
       ['directory', 'Course/week1'],
       ['file', 'Course/week1/a.md'],
     ])
-    expect(await store.stat('Course/week1/a.md')).toEqual({ path: 'Course/week1/a.md', name: 'a.md', kind: 'file', size: 5, lastModified: 42 })
+    expect(await store.stat('Course/week1/a.md')).toEqual({ path: 'Course/week1/a.md', name: 'a.md', kind: 'file', size: 5, lastModified: 42, text: true })
     expect(await store.stat('missing')).toBeNull()
     expect(await store.readText('Course/week1/a.md')).toBe('hello')
     expect([...(await store.readBytes('Course/b.bin'))]).toEqual([1, 2, 3])
@@ -183,5 +183,43 @@ describe('uploadFileType', () => {
     expect(uploadFileType(['weird.ex_t'])).toBe('mixed')
     expect(uploadFileType(['long.abcdefghijklmnopq'])).toBe('mixed')
     expect(uploadFileType(['dir.d/file'])).toBe('mixed')
+  })
+})
+
+describe('looksLikeText', () => {
+  const bytes = (text: string) => new TextEncoder().encode(text)
+
+  test('accepts UTF-8 text, including empty files', () => {
+    expect(looksLikeText(bytes('def f():\n    return "äö€"'), true)).toBe(true)
+    expect(looksLikeText(new Uint8Array(), true)).toBe(true)
+  })
+
+  test('refuses NUL bytes and invalid UTF-8', () => {
+    expect(looksLikeText(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x00]), true)).toBe(false)
+    expect(looksLikeText(new Uint8Array([0x61, 0xe4, 0x62]), true)).toBe(false) // Latin-1 "aäb"
+  })
+
+  test('a character cut at the end counts only when the bytes are the whole file', () => {
+    const cut = bytes('a€').subarray(0, 2)
+    expect(looksLikeText(cut, false)).toBe(true)
+    expect(looksLikeText(cut, true)).toBe(false)
+  })
+
+  test('sniffText looks at the start of a file only', async () => {
+    const text = 'a'.repeat(TEXT_SNIFF_BYTES - 1) + '€' // the € is cut at the sniff limit
+    expect(await sniffText(new Blob([text + '\u0000']))).toBe(true)
+    expect(await sniffText(new Blob([new Uint8Array([0]), text]))).toBe(false)
+  })
+
+  test('the memory store reports it on file entries', async () => {
+    const store = createMemoryStore()
+    await store.write('a.py', 'print(1)')
+    await store.write('b.bin', new Uint8Array([1, 0, 2]))
+    await store.mkdir('dir')
+    expect((await store.list()).map((e) => [e.path, e.text])).toEqual([
+      ['a.py', true],
+      ['b.bin', false],
+      ['dir', undefined],
+    ])
   })
 })

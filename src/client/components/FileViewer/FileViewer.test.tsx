@@ -33,22 +33,31 @@ const renderViewer = (store: MyFilesStore, path: string, onMinimize = vi.fn()) =
   return onMinimize
 }
 
-const storeWith = async (files: Record<string, string>) => {
+const storeWith = async (files: Record<string, string | Uint8Array>) => {
   const store = createMemoryStore()
   for (const [path, text] of Object.entries(files)) await store.write(path, text)
   return store
 }
 
 describe('viewerFileKind', () => {
-  test('knows Markdown, text and PDF files only', () => {
-    expect(viewerFileKind('Course/notes.md')).toBe('markdown')
-    expect(viewerFileKind('README.MD')).toBe('markdown')
-    expect(viewerFileKind('a/b.txt')).toBe('text')
-    expect(viewerFileKind('book.pdf')).toBe('pdf')
-    expect(viewerFileKind('Book.PDF')).toBe('pdf')
-    expect(viewerFileKind('slides.pptx')).toBe(null)
-    expect(viewerFileKind('md')).toBe(null)
-    expect(viewerFileKind('folder.md/file')).toBe(null)
+  const file = (path: string, text: boolean) => ({ path, kind: 'file' as const, text })
+
+  test('shows PDFs by extension, and text files as Markdown or plain text', () => {
+    expect(viewerFileKind(file('Course/notes.md', true))).toBe('markdown')
+    expect(viewerFileKind(file('README.MD', true))).toBe('markdown')
+    expect(viewerFileKind(file('a/b.txt', true))).toBe('text')
+    expect(viewerFileKind(file('src/main.py', true))).toBe('text')
+    expect(viewerFileKind(file('Makefile', true))).toBe('text')
+    expect(viewerFileKind(file('md', true))).toBe('text')
+    expect(viewerFileKind(file('book.pdf', false))).toBe('pdf')
+    expect(viewerFileKind(file('Book.PDF', false))).toBe('pdf')
+  })
+
+  test('cannot show binary files, files not known to be text, or folders', () => {
+    expect(viewerFileKind(file('slides.pptx', false))).toBe(null)
+    expect(viewerFileKind(file('weird.md', false))).toBe(null)
+    expect(viewerFileKind({ path: 'a.txt', kind: 'file' })).toBe(null)
+    expect(viewerFileKind({ path: 'notes.md', kind: 'directory' })).toBe(null)
   })
 })
 
@@ -101,6 +110,19 @@ describe('FileViewer', () => {
     expect(text.tagName).toBe('PRE')
     expect(text.textContent).toBe('line 1\n  # not a heading')
     expect(screen.queryByRole('heading', { level: 1 })).toBe(null)
+  })
+
+  test('shows code and other text files as preformatted text', async () => {
+    const store = await storeWith({ 'src/main.py': 'def f():\n    return "ä"' })
+    renderViewer(store, 'src/main.py')
+    expect((await screen.findByTestId('file-viewer-text')).textContent).toBe('def f():\n    return "ä"')
+  })
+
+  test('says it cannot show a binary file', async () => {
+    const store = await storeWith({ 'photo.png': new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]) })
+    renderViewer(store, 'photo.png')
+    await screen.findByText(en.fileViewer.unsupported)
+    expect(screen.queryByTestId('file-viewer-text')).toBe(null)
   })
 
   test('does not read files that are too large', async () => {
@@ -361,9 +383,16 @@ const renderDialog = (store: MyFilesStore, { viewer = true, onClose = vi.fn() } 
 }
 
 describe('My files dialog Open action', () => {
-  const files = { 'Course/notes.md': '# Notes', 'Course/list.txt': 'a', 'Course/book.pdf': '%PDF', 'Course/data.csv': 'a,b', 'loose.txt': 'b' }
+  const files = {
+    'Course/notes.md': '# Notes',
+    'Course/list.txt': 'a',
+    'Course/book.pdf': '%PDF',
+    'Course/data.csv': 'a,b',
+    'Course/photo.png': new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x00]),
+    'loose.txt': 'b',
+  }
 
-  test('is shown for Markdown, text and PDF files only, and opens them in the viewer', async () => {
+  test('is shown for PDF and text files, not binary ones, and opens them in the viewer', async () => {
     const store = await storeWith(files)
     const onClose = renderDialog(store)
     const dialog = await screen.findByRole('dialog')
@@ -374,7 +403,7 @@ describe('My files dialog Open action', () => {
     const openButtons = within(dialog)
       .getAllByTestId('my-files-open')
       .map((button) => button.getAttribute('aria-label'))
-    expect(openButtons.sort()).toEqual(['Open book.pdf', 'Open list.txt', 'Open loose.txt', 'Open notes.md'])
+    expect(openButtons.sort()).toEqual(['Open book.pdf', 'Open data.csv', 'Open list.txt', 'Open loose.txt', 'Open notes.md'])
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Open notes.md' }))
     expect(screen.getByTestId('viewer-target').textContent).toBe('Course/notes.md')
