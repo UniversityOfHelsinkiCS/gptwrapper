@@ -6,15 +6,26 @@ import { usePreferencesUpdateMutation } from '../hooks/usePreferencesUpdateMutat
 import useCurrentUser from '../hooks/useCurrentUser'
 import { UserPreferences } from '../../shared/user'
 import { enqueueSnackbar } from './common/Snackbar'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { SendPreferenceConfigurator } from './Settings/SendPreferenceConfigurator'
 import { NewConversationConfirmConfigurator } from './Settings/NewConversationConfirmConfigurator'
 import { CollapsedSidebarConfigurator } from './Settings/CollapsedSidebarConfigurator'
 import { DarkModeConfigurator } from './Settings/DarkModeConfigurator'
+import { ConversationsSettings } from './Settings/ConversationsSettings'
+import { useIsEmbedded } from '../contexts/EmbeddedContext'
+import type { SettingsSection } from '../contexts/GlobalSettingsContext'
 
-export const GlobalSettings = ({ open, setOpen }: { open: boolean; setOpen: (open: boolean) => void }) => {
+export const GlobalSettings = ({ open, setOpen, section }: { open: boolean; setOpen: (open: boolean) => void; section?: SettingsSection }) => {
   const { user, isLoading } = useCurrentUser()
+  const isEmbedded = useIsEmbedded()
+  const conversationsHeading = useRef<HTMLElement>(null)
+  // Opened at a section ("Manage conversations"): scroll to it and move the focus there once the dialog is in.
+  const focusSection = () => {
+    if (section !== 'conversations') return
+    conversationsHeading.current?.scrollIntoView({ block: 'start' })
+    conversationsHeading.current?.focus()
+  }
   const preferenceUpdate = usePreferencesUpdateMutation()
 
   const { t } = useTranslation()
@@ -53,7 +64,7 @@ export const GlobalSettings = ({ open, setOpen }: { open: boolean; setOpen: (ope
   }
 
   return (
-    <Dialog fullWidth open={open} onClose={() => setOpen(false)}>
+    <Dialog fullWidth open={open} onClose={() => setOpen(false)} slotProps={{ transition: { onEntered: focusSection } }}>
       <DialogTitle sx={{ py: 2.5, pr: 10 }}>{t('globalSettings:title')}</DialogTitle>
       <IconButton
         data-testid="close-global-settings"
@@ -116,6 +127,16 @@ export const GlobalSettings = ({ open, setOpen }: { open: boolean; setOpen: (ope
             </BlueButton>
           </Box>
         </form>
+
+        {/* Not part of the form: these act right away (after a confirmation). Embedded mode keeps no conversation history. */}
+        {!isEmbedded && (
+          <>
+            <Divider sx={{ mt: 3 }} />
+            <Box sx={{ p: { xs: 1, md: 3 } }}>
+              <ConversationsSettings headingRef={conversationsHeading} />
+            </Box>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   )

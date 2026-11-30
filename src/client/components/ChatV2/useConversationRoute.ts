@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { useConversationMessages } from '../../hooks/useConversations'
+import { useConversation, useConversationMessages } from '../../hooks/useConversations'
 import { type CreateConversationInput, conversationStore } from '../../util/conversations/conversationStore'
 import { enqueueSnackbar } from '../common/Snackbar'
 
@@ -150,6 +150,21 @@ export const useConversationRoute = ({ enabled, courseId, courseName, newConvers
     },
     [navigate, searchParams],
   )
+
+  // The open conversation was deleted elsewhere (bulk delete in the settings, another tab): open a new conversation in
+  // its place. Back should not return to it.
+  const openMeta = useConversation(conversationId ?? undefined)
+  const seen = useRef<string | null>(null)
+  useEffect(() => {
+    if (!conversationId) return
+    if (openMeta) {
+      seen.current = conversationId
+      return
+    }
+    if (seen.current !== conversationId) return
+    seen.current = null
+    startNewConversation({ replace: true })
+  }, [conversationId, openMeta, startNewConversation])
 
   // A conversation in OPFS that could not be read: say so and open a new conversation in its place (Back tries again).
   const failedId = status === 'failed' ? conversationId : null

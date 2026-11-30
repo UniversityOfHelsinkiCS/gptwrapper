@@ -1280,6 +1280,24 @@
     "saveFailed": "Muutosta ei voitu tallentaa. Selaimen tallennustila voi olla täynnä.",
     "deleteFailed": "Keskustelua ei voitu poistaa.",
     "loading": "Ladataan keskustelua",
-    "openFailed": "Keskustelua ei voitu avata. Sen viestejä ei voitu lukea tämän laitteen tallennustilasta."
+    "openFailed": "Keskustelua ei voitu avata. Sen viestejä ei voitu lukea tämän laitteen tallennustilasta.",
+    "manage": "Hallitse keskusteluja",
+    "storageFull": "Tallennustila on täynnä, tätä keskustelua ei tallenneta.",
+    "settings": {
+      "storedInBrowser": "Keskustelut tallennetaan vain tähän selaimeen. Niitä ei tallenneta palvelimelle, eivätkä ne ole käytettävissä muilla laitteilla tai selaimilla.",
+      "count": "Tallennettuja keskusteluja: {{count}}",
+      "usage": "Sivuston käyttämä tallennustila: {{used}} / {{quota}}",
+      "olderThanLabel": "Poista keskustelut, jotka ovat vanhempia kuin",
+      "days": "{{count}} päivää",
+      "deleteOlder": "Poista vanhat keskustelut ({{count}})",
+      "deleteAll": "Poista kaikki keskustelut",
+      "deleteOlderTitle": "Poistetaanko vanhat keskustelut?",
+      "deleteOlderMessage": "Keskustelut, joita on viimeksi käytetty yli {{days}} päivää sitten, poistetaan pysyvästi tästä selaimesta: yhteensä {{count}}.",
+      "deleteAllTitle": "Poistetaanko kaikki keskustelut?",
+      "deleteAllMessage": "Kaikki keskustelut poistetaan pysyvästi tästä selaimesta: yhteensä {{count}}.",
+      "downloadFirst": "Jos haluat säilyttää ne, lataa ne ensin.",
+      "deleted": "Keskusteluja poistettu: {{count}}",
+      "deleteFailed": "Kaikkia keskusteluja ei voitu poistaa."
+    }
   }
 }

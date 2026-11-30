@@ -63,17 +63,7 @@ import { useMyFilesStore } from './MyFilesStoreContext'
 import { useFileViewer } from '../FileViewer/FileViewerContext'
 import { trackFeatureEvent } from '../../util/featureEvents'
 import { viewerFileKind } from '../FileViewer/fileKind'
-
-const formatBytes = (bytes: number, locale: string) => {
-  const units = ['B', 'kB', 'MB', 'GB', 'TB']
-  let value = bytes
-  let unit = 0
-  while (value >= 1000 && unit < units.length - 1) {
-    value /= 1000
-    unit++
-  }
-  return `${new Intl.NumberFormat(locale, { maximumFractionDigits: unit === 0 ? 0 : 1 }).format(value)} ${units[unit]}`
-}
+import { formatBytes } from '../../util/formatBytes'
 
 interface FolderGroup {
   name: string

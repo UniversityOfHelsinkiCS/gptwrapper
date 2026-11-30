@@ -37,6 +37,7 @@ import { applyEvent } from './applyEvent'
 import { type ClientChatMessage, messageToolResults, toHistoryMessages } from './messages'
 import { useChatMessages } from './useChatMessages'
 import { type NewConversationInput, useConversationRoute } from './useConversationRoute'
+import ConversationStorageWarning from './ConversationStorageWarning'
 import { ConversationSplash } from './general/ConversationSplash'
 import { PromptStateProvider, usePromptState } from './PromptState'
 import { selectableModel } from './ModelSelector'
@@ -1149,6 +1150,7 @@ const ChatV2Content = () => {
                 onGoToLatestResponse={handleGoToLatestResponse}
                 quizPrompt={quizPrompt}
                 actionsRef={chatBoxRef}
+                notice={isEmbeddedMode ? undefined : <ConversationStorageWarning />}
                 folderControls={
                   canAttachFolders && myFilesStore ? (
                     <AttachFolders store={myFilesStore} attachedFolders={attachedFolders} onChange={setAttachedFolders} />

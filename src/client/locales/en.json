@@ -1279,6 +1279,24 @@
     "saveFailed": "The change could not be saved. The browser's storage may be full.",
     "deleteFailed": "The conversation could not be deleted.",
     "loading": "Loading conversation",
-    "openFailed": "The conversation could not be opened. Its messages could not be read from this device's storage."
+    "openFailed": "The conversation could not be opened. Its messages could not be read from this device's storage.",
+    "manage": "Manage conversations",
+    "storageFull": "Storage is full, this conversation is not being saved.",
+    "settings": {
+      "storedInBrowser": "Conversations are stored only in this browser. They are not saved on the server and are not available on other devices or browsers.",
+      "count": "Saved conversations: {{count}}",
+      "usage": "Storage used by this site: {{used}} of {{quota}}",
+      "olderThanLabel": "Delete conversations older than",
+      "days": "{{count}} days",
+      "deleteOlder": "Delete old conversations ({{count}})",
+      "deleteAll": "Delete all conversations",
+      "deleteOlderTitle": "Delete old conversations?",
+      "deleteOlderMessage": "Conversations last used more than {{days}} days ago will be deleted permanently from this browser: {{count}} in total.",
+      "deleteAllTitle": "Delete all conversations?",
+      "deleteAllMessage": "All conversations will be deleted permanently from this browser: {{count}} in total.",
+      "downloadFirst": "If you want to keep them, download them first.",
+      "deleted": "Conversations deleted: {{count}}",
+      "deleteFailed": "Some conversations could not be deleted."
+    }
   }
 }

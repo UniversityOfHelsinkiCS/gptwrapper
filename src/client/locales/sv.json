@@ -1255,6 +1255,24 @@
     "saveFailed": "Ändringen kunde inte sparas. Webbläsarens lagringsutrymme kan vara fullt.",
     "deleteFailed": "Konversationen kunde inte raderas.",
     "loading": "Laddar konversationen",
-    "openFailed": "Konversationen kunde inte öppnas. Dess meddelanden kunde inte läsas från enhetens lagring."
+    "openFailed": "Konversationen kunde inte öppnas. Dess meddelanden kunde inte läsas från enhetens lagring.",
+    "manage": "Hantera konversationer",
+    "storageFull": "Lagringsutrymmet är fullt, den här konversationen sparas inte.",
+    "settings": {
+      "storedInBrowser": "Konversationerna sparas endast i den här webbläsaren. De sparas inte på servern och är inte tillgängliga på andra enheter eller webbläsare.",
+      "count": "Sparade konversationer: {{count}}",
+      "usage": "Lagringsutrymme som webbplatsen använder: {{used}} av {{quota}}",
+      "olderThanLabel": "Radera konversationer äldre än",
+      "days": "{{count}} dagar",
+      "deleteOlder": "Radera gamla konversationer ({{count}})",
+      "deleteAll": "Radera alla konversationer",
+      "deleteOlderTitle": "Radera gamla konversationer?",
+      "deleteOlderMessage": "Konversationer som senast användes för mer än {{days}} dagar sedan raderas permanent från den här webbläsaren: totalt {{count}}.",
+      "deleteAllTitle": "Radera alla konversationer?",
+      "deleteAllMessage": "Alla konversationer raderas permanent från den här webbläsaren: totalt {{count}}.",
+      "downloadFirst": "Om du vill behålla dem, ladda ner dem först.",
+      "deleted": "Konversationer raderade: {{count}}",
+      "deleteFailed": "Alla konversationer kunde inte raderas."
+    }
   }
 }

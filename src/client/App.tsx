@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { initShibbolethPinger } from 'unfuck-spa-shibboleth-session'
 import { EmbeddedProvider, useIsEmbedded } from './contexts/EmbeddedContext'
+import { GlobalSettingsProvider, type SettingsSection } from './contexts/GlobalSettingsContext'
 import NotificationBanner from './components/common/NotificationBanner'
 import { DarkModeProvider } from './contexts/DarkModeContext'
 import useCurrentUser from './hooks/useCurrentUser'
@@ -184,6 +185,16 @@ const Layout = ({ snackbarRootRef }: { snackbarRootRef: (node: HTMLElement | nul
   const { user, isSuccess } = useCurrentUser()
   const [feedbackOpen, setFeedbackOpen] = React.useState(false)
   const [settingsOpen, setSettingsOpen] = React.useState(false)
+  const [settingsSection, setSettingsSection] = React.useState<SettingsSection | undefined>()
+  const settingsContext = React.useMemo(
+    () => ({
+      openSettings: (section?: SettingsSection) => {
+        setSettingsSection(section)
+        setSettingsOpen(true)
+      },
+    }),
+    [],
+  )
   const [apiKeysOpen, setApiKeysOpen] = React.useState(false)
   const [disclaimerStatus, setDisclaimerStatus] = React.useState(false)
   const headerRef = React.useRef<HTMLElement>(null)
@@ -214,7 +225,7 @@ const Layout = ({ snackbarRootRef }: { snackbarRootRef: (node: HTMLElement | nul
           <BackToChatButton />
           <GlobalMenu
             openDisclaimer={() => setDisclaimerStatus(true)}
-            openSettings={() => setSettingsOpen(true)}
+            openSettings={() => settingsContext.openSettings()}
             openFeedback={() => setFeedbackOpen(true)}
             openApiKeys={() => setApiKeysOpen(true)}
             container={headerRef}
@@ -222,10 +233,12 @@ const Layout = ({ snackbarRootRef }: { snackbarRootRef: (node: HTMLElement | nul
           <div ref={snackbarRootRef} />
         </Box>
         <Feedback open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
-        <GlobalSettings open={settingsOpen} setOpen={setSettingsOpen} />
+        <GlobalSettings open={settingsOpen} setOpen={setSettingsOpen} section={settingsSection} />
         <ApiKeysDialog open={apiKeysOpen} setOpen={setApiKeysOpen} />
         <DisclaimerModal disclaimerStatus={disclaimerStatus} setDisclaimerStatus={setDisclaimerStatus} />
-        <Content />
+        <GlobalSettingsProvider value={settingsContext}>
+          <Content />
+        </GlobalSettingsProvider>
       </Box>
       <AdminLoggedInAsBanner />
       {(user?.isAdmin || isLoggedInAs) && <SuperSpeedLoginAs />}

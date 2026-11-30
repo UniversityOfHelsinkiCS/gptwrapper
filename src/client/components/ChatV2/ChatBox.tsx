@@ -116,6 +116,7 @@ export const ChatBox = ({
   quizPrompt,
   actionsRef,
   folderControls,
+  notice,
 }: {
   disabled: boolean
   isTokenLimitExceeded: boolean
@@ -144,6 +145,8 @@ export const ChatBox = ({
   actionsRef?: React.Ref<ChatBoxActions>
   /** Shown next to the attach-file button: attaching My files folders (admins only). */
   folderControls?: React.ReactNode
+  /** A persistent notice above the input, such as the storage full warning. */
+  notice?: React.ReactNode
 }) => {
   const { courseId } = useParams()
   const isEmbedded = useIsEmbedded()
@@ -298,6 +301,7 @@ export const ChatBox = ({
             })}
           </Alert>
         )}
+        {notice}
         {fileTypeAlertOpen && (
           <Alert severity="warning">
             <Typography>{t('chat:fileTypeNotSupported', { type: disallowedFileType })}</Typography>
