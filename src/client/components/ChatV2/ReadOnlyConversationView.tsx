@@ -4,6 +4,7 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
 import { useTranslation } from 'react-i18next'
 import { getModelDisplayName, type ValidModelName } from '../../../config'
 import { type ConversationMeta, conversationStore } from '../../util/conversations/conversationStore'
+import { trackFeatureEvent } from '../../util/featureEvents'
 import { enqueueSnackbar } from '../common/Snackbar'
 import { conversationTitle, DeleteConversationDialog } from './ConversationList'
 import DownloadButton from './DownloadButton'
@@ -46,7 +47,10 @@ const ReadOnlyConversationView = ({ reason, conversation, messages, loading, cou
   const remove = () => {
     // The page leaves the conversation first, so that it never renders a deleted conversation.
     onDeleted()
-    conversationStore.delete(conversation.id).catch(() => enqueueSnackbar(t('conversations:deleteFailed'), { variant: 'error' }))
+    conversationStore.delete(conversation.id).then(
+      () => trackFeatureEvent({ feature: 'conversation_history', action: 'deleted' }),
+      () => enqueueSnackbar(t('conversations:deleteFailed'), { variant: 'error' }),
+    )
     setDeleteDialog({ open: false })
   }
 

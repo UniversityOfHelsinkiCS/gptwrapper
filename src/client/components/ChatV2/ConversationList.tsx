@@ -22,6 +22,7 @@ import { getLanguageValue } from '@shared/utils'
 import { useConversations } from '../../hooks/useConversations'
 import useUserCourses from '../../hooks/useUserCourses'
 import { type ConversationMeta, conversationStore, GENERAL_COURSE_ID } from '../../util/conversations/conversationStore'
+import { trackFeatureEvent } from '../../util/featureEvents'
 import { enqueueSnackbar } from '../common/Snackbar'
 import { CONVERSATION_GROUP_PAGE_SIZE, type ConversationGroupKey, filterConversations, groupConversations } from './conversationListGroups'
 import { CONVERSATION_PARAM } from './useConversationRoute'
@@ -122,6 +123,7 @@ const ConversationList = ({ openConversationId, streamingConversationId, onPick,
   const rename = (conversation: ConversationMeta, title: string) => {
     const result = conversationStore.updateMeta(conversation.id, { title })
     if (result === 'storage_full' || result === 'unavailable') enqueueSnackbar(t('conversations:saveFailed'), { variant: 'error' })
+    else trackFeatureEvent({ feature: 'conversation_history', action: 'renamed' })
     closeDialog(focusMenuButton(conversation.id))
   }
 
@@ -129,7 +131,10 @@ const ConversationList = ({ openConversationId, streamingConversationId, onPick,
     // A new conversation is opened first, so that the chat never shows a deleted conversation. The index is written
     // synchronously, in the same render as the navigation.
     if (conversation.id === openConversationId) onOpenConversationDeleted()
-    conversationStore.delete(conversation.id).catch(() => enqueueSnackbar(t('conversations:deleteFailed'), { variant: 'error' }))
+    conversationStore.delete(conversation.id).then(
+      () => trackFeatureEvent({ feature: 'conversation_history', action: 'deleted' }),
+      () => enqueueSnackbar(t('conversations:deleteFailed'), { variant: 'error' }),
+    )
     closeDialog(() => focusConversationList(nav.current))
   }
 
@@ -188,7 +193,18 @@ const ConversationList = ({ openConversationId, streamingConversationId, onPick,
                       isStreaming={conversation.id === streamingConversationId}
                       menuOpen={menu?.conversation.id === conversation.id}
                       menuId={menuId}
-                      onPick={onPick}
+                      onPick={() => {
+                        // Only opening another conversation counts, read before opening promotes it to the hot tier.
+                        if (conversation.id !== openConversationId) {
+                          trackFeatureEvent({
+                            feature: 'conversation_history',
+                            action: 'opened',
+                            tier: conversation.tier,
+                            crossCourse: conversation.courseId !== currentCourseId,
+                          })
+                        }
+                        onPick?.()
+                      }}
                       onOpenMenu={(anchor) => setMenu({ anchor, conversation })}
                     />
                   ))}
@@ -266,7 +282,8 @@ type RowProps = {
   isStreaming: boolean
   menuOpen: boolean
   menuId: string
-  onPick?: () => void
+  /** A plain left click on the row's link (one opening a new tab or window is a page load there, not a pick). */
+  onPick: () => void
   onOpenMenu: (anchor: HTMLElement) => void
 }
 
@@ -292,7 +309,10 @@ const ConversationRow = ({ conversation, title, courseLabel, isOpen, isStreaming
       <Box
         component={Link}
         to={conversationHref(conversation)}
-        onClick={onPick}
+        onClick={(event: React.MouseEvent) => {
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+          onPick()
+        }}
         aria-current={isOpen ? 'page' : undefined}
         data-testid="conversation-link"
         sx={{

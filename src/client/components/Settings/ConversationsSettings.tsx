@@ -21,6 +21,7 @@ import { conversationStore } from '../../util/conversations/conversationStore'
 import { exportConversationsZip } from '../../util/conversations/exportConversationsZip'
 import { saveBlob } from '../../util/myFiles/download'
 import { formatBytes } from '../../util/formatBytes'
+import { trackFeatureEvent } from '../../util/featureEvents'
 import { enqueueSnackbar } from '../common/Snackbar'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -82,6 +83,7 @@ export const ConversationsSettings = ({ headingRef }: { headingRef?: React.Ref<H
     try {
       const { blob, fileName, failed } = await exportConversationsZip({ t, courseName: (courseId) => courseNames.get(courseId) })
       saveBlob(blob, fileName)
+      trackFeatureEvent({ feature: 'conversation_history', action: 'exported_zip' })
       if (failed.length > 0) {
         enqueueSnackbar(t('conversations:settings.downloadPartial', { count: failed.length, titles: failed.map((entry) => entry.title).join(', ') }), {
           variant: 'warning',
@@ -117,7 +119,10 @@ export const ConversationsSettings = ({ headingRef }: { headingRef?: React.Ref<H
     conversationStore
       .deleteMany(target.ids)
       .then(
-        () => enqueueSnackbar(t('conversations:settings.deleted', { count: target.ids.length }), { variant: 'success' }),
+        () => {
+          enqueueSnackbar(t('conversations:settings.deleted', { count: target.ids.length }), { variant: 'success' })
+          trackFeatureEvent({ feature: 'conversation_history', action: 'bulk_deleted', olderThanDays: target.type === 'all' ? 'all' : target.days })
+        },
         () => enqueueSnackbar(t('conversations:settings.deleteFailed'), { variant: 'error' }),
       )
       .finally(() => void refreshEstimate())
