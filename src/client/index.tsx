@@ -11,6 +11,7 @@ import { inCI, inDevelopment, inStaging } from '../config'
 import { setupWindowMessageListeners } from './util/windowMessages'
 import safeLocalStorage from './util/safeLocalStorage'
 import { migrateLegacyConversationsOnAppStart } from './util/conversations/migrateLegacyConversations'
+import { conversationStore } from './util/conversations/conversationStore'
 
 setupWindowMessageListeners()
 
@@ -37,7 +38,8 @@ if (!inDevelopment && !inStaging && !inCI) {
 initializeI18n()
 
 // Before anything renders, so the chat reads the conversation store only after the old conversations are in it.
-migrateLegacyConversationsOnAppStart(window.location.search)
+// Then, in the background, conversations beyond the localStorage limit move to OPFS (also the migrated ones).
+if (migrateLegacyConversationsOnAppStart(window.location.search) !== 'embedded') void conversationStore.maintainTiers()
 
 const Main = () => {
   const [showDevtools, setShowDevtools] = React.useState(false)

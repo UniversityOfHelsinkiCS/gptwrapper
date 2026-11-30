@@ -1,6 +1,8 @@
 import { t as i18nT, type TFunction } from 'i18next'
 import { type ClientChatMessage, parseStoredMessages, serializeMessages } from '../../components/ChatV2/messages'
 import safeLocalStorage, { type SetItemResult } from '../safeLocalStorage'
+import { requestStoragePersistenceOnce } from '../storagePersistence'
+import { type ColdStorage, defaultColdStorage, type RunExclusive, webLock } from './coldStorage'
 import { deriveConversationTitle } from './title'
 
 /**
@@ -21,9 +23,17 @@ import { deriveConversationTitle } from './title'
  * conversation and leaving it empty leaves nothing behind.
  *
  * Writes never throw for a full storage: they return `storage_full` and set `isStorageFull()` until a later write
- * succeeds, and the conversation keeps working in memory. Bodies of older conversations will move to OPFS (the cold
- * tier, `tier: 'cold'`); that is why reading messages has an async form, `loadMessages`, and `readHotMessages` returns
- * `null` for a conversation that is not in localStorage.
+ * succeeds, and the conversation keeps working in memory.
+ *
+ * Tiers: the bodies of the `HOT_LIMIT` most recently updated conversations are in localStorage (hot), the rest in OPFS
+ * (cold, `coldStorage.ts`), so localStorage does not fill up and the open conversation is read and written
+ * synchronously. The open conversations (`markOpen`) are never moved to the cold tier. Moves between the tiers run in
+ * the background under a Web Lock, in an order that can leave a duplicate but never lose a conversation:
+ * - demotion: write the OPFS file, mark the entry cold, remove the localStorage body
+ * - promotion (`openMessages`): write the localStorage body, mark the entry hot, remove the OPFS file
+ * `maintainTiers` (at app start) repairs what an interrupted move left behind and moves extra conversations to OPFS.
+ * A full localStorage moves conversations to OPFS early and retries the save (`pending`) before reporting
+ * `storage_full`. Without OPFS everything stays in localStorage.
  */
 
 export const INDEX_KEY = 'chat-conversations'
@@ -38,6 +48,9 @@ export const TOMBSTONE_TTL_MS = 30 * 24 * 60 * 60 * 1000
 
 /** While messages are saved again and again (streaming), the index's `updatedAt` is moved forward at most this often. */
 export const INDEX_TOUCH_INTERVAL_MS = 5000
+
+/** How many conversations keep their messages in localStorage (plus any open one beyond that). */
+export const HOT_LIMIT = 5
 
 export type ConversationTier = 'hot' | 'cold'
 
@@ -84,8 +97,10 @@ export type ConversationMetaPatch = Partial<Pick<ConversationMeta, 'title' | 'mo
  * - `skipped`: nothing to write (an empty draft, unchanged messages, or a conversation that does not exist or was deleted)
  * - `storage_full`: localStorage is full, nothing was written
  * - `unavailable`: there is no localStorage, or it refused the write for another reason
+ * - `pending`: localStorage was full; older conversations are being moved to OPFS and the save is retried after that
+ *   (with the newest messages saved by then). `isStorageFull()` is set if that does not help.
  */
-export type SaveResult = 'saved' | 'skipped' | 'storage_full' | 'unavailable'
+export type SaveResult = 'saved' | 'skipped' | 'storage_full' | 'unavailable' | 'pending'
 
 /**
  * - `index`: the list changed (also a draft's meta)
@@ -111,10 +126,16 @@ export type ConversationStoreOptions = {
   randomId?: () => string
   /** Where `storage` events come from. */
   eventTarget?: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>
+  /** The cold tier, `null` for none (no OPFS). */
+  cold?: ColdStorage | null
+  /** Runs tier moves exclusively across tabs (the Web Lock). */
+  lock?: RunExclusive
+  /** Called the first time something is moved to the cold tier. */
+  requestPersistence?: () => unknown
 }
 
 export class ConversationStoreError extends Error {
-  constructor(public readonly reason: Exclude<SaveResult, 'saved' | 'skipped'>) {
+  constructor(public readonly reason: Exclude<SaveResult, 'saved' | 'skipped' | 'pending'>) {
     super(`Conversation store write failed: ${reason}`)
     this.name = 'ConversationStoreError'
   }
@@ -208,11 +229,32 @@ export const createConversationStore = ({
   now = Date.now,
   randomId = () => crypto.randomUUID(),
   eventTarget = typeof window !== 'undefined' ? window : undefined,
+  cold = defaultColdStorage(),
+  lock = webLock,
+  requestPersistence = requestStoragePersistenceOnce,
 }: ConversationStoreOptions = {}) => {
   /** Conversations made with `create` that have no saved message yet. */
   const drafts = new Map<string, ConversationMeta>()
   const listeners = new Set<ConversationStoreListener>()
   let storageFull = false
+  /** Open conversations (`markOpen`), counted, never demoted. */
+  const openIds = new Map<string, number>()
+  /** Saves that did not fit, waiting for demotions to make room; the newest messages per conversation. */
+  const pendingSaves = new Map<string, ClientChatMessage[]>()
+  let reliefRunning = false
+  let demotionQueued = false
+  /** Set when an OPFS write fails (OPFS full, or no writable files as in Safari): no more demotions in this session. */
+  let coldWritesFailed = false
+  let persistenceRequested = false
+
+  // Tier moves run one at a time in this tab, and under the Web Lock across tabs. Nothing run here may call
+  // `exclusive` again (it would wait for itself).
+  let chain: Promise<unknown> = Promise.resolve()
+  const exclusive = <T>(fn: () => Promise<T>): Promise<T> => {
+    const run = chain.then(() => lock(fn))
+    chain = run.catch(() => {})
+    return run
+  }
 
   // The parsed index is cached by its raw string, so `list()` returns the same array until the index changes, as
   // `useSyncExternalStore` needs, and it is never out of date even without a `storage` event.
@@ -250,21 +292,22 @@ export const createConversationStore = ({
    * Reads the index, applies `change` to it and writes it back. `change` returns the same index when there is
    * nothing to write.
    */
-  const writeIndex = (change: (index: ConversationIndex) => ConversationIndex): SaveResult => {
+  const writeIndex = (change: (index: ConversationIndex) => ConversationIndex, quiet = false): SaveResult => {
     const current = readIndex().index
     const changed = change(current)
     if (changed === current) return 'skipped'
     const next = normalizeIndex(changed, now())
     const raw = JSON.stringify(next)
     const result = storage.trySetItem(INDEX_KEY, raw)
-    if (result === 'quota') setStorageFull(true)
+    if (result === 'quota' && !quiet) setStorageFull(true)
     if (result !== 'ok') return result === 'quota' ? 'storage_full' : 'unavailable'
     cacheIndex(raw, next)
     emit({ type: 'index' })
     return 'saved'
   }
 
-  const patchEntry = (id: string, patch: (entry: ConversationMeta) => ConversationMeta | null) =>
+  /** `quiet`: a full storage is not reported (`isStorageFull`); tier moves fail quietly and are tried again later. */
+  const patchEntry = (id: string, patch: (entry: ConversationMeta) => ConversationMeta | null, quiet = false) =>
     writeIndex((index) => {
       const at = index.entries.findIndex((entry) => entry.id === id)
       if (at === -1) return index
@@ -273,7 +316,10 @@ export const createConversationStore = ({
       const entries = [...index.entries]
       entries[at] = updated
       return { ...index, entries }
-    })
+    }, quiet)
+
+  const setTier = (id: string, from: ConversationTier, to: ConversationTier) =>
+    patchEntry(id, (entry) => (entry.tier === from ? { ...entry, tier: to } : null), true)
 
   const removeEntries = (ids: string[]) => {
     const deletedAt = now()
@@ -312,12 +358,114 @@ export const createConversationStore = ({
     return meta
   }
 
+  const canDemote = () => cold !== null && !coldWritesFailed
+
   /**
-   * Saves the messages of a conversation. The first message saves a draft into the index. Moves `updatedAt`
-   * forward and keeps an automatic title up to date with the first user message. Unchanged messages are not
-   * written again, so saving what was just loaded does not move the conversation to the top of the list.
+   * The hot conversation to move to the cold tier next: the least recently updated one that is not open (nor in
+   * `keep`). Without `force` only while more than `HOT_LIMIT` are hot (open ones count, but are never picked).
    */
-  const saveMessages = (id: string, messages: ClientChatMessage[]): SaveResult => {
+  const pickDemotion = (keep: string[], force: boolean): ConversationMeta | null => {
+    const hot = list().filter((entry) => entry.tier === 'hot')
+    const candidates = hot.filter((entry) => !openIds.has(entry.id) && !keep.includes(entry.id))
+    if (!candidates.length) return null
+    const allowed = force ? 0 : Math.max(0, HOT_LIMIT - (hot.length - candidates.length))
+    return candidates.length > allowed ? candidates[candidates.length - 1] : null
+  }
+
+  /** Moves one conversation to the cold tier (run under `exclusive`). False when it was not moved. */
+  const demote = async (id: string): Promise<boolean> => {
+    if (!cold) return false
+    const key = bodyKey(id)
+    const raw = storage.getItem(key)
+    try {
+      await cold.write(id, raw ?? serializeMessages([]))
+    } catch {
+      coldWritesFailed = true
+      return false
+    }
+    // From here on nothing is awaited, so this tab cannot change the conversation in between.
+    if (storage.getItem(key) !== raw) return false
+    const entry = readIndex().byId.get(id)
+    if (!entry) {
+      await cold.remove(id).catch(() => {})
+      return true
+    }
+    if (entry.tier !== 'hot' || openIds.has(id)) return false
+    if (setTier(id, 'hot', 'cold') !== 'saved') return false
+    storage.removeItem(key)
+    if (!persistenceRequested) {
+      persistenceRequested = true
+      void requestPersistence()
+    }
+    return true
+  }
+
+  /** Moves conversations to the cold tier until at most `HOT_LIMIT` (and the open ones) are hot. */
+  const demoteExtra = async () => {
+    for (let entry = pickDemotion([], false); entry && canDemote(); entry = pickDemotion([], false)) {
+      if (!(await demote(entry.id))) return
+    }
+  }
+
+  const scheduleDemotion = () => {
+    if (!canDemote() || demotionQueued || !pickDemotion([], false)) return
+    demotionQueued = true
+    void exclusive(async () => {
+      demotionQueued = false
+      await demoteExtra()
+    }).catch(() => {})
+  }
+
+  /** Removes the OPFS file of a conversation that was saved hot while it was cold. */
+  const scheduleColdRemoval = (id: string) => {
+    if (!cold) return
+    void exclusive(async () => {
+      if (readIndex().byId.get(id)?.tier !== 'cold') await cold.remove(id)
+    }).catch(() => {})
+  }
+
+  /** Retries the saves in `pendingSaves`, moving conversations to the cold tier until they fit. */
+  const relieve = async () => {
+    for (let next = pendingSaves.keys().next(); !next.done; next = pendingSaves.keys().next()) {
+      const id = next.value
+      // A save of this conversation made meanwhile replaces the messages, or removes them when it was written.
+      for (let messages = pendingSaves.get(id); messages; messages = pendingSaves.get(id)) {
+        if (writeMessages(id, messages, 'silent') !== 'storage_full') {
+          pendingSaves.delete(id)
+          break
+        }
+        const victim = canDemote() ? pickDemotion([id], true) : null
+        if (!victim || !(await demote(victim.id))) {
+          pendingSaves.delete(id)
+          setStorageFull(true)
+          break
+        }
+      }
+    }
+  }
+
+  const startRelief = () => {
+    if (reliefRunning) return
+    reliefRunning = true
+    void exclusive(relieve)
+      .catch(() => {
+        pendingSaves.clear()
+        setStorageFull(true)
+      })
+      .finally(() => {
+        reliefRunning = false
+        if (pendingSaves.size) startRelief()
+      })
+  }
+
+  /**
+   * - `relieve`: a full localStorage starts demotions and a retry (`pending`), if there is anything to demote
+   * - `report`: a full localStorage is `storage_full`
+   * - `silent`: like `report` without setting `isStorageFull()` (the retry does that when it gives up)
+   */
+  type OnFull = 'relieve' | 'report' | 'silent'
+
+  const writeMessages = (id: string, messages: ClientChatMessage[], onFull: OnFull): SaveResult => {
     const { index, byId } = readIndex()
     if (isDeleted(index, id)) return 'skipped'
     const saved = byId.get(id)
@@ -327,37 +475,68 @@ export const createConversationStore = ({
 
     const key = bodyKey(id)
     const serialized = serializeMessages(messages)
-    if (saved && storage.getItem(key) === serialized) return 'skipped'
+    // A cold conversation (saved by a late stream event, or demoted by another tab while open here) becomes hot.
+    const wasCold = saved?.tier === 'cold'
+    if (saved && !wasCold && storage.getItem(key) === serialized) {
+      pendingSaves.delete(id)
+      return 'skipped'
+    }
 
     const bodyResult = storage.trySetItem(key, serialized)
     if (bodyResult === 'quota') {
-      setStorageFull(true)
+      if (onFull === 'relieve' && canDemote() && pickDemotion([id], true)) {
+        pendingSaves.set(id, messages)
+        startRelief()
+        return 'pending'
+      }
+      if (onFull !== 'silent') setStorageFull(true)
       return 'storage_full'
     }
     if (bodyResult !== 'ok') return 'unavailable'
 
     const time = now()
     const title = meta.titleSource === 'auto' ? deriveConversationTitle(messages, t, meta.createdAt) : meta.title
+    const quiet = onFull === 'silent'
 
     let indexResult: SaveResult
     if (saved) {
-      indexResult = patchEntry(id, (entry) => {
-        const entryTitle = entry.titleSource === 'auto' ? title : entry.title
-        if (entryTitle === entry.title && time - entry.updatedAt < INDEX_TOUCH_INTERVAL_MS) return null
-        return { ...entry, title: entryTitle, updatedAt: Math.max(entry.updatedAt, time) }
-      })
+      indexResult = patchEntry(
+        id,
+        (entry) => {
+          const entryTitle = entry.titleSource === 'auto' ? title : entry.title
+          if (entry.tier === 'hot' && entryTitle === entry.title && time - entry.updatedAt < INDEX_TOUCH_INTERVAL_MS) return null
+          return { ...entry, title: entryTitle, updatedAt: Math.max(entry.updatedAt, time), tier: 'hot' }
+        },
+        quiet,
+      )
+      // A body next to a cold entry is taken for a leftover of a move and removed at the next start.
+      if (wasCold && indexResult !== 'saved') storage.removeItem(key)
     } else {
-      indexResult = writeIndex((current) => ({ ...current, entries: [...current.entries, { ...meta, title, updatedAt: time }] }))
+      indexResult = writeIndex((current) => ({ ...current, entries: [...current.entries, { ...meta, title, updatedAt: time }] }), quiet)
       if (indexResult === 'saved') drafts.delete(id)
       // Without an index entry the body could never be found or deleted.
       else storage.removeItem(key)
     }
     if (indexResult === 'storage_full' || indexResult === 'unavailable') return indexResult
 
+    pendingSaves.delete(id)
     setStorageFull(false)
     emit({ type: 'messages', id, external: false })
+    if (wasCold) scheduleColdRemoval(id)
+    scheduleDemotion()
     return 'saved'
   }
+
+  /**
+   * Saves the messages of a conversation. The first message saves a draft into the index. Moves `updatedAt`
+   * forward and keeps an automatic title up to date with the first user message. Unchanged messages are not
+   * written again, so saving what was just loaded does not move the conversation to the top of the list.
+   *
+   * `relieve: false` reports a full localStorage right away instead of demoting and retrying in the background (the
+   * migration, which keeps the old messages when a save fails).
+   */
+  const saveMessages = (id: string, messages: ClientChatMessage[], { relieve = true }: { relieve?: boolean } = {}): SaveResult =>
+    writeMessages(id, messages, relieve ? 'relieve' : 'report')
 
   /**
    * Changes the meta of a conversation (or a draft) without touching `updatedAt`, so changing the model or renaming
@@ -384,20 +563,152 @@ export const createConversationStore = ({
     return parseStoredMessages(storage.getItem(bodyKey(id)))
   }
 
-  /** The messages of a conversation, from whichever tier they are in. */
-  const loadMessages = async (id: string): Promise<ClientChatMessage[]> => readHotMessages(id) ?? []
+  /** The body of a cold conversation: its OPFS file, or a body an interrupted move left in localStorage. */
+  const readCold = async (id: string): Promise<string | null> => (cold ? await cold.read(id) : null) ?? storage.getItem(bodyKey(id))
 
-  /** Deletes conversations permanently, in one index write. Rejects with `ConversationStoreError` if the index could not be written. */
+  /**
+   * The messages of a conversation, from whichever tier they are in, without moving it. Rejects with
+   * `ConversationStoreError` when a cold conversation cannot be read.
+   */
+  const loadMessages = async (id: string): Promise<ClientChatMessage[]> => {
+    const hot = readHotMessages(id)
+    if (hot) return hot
+    const raw = await readCold(id).catch(() => null)
+    if (raw !== null) return parseStoredMessages(raw)
+    // Promoted meanwhile?
+    const promoted = readHotMessages(id)
+    if (promoted) return promoted
+    throw new ConversationStoreError('unavailable')
+  }
+
+  /** Moves a cold conversation to localStorage (run under `exclusive`). */
+  const promote = async (id: string): Promise<ClientChatMessage[]> => {
+    const hot = readHotMessages(id)
+    if (hot) return hot
+    const raw = await readCold(id)
+    if (raw === null) throw new ConversationStoreError('unavailable')
+    const messages = parseStoredMessages(raw)
+    const key = bodyKey(id)
+
+    for (;;) {
+      // Checked right before writing, as the demotions below await: the conversation may have been deleted, or saved hot.
+      const entry = readIndex().byId.get(id)
+      if (!entry) return messages
+      if (entry.tier === 'hot') return readHotMessages(id) ?? messages
+      const result = storage.trySetItem(key, raw)
+      if (result === 'ok') break
+      const victim = result === 'quota' && canDemote() ? pickDemotion([id], true) : null
+      // It stays cold and works in memory; its next save tries localStorage again.
+      if (!victim || !(await demote(victim.id))) return messages
+    }
+    if (setTier(id, 'cold', 'hot') !== 'saved') {
+      storage.removeItem(key)
+      return messages
+    }
+    // A file left behind is removed by the next `maintainTiers`.
+    await cold?.remove(id).catch(() => {})
+    return messages
+  }
+
+  /**
+   * The messages of a conversation that is being opened: a cold one is first moved to localStorage (and another one
+   * to the cold tier if more than `HOT_LIMIT` are then hot). Rejects with `ConversationStoreError` when it cannot be
+   * read. Mark the conversation open (`markOpen`) first, so it is not demoted again right away.
+   */
+  const openMessages = async (id: string): Promise<ClientChatMessage[]> => {
+    const hot = readHotMessages(id)
+    if (hot) return hot
+    const messages = await exclusive(() => promote(id))
+    scheduleDemotion()
+    return messages
+  }
+
+  /**
+   * Deletes conversations permanently, in one index write. Rejects with `ConversationStoreError` if the index could
+   * not be written or the OPFS file of a cold one could not be removed (that one is then not deleted). Hot ones are
+   * removed from the index synchronously, before this returns; with cold ones only after their files are gone.
+   */
   const deleteMany = async (ids: string[]): Promise<void> => {
     if (!ids.length) return
-    const hadDraft = ids.map((id) => drafts.delete(id)).some(Boolean)
-    const result = removeEntries(ids)
-    if (result === 'storage_full' || result === 'unavailable') throw new ConversationStoreError(result)
-    for (const id of ids) storage.removeItem(bodyKey(id))
-    if (hadDraft && result === 'skipped') emit({ type: 'index' })
+    const coldIds = ids.filter((id) => readIndex().byId.get(id)?.tier === 'cold')
+
+    const remove = (removeIds: string[]) => {
+      const hadDraft = removeIds.map((id) => drafts.delete(id)).some(Boolean)
+      const result = removeIds.length ? removeEntries(removeIds) : 'skipped'
+      if (result === 'storage_full' || result === 'unavailable') throw new ConversationStoreError(result)
+      for (const id of removeIds) storage.removeItem(bodyKey(id))
+      if (hadDraft && result === 'skipped') emit({ type: 'index' })
+    }
+
+    if (!coldIds.length || !cold) {
+      remove(ids)
+      return
+    }
+    const failed = await exclusive(async () => {
+      const notRemoved: string[] = []
+      for (const id of coldIds) {
+        try {
+          await cold.remove(id)
+        } catch {
+          notRemoved.push(id)
+        }
+      }
+      remove(ids.filter((id) => !notRemoved.includes(id)))
+      return notRemoved
+    })
+    if (failed.length) throw new ConversationStoreError('unavailable')
   }
 
   const deleteConversation = (id: string): Promise<void> => deleteMany([id])
+
+  /**
+   * Keeps a conversation hot while it is open (and promoting it in `openMessages` does not demote it right away).
+   * Returns the function that releases it; a released conversation may be demoted.
+   */
+  const markOpen = (id: string) => {
+    openIds.set(id, (openIds.get(id) ?? 0) + 1)
+    let released = false
+    return () => {
+      if (released) return
+      released = true
+      const count = (openIds.get(id) ?? 1) - 1
+      if (count > 0) openIds.set(id, count)
+      else openIds.delete(id)
+      scheduleDemotion()
+    }
+  }
+
+  /**
+   * Run once when the app starts: repairs what interrupted tier moves left behind (a cold conversation whose
+   * localStorage body is still there, OPFS files of conversations that are not cold) and moves conversations beyond
+   * `HOT_LIMIT` to the cold tier (also the ones the migration saved). Does nothing without OPFS.
+   */
+  const maintainTiers = async (): Promise<void> => {
+    if (!cold) return
+    await exclusive(async () => {
+      for (const { id } of list()) {
+        if (readIndex().byId.get(id)?.tier !== 'cold' || storage.getItem(bodyKey(id)) === null) continue
+        const raw = await cold.read(id).catch(() => undefined)
+        if (raw === undefined) continue
+        const entry = readIndex().byId.get(id)
+        if (entry?.tier !== 'cold' || storage.getItem(bodyKey(id)) === null) continue
+        // Without a file the localStorage body is the only copy, so the conversation is hot after all.
+        if (raw === null) setTier(id, 'cold', 'hot')
+        else storage.removeItem(bodyKey(id))
+      }
+
+      const files = await cold.list().catch(() => [] as string[])
+      for (const id of files) {
+        const entry = readIndex().byId.get(id)
+        if (entry?.tier === 'cold') continue
+        // A hot entry without a body: the file is the only copy.
+        if (entry && storage.getItem(bodyKey(id)) === null) setTier(id, 'hot', 'cold')
+        else await cold.remove(id).catch(() => {})
+      }
+
+      await demoteExtra()
+    }).catch(() => {})
+  }
 
   /** The conversation last open in a course, if it still exists. */
   const getActive = (courseId: string): string | null => {
@@ -444,8 +755,11 @@ export const createConversationStore = ({
     updateMeta,
     readHotMessages,
     loadMessages,
+    openMessages,
     delete: deleteConversation,
     deleteMany,
+    markOpen,
+    maintainTiers,
     getActive,
     setActive,
     isStorageFull,

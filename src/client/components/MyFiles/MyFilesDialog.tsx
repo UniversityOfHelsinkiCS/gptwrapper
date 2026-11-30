@@ -30,7 +30,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type DragEven
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { focusIndicatorStyle } from '../../util/accessibility'
-import safeLocalStorage from '../../util/safeLocalStorage'
+import { requestStoragePersistenceOnce } from '../../util/storagePersistence'
 import {
   ensureReservedFolders,
   importFiles,
@@ -64,8 +64,6 @@ import { useFileViewer } from '../FileViewer/FileViewerContext'
 import { trackFeatureEvent } from '../../util/featureEvents'
 import { viewerFileKind } from '../FileViewer/fileKind'
 
-const PERSIST_REQUESTED_KEY = 'myFilesPersistRequested'
-
 const formatBytes = (bytes: number, locale: string) => {
   const units = ['B', 'kB', 'MB', 'GB', 'TB']
   let value = bytes
@@ -75,17 +73,6 @@ const formatBytes = (bytes: number, locale: string) => {
     unit++
   }
   return `${new Intl.NumberFormat(locale, { maximumFractionDigits: unit === 0 ? 0 : 1 }).format(value)} ${units[unit]}`
-}
-
-/** Asks the browser once (per browser) not to evict the store under storage pressure. The answer is not shown: browsers decide silently. */
-const requestPersistenceOnce = async () => {
-  if (safeLocalStorage.getItem(PERSIST_REQUESTED_KEY) || !navigator.storage?.persist) return
-  safeLocalStorage.setItem(PERSIST_REQUESTED_KEY, 'true')
-  try {
-    if (!(await navigator.storage.persisted())) await navigator.storage.persist()
-  } catch {
-    // Not fatal: the store works without persistence, it is just evictable.
-  }
 }
 
 interface FolderGroup {
@@ -639,7 +626,7 @@ const MyFilesContent = ({ store, onOpenFile }: { store: MyFilesStore; onOpenFile
 
   useEffect(() => {
     void (async () => {
-      await requestPersistenceOnce()
+      await requestStoragePersistenceOnce()
       try {
         await ensureReservedFolders(store)
       } catch {

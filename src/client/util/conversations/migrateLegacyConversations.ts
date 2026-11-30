@@ -77,7 +77,9 @@ export const migrateLegacyConversations = ({ store = conversationStore, storage 
         ...readPrompt(readStateValue(storage, `${prefix}-active-prompt`)),
         attachedFolders: parseStoredFolders(readStateValue(storage, `${prefix}-attached-folders`)),
       })
-      if (store.saveMessages(id, messages) !== 'saved') {
+      // No demotion here (it is async): a save that does not fit keeps the old messages for the next start, after
+      // `maintainTiers` has moved conversations to OPFS.
+      if (store.saveMessages(id, messages, { relieve: false }) !== 'saved') {
         complete = false
         continue
       }

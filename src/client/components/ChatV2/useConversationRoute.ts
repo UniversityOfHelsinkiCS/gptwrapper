@@ -102,7 +102,7 @@ export const useConversationRoute = ({ enabled, courseId, courseName, newConvers
   }
   const conversationId = current?.id ?? null
 
-  const [messages, setMessages] = useConversationMessages(conversationId, { followExternalChanges })
+  const [messages, setMessages, status] = useConversationMessages(conversationId, { followExternalChanges })
   isEmpty.current = messages.length === 0
 
   // A conversation that is not in this browser: say so. The URL keeps its id until the new conversation that was opened
@@ -151,11 +151,21 @@ export const useConversationRoute = ({ enabled, courseId, courseName, newConvers
     [navigate, searchParams],
   )
 
+  // A conversation in OPFS that could not be read: say so and open a new conversation in its place (Back tries again).
+  const failedId = status === 'failed' ? conversationId : null
+  useEffect(() => {
+    if (!failedId) return
+    enqueueSnackbar(t('conversations:openFailed'), { variant: 'error' })
+    startNewConversation({ replace: true })
+  }, [failedId])
+
   return {
     /** Null in embedded mode. */
     conversationId,
     messages,
     setMessages,
+    /** The open conversation's messages are being read from OPFS; there is nothing to show or send to yet. */
+    loading: status === 'loading',
     startNewConversation,
   }
 }

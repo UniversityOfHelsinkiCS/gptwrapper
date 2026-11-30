@@ -1,4 +1,4 @@
-import { Box, Button, Drawer, Paper, Typography, useMediaQuery, useTheme } from '@mui/material'
+import { Box, Button, CircularProgress, Drawer, Paper, Typography, useMediaQuery, useTheme } from '@mui/material'
 import { Description, MapsUgc } from '@mui/icons-material'
 import { enqueueSnackbar } from '../common/Snackbar'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -166,6 +166,8 @@ const ChatV2Content = () => {
   const embedded = useChatMessages(isEmbeddedMode ? `${localStoragePrefix}-chat-messages` : null)
   const { conversationId, startNewConversation } = stored
   const [messages, setMessages] = isEmbeddedMode ? embedded : [stored.messages, stored.setMessages]
+  // An older conversation is read from OPFS when it is opened.
+  const isConversationLoading = !isEmbeddedMode && stored.loading
 
   // The open conversation's model, prompt and folders (full app). Changes are saved on the conversation (also a draft's,
   // which are saved with its first message); the model and the prompt are also the defaults of new conversations.
@@ -268,7 +270,7 @@ const ChatV2Content = () => {
     quotes?: Quote[],
     quickAction?: QuickAction,
   ) => {
-    if (!userStatus) return
+    if (!userStatus || isConversationLoading) return
 
     // The chat box shows why sending is blocked.
     if (budgetResetsAt) return
@@ -1043,6 +1045,7 @@ const ChatV2Content = () => {
               maxWidth: '1000px',
             }}
             ref={scrollRef}
+            aria-busy={isConversationLoading || undefined}
           >
             {chatInstance?.saveDiscussions && (
               <Paper
@@ -1063,28 +1066,34 @@ const ChatV2Content = () => {
               </Paper>
             )}
 
-            <Conversation
-              initial={
-                <ConversationSplash
-                  courseName={courseName}
-                  courseDate={chatInstance?.activityPeriod}
-                  promptName={promptInfo?.type === 'saved' ? promptInfo.name : undefined}
-                />
-              }
-              messages={messages}
-              streamingParts={shownStreamingParts}
-              generationInfo={generationInfo}
-              isStreaming={isStreaming}
-              endState={endState}
-              setActiveToolResults={canShowToolResults ? openToolResults : undefined}
-              isMobile={isMobile}
-              onRetry={handleRetry}
-              quizSelection={openQuizSelection}
-              onQuizSelect={handleQuizSelect}
-              onQuizSubmit={handleQuizSubmit}
-              latestResponseIndex={latestResponseIndex}
-              latestResponseRef={latestResponseRef}
-            />
+            {isConversationLoading ? (
+              <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+                <CircularProgress aria-label={t('conversations:loading')} data-testid="conversation-loading" />
+              </Box>
+            ) : (
+              <Conversation
+                initial={
+                  <ConversationSplash
+                    courseName={courseName}
+                    courseDate={chatInstance?.activityPeriod}
+                    promptName={promptInfo?.type === 'saved' ? promptInfo.name : undefined}
+                  />
+                }
+                messages={messages}
+                streamingParts={shownStreamingParts}
+                generationInfo={generationInfo}
+                isStreaming={isStreaming}
+                endState={endState}
+                setActiveToolResults={canShowToolResults ? openToolResults : undefined}
+                isMobile={isMobile}
+                onRetry={handleRetry}
+                quizSelection={openQuizSelection}
+                onQuizSelect={handleQuizSelect}
+                onQuizSubmit={handleQuizSubmit}
+                latestResponseIndex={latestResponseIndex}
+                latestResponseRef={latestResponseRef}
+              />
+            )}
           </Box>
           <Box
             ref={measureChatBoxHeight}

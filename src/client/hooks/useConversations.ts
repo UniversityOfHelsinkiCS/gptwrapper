@@ -22,18 +22,28 @@ export const useConversation = (id: string | undefined): ConversationMeta | unde
 /** True while the store could not save because the storage is full. */
 export const useConversationStorageFull = (): boolean => useSyncExternalStore(subscribeStatus, conversationStore.isStorageFull)
 
+/**
+ * - `ready`: the messages are there
+ * - `loading`: the conversation is in the cold tier (OPFS) and is being moved to localStorage
+ * - `failed`: the cold conversation could not be read; nothing is saved for it
+ */
+export type ConversationMessagesStatus = 'ready' | 'loading' | 'failed'
+
 type MessagesState = {
   id: string | null
   messages: ClientChatMessage[]
   /** The messages as they were read from the store; they are not written back. */
   loaded: ClientChatMessage[]
+  status: ConversationMessagesStatus
 }
 
 const NO_MESSAGES: ClientChatMessage[] = []
 
 const loadState = (id: string | null): MessagesState => {
-  const messages = (id && conversationStore.readHotMessages(id)) || NO_MESSAGES
-  return { id, messages, loaded: messages }
+  const hot = id ? conversationStore.readHotMessages(id) : NO_MESSAGES
+  if (hot === null) return { id, messages: NO_MESSAGES, loaded: NO_MESSAGES, status: 'loading' }
+  const messages = hot.length ? hot : NO_MESSAGES
+  return { id, messages, loaded: messages, status: 'ready' }
 }
 
 type Options = {
@@ -49,12 +59,15 @@ type Options = {
  * another conversation (a late stream event), it updates the original conversation in the store and leaves the open
  * one alone.
  *
+ * A conversation in the cold tier is `loading` (no messages, setting them does nothing) until it has been moved to
+ * localStorage, then `ready`; `failed` if it could not be read. The open conversation is kept hot (`markOpen`).
+ *
  * Without an `id` (embedded mode, which does not use the store) there are no messages and nothing is saved.
  */
 export const useConversationMessages = (
   id: string | null,
   { followExternalChanges = true }: Options = {},
-): [ClientChatMessage[], Dispatch<SetStateAction<ClientChatMessage[]>>] => {
+): [ClientChatMessage[], Dispatch<SetStateAction<ClientChatMessage[]>>, ConversationMessagesStatus] => {
   const [state, setState] = useState(() => loadState(id))
   let current = state
   if (state.id !== id) {
@@ -69,14 +82,32 @@ export const useConversationMessages = (
   const follow = useRef(followExternalChanges)
   follow.current = followExternalChanges
 
+  // Before the effect below, so a cold conversation is open by the time it is moved to localStorage.
   useEffect(() => {
-    if (state.id && state.messages !== state.loaded) conversationStore.saveMessages(state.id, state.messages)
+    if (!id) return
+    return conversationStore.markOpen(id)
+  }, [id])
+
+  useEffect(() => {
+    if (!state.id) return
+    if (state.status === 'ready' && state.messages !== state.loaded) conversationStore.saveMessages(state.id, state.messages)
+    if (state.status !== 'loading') return
+    const loadingId = state.id
+    const settle = (next: (prev: MessagesState) => MessagesState) =>
+      setState((prev) => (prev.id === loadingId && prev.status === 'loading' ? next(prev) : prev))
+    conversationStore.openMessages(loadingId).then(
+      (messages) => settle(() => ({ id: loadingId, messages, loaded: messages, status: 'ready' })),
+      () => settle((prev) => ({ ...prev, status: 'failed' })),
+    )
   }, [state])
 
   useEffect(() => {
     if (!id) return
     return conversationStore.subscribe((event) => {
-      if (event.type === 'messages' && event.external && event.id === id && follow.current) setState(loadState(id))
+      if (event.type !== 'messages' || !event.external || event.id !== id || !follow.current) return
+      const next = loadState(id)
+      // Another tab moved it to the cold tier: what is shown stays, and its next save makes it hot again.
+      if (next.status === 'ready') setState(next)
     })
   }, [id])
 
@@ -86,11 +117,12 @@ export const useConversationMessages = (
         const save = (previous: ClientChatMessage[]) => conversationStore.saveMessages(id, typeof action === 'function' ? action(previous) : action)
         const hot = conversationStore.readHotMessages(id)
         if (hot) save(hot)
-        else void conversationStore.loadMessages(id).then(save)
+        // A cold conversation that cannot be read loses this late update; it never replaces the stored messages.
+        else void conversationStore.loadMessages(id).then(save, () => {})
         return
       }
       setState((prev) => {
-        if (prev.id !== id) return prev
+        if (prev.id !== id || prev.status !== 'ready') return prev
         const messages = typeof action === 'function' ? action(prev.messages) : action
         return messages === prev.messages ? prev : { ...prev, messages }
       })
@@ -98,5 +130,5 @@ export const useConversationMessages = (
     [id],
   )
 
-  return [current.messages, setMessages]
+  return [current.messages, setMessages, current.status]
 }

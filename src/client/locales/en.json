@@ -1277,6 +1277,8 @@
     "deleteTitle": "Delete conversation?",
     "deleteMessage": "\"{{title}}\" will be deleted permanently from this device.",
     "saveFailed": "The change could not be saved. The browser's storage may be full.",
-    "deleteFailed": "The conversation could not be deleted."
+    "deleteFailed": "The conversation could not be deleted.",
+    "loading": "Loading conversation",
+    "openFailed": "The conversation could not be opened. Its messages could not be read from this device's storage."
   }
 }

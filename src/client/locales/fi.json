@@ -1278,6 +1278,8 @@
     "deleteTitle": "Poistetaanko keskustelu?",
     "deleteMessage": "\"{{title}}\" poistetaan pysyvästi tältä laitteelta.",
     "saveFailed": "Muutosta ei voitu tallentaa. Selaimen tallennustila voi olla täynnä.",
-    "deleteFailed": "Keskustelua ei voitu poistaa."
+    "deleteFailed": "Keskustelua ei voitu poistaa.",
+    "loading": "Ladataan keskustelua",
+    "openFailed": "Keskustelua ei voitu avata. Sen viestejä ei voitu lukea tämän laitteen tallennustilasta."
   }
 }
