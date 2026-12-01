@@ -76,6 +76,8 @@ const course = {
   responsibilities: [],
 } as any
 
+const addSannaName = `${en.course.add}: Sanna Salo`
+
 const openTeacherSearchAndClickAdd = () => {
   render(
     <I18nextProvider i18n={i18n}>
@@ -83,7 +85,7 @@ const openTeacherSearchAndClickAdd = () => {
     </I18nextProvider>,
   )
   fireEvent.click(screen.getByTestId('toggle-add-teacher-view'))
-  fireEvent.click(screen.getByRole('button', { name: en.course.add }))
+  fireEvent.click(screen.getByRole('button', { name: addSannaName }))
 }
 
 describe('CoursePreview adding a teacher', () => {
@@ -128,7 +130,7 @@ describe('CoursePreview adding a teacher', () => {
 
     fireEvent.click(screen.getByTestId('confirm-dialog-confirm'))
 
-    await waitFor(() => expect((screen.getByRole('button', { name: en.course.add }) as HTMLButtonElement).disabled).toBe(true))
+    await waitFor(() => expect((screen.getByRole('button', { name: addSannaName }) as HTMLButtonElement).disabled).toBe(true))
     expect(apiClient.post).toHaveBeenCalledTimes(1)
   })
 })
