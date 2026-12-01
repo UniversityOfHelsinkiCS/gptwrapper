@@ -43,7 +43,8 @@ const router = sentryCreateBrowserRouter(
         <Route path="/changelog" lazy={() => import('./components/Changelog')} />
         <Route path="*" element={<NotFound />} />
       </Route>
-      <Route path="/:courseId/*" element={<ChatV2 />} />
+      {/* The chat renders its own main landmark so that its sidebar aside is not nested inside it */}
+      <Route path="/:courseId/*" element={<ChatV2 />} handle={{ providesMain: true }} />
     </Route>,
   ),
   {

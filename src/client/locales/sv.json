@@ -1068,6 +1068,7 @@
     "removeAttachment": "Ta bort filen genom att trycka på Delete eller Backspace",
     "fileAttached": "Fil bifogad: {{file}}",
     "fileRemoved": "Filen har tagits bort",
+    "appNotifications": "Appaviseringar",
     "closeNotification": "Stäng avisering",
     "showFullNotification": "Visa hela aviseringen",
     "unseenReleasesOne": "{{count}} ny ändring",

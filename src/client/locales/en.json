@@ -1093,6 +1093,7 @@
     "removeAttachment": "Remove the file by pressing Delete or Backspace",
     "fileAttached": "File attached: {{file}}",
     "fileRemoved": "File removed",
+    "appNotifications": "App notifications",
     "closeNotification": "Close notification",
     "showFullNotification": "Show the whole notification",
     "unseenReleasesOne": "{{count}} new change",

@@ -52,7 +52,11 @@ const NotificationBanner = ({ sx }: { sx?: SxProps<Theme> }) => {
   }
 
   return (
-    <Box sx={[{ position: 'relative', width: '100%', pr: isEmbedded ? 1.5 : '80px', pl: 2, pt: 1 }, ...(Array.isArray(sx) ? sx : [sx])]}>
+    <Box
+      component="section"
+      aria-label={t('accessibility:appNotifications')}
+      sx={[{ position: 'relative', width: '100%', pr: isEmbedded ? 1.5 : '80px', pl: 2, pt: 1 }, ...(Array.isArray(sx) ? sx : [sx])]}
+    >
       <Stack spacing={2} sx={{ mb: 2 }}>
         {activeNotifications.map((notification) => {
           const severity = getSeverity(notification.priority)

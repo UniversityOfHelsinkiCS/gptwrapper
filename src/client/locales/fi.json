@@ -1092,6 +1092,7 @@
     "removeAttachment": "Poista tiedosto painamalla Delete tai Backspace",
     "fileAttached": "Tiedosto liitetty: {{file}}",
     "fileRemoved": "Tiedosto poistettu",
+    "appNotifications": "Sovellusilmoitukset",
     "closeNotification": "Sulje ilmoitus",
     "showFullNotification": "Näytä koko ilmoitus",
     "unseenReleasesOne": "{{count}} uusi muutos",

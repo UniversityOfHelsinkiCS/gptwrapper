@@ -414,8 +414,6 @@ const Conversation = ({
           padding: '4rem 1rem',
           justifyContent: messages.length === 0 ? 'center' : 'flex-start',
         }}
-        role="region"
-        aria-label={t('chat:conversation')}
       >
         <StreamStatusAnnouncer isStreaming={isStreaming} hasCompletion={streamingParts.length > 0} endState={endState} />
 

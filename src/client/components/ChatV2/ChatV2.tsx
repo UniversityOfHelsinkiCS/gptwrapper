@@ -26,6 +26,7 @@ import { ChatBox, type ChatBoxActions } from './ChatBox'
 import { useUsageLimit } from './useUsageLimit'
 import { findQuiz, quizAnswerMessage, quizResultAnnouncement, type QuizSelection } from './tools/quizAnswerContext'
 import { announceToScreenReader } from '../common/accessibility/SnackbarAnnouncer'
+import PageMain from '../common/accessibility/PageMain'
 import { OutlineButtonBlack } from './general/Buttons'
 import { handleCompletionStreamError } from './error'
 import ToolResult from './ToolResult'
@@ -1085,10 +1086,10 @@ const ChatV2Content = () => {
 
   if (chatInstanceLoadError) {
     return (
-      <>
+      <PageMain>
         <NotificationBanner />
         <ApiErrorView error={chatInstanceLoadError} />
-      </>
+      </PageMain>
     )
   }
 
@@ -1096,23 +1097,29 @@ const ChatV2Content = () => {
   // the sidebar stays while another course loads: opening one of its conversations does not make the sidebar blink (or
   // its list lose its scroll). On the first load the sidebar waits too, as its open state may still change (a restored
   // file collapses it).
-  if (pageLoading && !chatShown.current) return <HYLoadingSpinner />
+  if (pageLoading && !chatShown.current) {
+    return (
+      <PageMain>
+        <HYLoadingSpinner />
+      </PageMain>
+    )
+  }
   if (pageLoading)
     return (
       <Box sx={{ minHeight: '100vh', display: 'grid', gridTemplateColumns: '[sidebar] auto [chat] minmax(0, 1fr)', gridTemplateRows: 'auto 1fr' }}>
         {sideBarColumn}
-        <Box sx={{ gridColumn: 'chat', gridRow: '1 / span 2', minWidth: 0 }}>
+        <PageMain sx={{ gridColumn: 'chat', gridRow: '1 / span 2', minWidth: 0 }}>
           <HYLoadingSpinner />
-        </Box>
+        </PageMain>
       </Box>
     )
 
   if (chatInstance?.accessLevel === 'STUDENT_CLOSED' && chatInstance.status !== 'ACTIVATED') {
     return (
-      <>
+      <PageMain>
         <NotificationBanner />
         <ChatExpiredView status={chatInstance.status} chatInstance={chatInstance} />
-      </>
+      </PageMain>
     )
   }
 
@@ -1122,6 +1129,10 @@ const ChatV2Content = () => {
   const chatTrack = narrowViewerShown ? '0px' : slotShown ? `minmax(${MIN_CHAT_WIDTH}px, ${splitRatio * 100}fr)` : 'minmax(0, 1fr)'
   const slotTrack = slotShown ? `minmax(0, ${(1 - splitRatio) * 100}fr)` : narrowViewerShown ? 'minmax(0, 1fr)' : '0px'
 
+  // Landmarks in DOM order: the app notifications region, the sidebar <aside>, and <main> with the chat, the file viewer
+  // and the sources. The notifications concern the whole app, so they come before the sidebar and are not in main.
+  // main spans every column after the sidebar and shares the grid as a subgrid, so the banner still sits above the chat
+  // column only and the viewer and the rail start at the top. main has no item in the banner's cell.
   return (
     <Box
       sx={{
@@ -1138,286 +1149,297 @@ const ChatV2Content = () => {
       />
       {/* Chat side panel column -------------------------------------------------------------------------------------------*/}
       {sideBarColumn}
-      {/* Chat view column ------------------------------------------------------------------------------------------------ */}
-      <Box
-        ref={chatColumnRef}
-        id="chat-column"
+      <PageMain
         sx={{
-          gridColumn: 'chat',
-          gridRow: 2,
+          gridColumn: 'chat / -1',
+          gridRow: '1 / -1',
           minWidth: 0,
-          display: narrowViewerShown ? 'none' : 'flex',
-          flexDirection: 'column',
+          display: 'grid',
+          gridTemplateColumns: 'subgrid',
+          gridTemplateRows: 'subgrid',
         }}
       >
+        {/* Chat view column ------------------------------------------------------------------------------------------------ */}
         <Box
-          ref={chatContainerRef}
-          data-skip-target
-          tabIndex={-1}
+          ref={chatColumnRef}
+          id="chat-column"
           sx={{
-            '&:focus-visible': { outline: 'none' },
-            flex: 1,
-            display: 'flex',
+            gridColumn: 'chat',
+            gridRow: 2,
+            minWidth: 0,
+            display: narrowViewerShown ? 'none' : 'flex',
             flexDirection: 'column',
-            // the parent flex column already gets the space left over by the side panels
-            width: '100%',
-            maxWidth: '1080px',
-            marginLeft: 'auto',
-            marginRight: 'auto',
           }}
         >
-          {floatingButtons}
           <Box
+            ref={chatContainerRef}
+            data-skip-target
+            tabIndex={-1}
             sx={{
-              height: '100%',
+              '&:focus-visible': { outline: 'none' },
+              flex: 1,
+              display: 'flex',
+              flexDirection: 'column',
+              // the parent flex column already gets the space left over by the side panels
               width: '100%',
-              margin: '0 auto',
-              overflow: 'hidden',
-              paddingLeft: '0rem',
-              paddingRight: '0rem',
-              paddingTop: '0rem',
-              maxWidth: '1000px',
+              maxWidth: '1080px',
+              marginLeft: 'auto',
+              marginRight: 'auto',
             }}
-            ref={scrollRef}
-            aria-busy={isConversationLoading || undefined}
           >
-            {chatInstance?.saveDiscussions && (
-              <Paper
-                variant="outlined"
+            {floatingButtons}
+            <Box
+              sx={{
+                height: '100%',
+                width: '100%',
+                margin: '0 auto',
+                overflow: 'hidden',
+                paddingLeft: '0rem',
+                paddingRight: '0rem',
+                paddingTop: '0rem',
+                maxWidth: '1000px',
+              }}
+              ref={scrollRef}
+              aria-busy={isConversationLoading || undefined}
+            >
+              {chatInstance?.saveDiscussions && (
+                <Paper
+                  variant="outlined"
+                  sx={{
+                    padding: 2,
+                    mt: showFloatingButtons ? 6 : 2,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 2,
+                  }}
+                >
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                    <Typography component="h2" variant="body1" fontWeight={600}>
+                      {t('course:isSavedNotOptOut')}
+                    </Typography>
+                  </Box>
+                </Paper>
+              )}
+
+              {isConversationLoading ? (
+                <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+                  <CircularProgress aria-label={t('conversations:loading')} data-testid="conversation-loading" />
+                </Box>
+              ) : (
+                <Conversation
+                  initial={
+                    <ConversationSplash
+                      courseName={courseName}
+                      courseDate={chatInstance?.activityPeriod}
+                      promptName={promptInfo?.type === 'saved' ? promptInfo.name : undefined}
+                    />
+                  }
+                  messages={messages}
+                  streamingParts={shownStreamingParts}
+                  generationInfo={generationInfo}
+                  isStreaming={isStreaming}
+                  endState={endState}
+                  setActiveToolResults={canShowToolResults ? openToolResults : undefined}
+                  isMobile={isMobile}
+                  onRetry={handleRetry}
+                  quizSelection={openQuizSelection}
+                  onQuizSelect={handleQuizSelect}
+                  onQuizSubmit={handleQuizSubmit}
+                  latestResponseIndex={latestResponseIndex}
+                  latestResponseRef={latestResponseRef}
+                />
+              )}
+            </Box>
+            <Box
+              ref={measureChatBoxHeight}
+              sx={{
+                width: '100%',
+                position: 'sticky',
+                bottom: 0,
+                [SHORT_VIEWPORT]: { position: 'static' },
+              }}
+            >
+              <Box
                 sx={{
-                  padding: 2,
-                  mt: showFloatingButtons ? 6 : 2,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 2,
+                  padding: isMobile ? '0rem 1rem 1rem 1rem' : '0rem 2rem 2rem 2rem',
                 }}
               >
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                  <Typography component="h2" variant="body1" fontWeight={600}>
-                    {t('course:isSavedNotOptOut')}
-                  </Typography>
-                </Box>
-              </Paper>
-            )}
-
-            {isConversationLoading ? (
-              <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
-                <CircularProgress aria-label={t('conversations:loading')} data-testid="conversation-loading" />
+                {isNarrow && viewerTarget && !narrowViewerShown && (
+                  <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      startIcon={<Description />}
+                      onClick={showNarrowViewer}
+                      data-testid="file-viewer-show"
+                      sx={{ textTransform: 'none', backgroundColor: '#FFFFFFAA', backdropFilter: 'blur(10px)' }}
+                    >
+                      {t('fileViewer:backToFile', { name: baseName(viewerTarget.path), interpolation: { escapeValue: false } })}
+                    </Button>
+                  </Box>
+                )}
+                <ChatBox
+                  disabled={isStreaming}
+                  sendBlocked={isConversationLoading || isPromptLoading}
+                  isTokenLimitExceeded={tokenLimitExceeded}
+                  budgetResetsAt={budgetResetsAt}
+                  fileInputRef={fileInputRef}
+                  fileName={fileName}
+                  setFileName={setFileName}
+                  messageWarning={messageWarning}
+                  handleCancel={handleCancel}
+                  handleContinue={(_, ignoredWarnings) => {
+                    handleSendMessage('', true, ignoredWarnings)
+                    document.getElementById('chat-input')?.focus()
+                  }}
+                  handleSubmit={handleChatBoxSubmit}
+                  handleReset={handleNewConversation}
+                  handleStop={() => {
+                    streamControllerRef.current?.abort('user_aborted')
+                    setEndState('canceled')
+                  }}
+                  isMobile={isMobile}
+                  currentModel={activeModel}
+                  setModel={setActiveModel}
+                  isNewResponseAvailable={isNewResponseAvailable}
+                  onGoToLatestResponse={handleGoToLatestResponse}
+                  quizPrompt={quizPrompt}
+                  actionsRef={chatBoxRef}
+                  notice={isEmbeddedMode ? undefined : <ConversationStorageWarning />}
+                  folderControls={
+                    canAttachFolders && myFilesStore ? (
+                      <AttachFolders
+                        store={myFilesStore}
+                        attached={attachments}
+                        onChange={setAttachments}
+                        onUploadFromComputer={() => fileInputRef.current?.click()}
+                      />
+                    ) : undefined
+                  }
+                />
               </Box>
-            ) : (
-              <Conversation
-                initial={
-                  <ConversationSplash
-                    courseName={courseName}
-                    courseDate={chatInstance?.activityPeriod}
-                    promptName={promptInfo?.type === 'saved' ? promptInfo.name : undefined}
-                  />
-                }
-                messages={messages}
-                streamingParts={shownStreamingParts}
-                generationInfo={generationInfo}
-                isStreaming={isStreaming}
-                endState={endState}
-                setActiveToolResults={canShowToolResults ? openToolResults : undefined}
-                isMobile={isMobile}
-                onRetry={handleRetry}
-                quizSelection={openQuizSelection}
-                onQuizSelect={handleQuizSelect}
-                onQuizSubmit={handleQuizSubmit}
-                latestResponseIndex={latestResponseIndex}
-                latestResponseRef={latestResponseRef}
+            </Box>
+          </Box>
+        </Box>
+        {/* File viewer slot ------------------------------------------------------------------------------------------------ */}
+        {/* Kept in the same place in every layout, so the viewer keeps its file and position when the layout changes. */}
+        {viewerTarget && myFilesStore && (
+          <>
+            {slotShown && (
+              <SplitSeparator
+                value={splitRatio}
+                onChange={setSplitRatio}
+                getRange={getSplitRange}
+                controls="chat-column"
+                sx={{ gridColumn: 'separator', gridRow: '1 / span 2', alignSelf: 'start' }}
               />
             )}
-          </Box>
-          <Box
-            ref={measureChatBoxHeight}
+            <Box
+              ref={measureSlot}
+              data-testid="file-viewer-slot"
+              sx={{
+                gridColumn: 'slot',
+                gridRow: '1 / span 2',
+                alignSelf: 'start',
+                minWidth: 0,
+                height: '100vh',
+                position: 'sticky',
+                top: 0,
+                display: slotShown || narrowViewerShown ? 'flex' : 'none',
+                flexDirection: 'column',
+              }}
+            >
+              <Box ref={viewerBoxRef} sx={{ flex: 1, minHeight: 0, display: rightSide.slot === 'viewer' || narrowViewerShown ? 'block' : 'none' }}>
+                <Suspense fallback={null}>
+                  <FileViewer
+                    store={myFilesStore}
+                    target={viewerTarget}
+                    onMinimize={isNarrow ? undefined : minimizeViewer}
+                    focusOnOpen={fileViewer?.focusOnOpen}
+                    files={fileViewer?.files}
+                    onSwitchFile={switchFile}
+                    onRemoveFile={removeFile}
+                    onAddQuote={addQuote}
+                    quickActionsDisabled={isStreaming}
+                    floatingToolbar={!isNarrow && !isCoarsePointer}
+                    onBackToChat={isNarrow ? showNarrowChat : undefined}
+                  />
+                </Suspense>
+              </Box>
+              {sourcesInSlot && shownToolResults && (
+                <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', bgcolor: 'background.paper' }}>
+                  <ToolResult key={toolResultsKey} toolResults={shownToolResults} open onToggle={closeSourcesInSlot} />
+                </Box>
+              )}
+            </Box>
+          </>
+        )}
+        {/* FileSearchResults columns ----------------------------------------------------------------------------------------------- */}
+        {isMobile ? (
+          <Drawer
+            anchor="right"
+            open={hasToolResults && rightMenuExpanded}
+            onClose={() => setRightMenuExpanded(false)}
             sx={{
-              width: '100%',
-              position: 'sticky',
-              bottom: 0,
-              [SHORT_VIEWPORT]: { position: 'static' },
+              '& .MuiDrawer-paper': {
+                width: '100%',
+                maxWidth: '100%',
+                padding: 0,
+              },
             }}
           >
             <Box
               sx={{
-                padding: isMobile ? '0rem 1rem 1rem 1rem' : '0rem 2rem 2rem 2rem',
+                height: '100%',
+                display: 'flex',
+                flexDirection: 'column',
+                paddingTop: '1rem',
+                paddingX: '1rem',
+                paddingBottom: '1rem',
+                overflow: 'auto',
               }}
             >
-              {isNarrow && viewerTarget && !narrowViewerShown && (
-                <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    startIcon={<Description />}
-                    onClick={showNarrowViewer}
-                    data-testid="file-viewer-show"
-                    sx={{ textTransform: 'none', backgroundColor: '#FFFFFFAA', backdropFilter: 'blur(10px)' }}
-                  >
-                    {t('fileViewer:backToFile', { name: baseName(viewerTarget.path), interpolation: { escapeValue: false } })}
-                  </Button>
+              {hasToolResults && <ToolResult key={toolResultsKey} toolResults={shownToolResults} open onToggle={() => setRightMenuExpanded(false)} />}
+            </Box>
+          </Drawer>
+        ) : (
+          (rightSide.sourcesPanel || rightSide.railFile) && (
+            <Box
+              data-testid="right-rail"
+              sx={{
+                gridColumn: 'rail',
+                gridRow: '1 / span 2',
+                alignSelf: 'start',
+                width: rightPanelContentWidth,
+                height: '100vh',
+                display: 'flex',
+                flexDirection: 'column',
+                position: 'sticky',
+                top: 0,
+                borderLeft: '1px solid',
+                borderLeftColor: 'divider',
+                bgcolor: 'background.paper',
+              }}
+            >
+              {rightSide.sourcesPanel && shownToolResults && (
+                <Box sx={{ flex: rightSide.railFile ? '0 0 auto' : 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+                  <ToolResult
+                    key={toolResultsKey}
+                    toolResults={shownToolResults}
+                    open={rightSide.sourcesPanel === 'expanded'}
+                    onToggle={() => setRightMenuExpanded(!rightMenuExpanded)}
+                  />
                 </Box>
               )}
-              <ChatBox
-                disabled={isStreaming}
-                sendBlocked={isConversationLoading || isPromptLoading}
-                isTokenLimitExceeded={tokenLimitExceeded}
-                budgetResetsAt={budgetResetsAt}
-                fileInputRef={fileInputRef}
-                fileName={fileName}
-                setFileName={setFileName}
-                messageWarning={messageWarning}
-                handleCancel={handleCancel}
-                handleContinue={(_, ignoredWarnings) => {
-                  handleSendMessage('', true, ignoredWarnings)
-                  document.getElementById('chat-input')?.focus()
-                }}
-                handleSubmit={handleChatBoxSubmit}
-                handleReset={handleNewConversation}
-                handleStop={() => {
-                  streamControllerRef.current?.abort('user_aborted')
-                  setEndState('canceled')
-                }}
-                isMobile={isMobile}
-                currentModel={activeModel}
-                setModel={setActiveModel}
-                isNewResponseAvailable={isNewResponseAvailable}
-                onGoToLatestResponse={handleGoToLatestResponse}
-                quizPrompt={quizPrompt}
-                actionsRef={chatBoxRef}
-                notice={isEmbeddedMode ? undefined : <ConversationStorageWarning />}
-                folderControls={
-                  canAttachFolders && myFilesStore ? (
-                    <AttachFolders
-                      store={myFilesStore}
-                      attached={attachments}
-                      onChange={setAttachments}
-                      onUploadFromComputer={() => fileInputRef.current?.click()}
-                    />
-                  ) : undefined
-                }
-              />
+              {rightSide.railFile && viewerTarget && (
+                <Box sx={{ display: 'flex', justifyContent: 'center', pt: rightSide.sourcesPanel ? 1 : 3 }}>
+                  <FileRailButton path={viewerTarget.path} onExpand={expandViewer} buttonRef={railFileButtonRef} />
+                </Box>
+              )}
             </Box>
-          </Box>
-        </Box>
-      </Box>
-      {/* File viewer slot ------------------------------------------------------------------------------------------------ */}
-      {/* Kept in the same place in every layout, so the viewer keeps its file and position when the layout changes. */}
-      {viewerTarget && myFilesStore && (
-        <>
-          {slotShown && (
-            <SplitSeparator
-              value={splitRatio}
-              onChange={setSplitRatio}
-              getRange={getSplitRange}
-              controls="chat-column"
-              sx={{ gridColumn: 'separator', gridRow: '1 / span 2', alignSelf: 'start' }}
-            />
-          )}
-          <Box
-            ref={measureSlot}
-            data-testid="file-viewer-slot"
-            sx={{
-              gridColumn: 'slot',
-              gridRow: '1 / span 2',
-              alignSelf: 'start',
-              minWidth: 0,
-              height: '100vh',
-              position: 'sticky',
-              top: 0,
-              display: slotShown || narrowViewerShown ? 'flex' : 'none',
-              flexDirection: 'column',
-            }}
-          >
-            <Box ref={viewerBoxRef} sx={{ flex: 1, minHeight: 0, display: rightSide.slot === 'viewer' || narrowViewerShown ? 'block' : 'none' }}>
-              <Suspense fallback={null}>
-                <FileViewer
-                  store={myFilesStore}
-                  target={viewerTarget}
-                  onMinimize={isNarrow ? undefined : minimizeViewer}
-                  focusOnOpen={fileViewer?.focusOnOpen}
-                  files={fileViewer?.files}
-                  onSwitchFile={switchFile}
-                  onRemoveFile={removeFile}
-                  onAddQuote={addQuote}
-                  quickActionsDisabled={isStreaming}
-                  floatingToolbar={!isNarrow && !isCoarsePointer}
-                  onBackToChat={isNarrow ? showNarrowChat : undefined}
-                />
-              </Suspense>
-            </Box>
-            {sourcesInSlot && shownToolResults && (
-              <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', bgcolor: 'background.paper' }}>
-                <ToolResult key={toolResultsKey} toolResults={shownToolResults} open onToggle={closeSourcesInSlot} />
-              </Box>
-            )}
-          </Box>
-        </>
-      )}
-      {/* FileSearchResults columns ----------------------------------------------------------------------------------------------- */}
-      {isMobile ? (
-        <Drawer
-          anchor="right"
-          open={hasToolResults && rightMenuExpanded}
-          onClose={() => setRightMenuExpanded(false)}
-          sx={{
-            '& .MuiDrawer-paper': {
-              width: '100%',
-              maxWidth: '100%',
-              padding: 0,
-            },
-          }}
-        >
-          <Box
-            sx={{
-              height: '100%',
-              display: 'flex',
-              flexDirection: 'column',
-              paddingTop: '1rem',
-              paddingX: '1rem',
-              paddingBottom: '1rem',
-              overflow: 'auto',
-            }}
-          >
-            {hasToolResults && <ToolResult key={toolResultsKey} toolResults={shownToolResults} open onToggle={() => setRightMenuExpanded(false)} />}
-          </Box>
-        </Drawer>
-      ) : (
-        (rightSide.sourcesPanel || rightSide.railFile) && (
-          <Box
-            data-testid="right-rail"
-            sx={{
-              gridColumn: 'rail',
-              gridRow: '1 / span 2',
-              alignSelf: 'start',
-              width: rightPanelContentWidth,
-              height: '100vh',
-              display: 'flex',
-              flexDirection: 'column',
-              position: 'sticky',
-              top: 0,
-              borderLeft: '1px solid',
-              borderLeftColor: 'divider',
-              bgcolor: 'background.paper',
-            }}
-          >
-            {rightSide.sourcesPanel && shownToolResults && (
-              <Box sx={{ flex: rightSide.railFile ? '0 0 auto' : 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-                <ToolResult
-                  key={toolResultsKey}
-                  toolResults={shownToolResults}
-                  open={rightSide.sourcesPanel === 'expanded'}
-                  onToggle={() => setRightMenuExpanded(!rightMenuExpanded)}
-                />
-              </Box>
-            )}
-            {rightSide.railFile && viewerTarget && (
-              <Box sx={{ display: 'flex', justifyContent: 'center', pt: rightSide.sourcesPanel ? 1 : 3 }}>
-                <FileRailButton path={viewerTarget.path} onExpand={expandViewer} buttonRef={railFileButtonRef} />
-              </Box>
-            )}
-          </Box>
-        )
-      )}
+          )
+        )}
+      </PageMain>
 
       {/* Modals routes ------------------------------------------------------------------------------------------------------------ */}
       <PromptEditorState.Provider

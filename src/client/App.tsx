@@ -7,7 +7,7 @@ import { fi } from 'date-fns/locale'
 import { SnackbarProvider } from 'notistack'
 import React, { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Navigate, Outlet, useLocation } from 'react-router-dom'
+import { Navigate, Outlet, useLocation, useMatches } from 'react-router-dom'
 import { initShibbolethPinger } from 'unfuck-spa-shibboleth-session'
 import { EmbeddedProvider, useIsEmbedded } from './contexts/EmbeddedContext'
 import { GlobalSettingsProvider, type SettingsSection } from './contexts/GlobalSettingsContext'
@@ -30,6 +30,7 @@ import { Feedback } from './components/Feedback'
 import { SuperSpeedLoginAs } from './components/Admin/SuperSpeedLoginAs'
 import { useLoggedInAs } from './hooks/useLoggedInAs'
 import { announceSnackbar } from './components/common/accessibility/SnackbarAnnouncer'
+import PageMain from './components/common/accessibility/PageMain'
 import {
   MAX_SNACKBARS,
   forgetClosedSnackbar,
@@ -266,6 +267,7 @@ const LoginError = ({ onRetry, isRetrying }: { onRetry: () => void; isRetrying: 
 const Content = () => {
   const location = useLocation()
   const { user, isLoading, isError, refetch, isFetching } = useCurrentUser()
+  const providesMain = useMatches().some((match) => (match.handle as { providesMain?: boolean } | undefined)?.providesMain)
 
   const view = resolveContentView({
     isLoading,
@@ -276,17 +278,33 @@ const Content = () => {
 
   if (view === 'redirect') return <Navigate to={getRedirect(user)} />
 
+  if (view === 'loading' || view === 'error') {
+    return (
+      <PageMain>
+        {view === 'loading' && <HYLoadingSpinner />}
+        {view === 'error' && (
+          <>
+            <NotificationBanner />
+            <LoginError onRetry={() => refetch()} isRetrying={isFetching} />
+          </>
+        )}
+      </PageMain>
+    )
+  }
+
+  // Pages whose route sets handle.providesMain render their own main landmark (the chat keeps its sidebar outside it)
+  if (providesMain) {
+    return (
+      <Box sx={{ flex: 1 }}>
+        <Outlet />
+      </Box>
+    )
+  }
+
   return (
-    <Box component="main" id="main-content" tabIndex={-1} sx={{ flex: 1, '&:focus-visible': { outline: 'none' } }}>
-      {view === 'loading' && <HYLoadingSpinner />}
-      {view === 'error' && (
-        <>
-          <NotificationBanner />
-          <LoginError onRetry={() => refetch()} isRetrying={isFetching} />
-        </>
-      )}
-      {view !== 'loading' && view !== 'error' && <Outlet />}
-    </Box>
+    <PageMain>
+      <Outlet />
+    </PageMain>
   )
 }
 

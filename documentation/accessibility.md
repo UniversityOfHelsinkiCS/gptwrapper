@@ -14,9 +14,12 @@ Screen-reader-only strings go in the `accessibility` namespace of `locales/{fi,e
 [`App.tsx`](../src/client/App.tsx) sets up the landmarks every page shares:
 
 - `<header>` with a visually hidden `<h1>` (the app name) and the global menu. Page headings therefore start from `h2`.
-- `<main id="main-content" tabIndex={-1}>` around the routed content.
+- `<main id="main-content" tabIndex={-1}>` ([`PageMain`](../src/client/components/common/accessibility/PageMain.tsx)) around the routed content. A route with `handle: { providesMain: true }` renders `PageMain` itself instead. The chat route does this so that only the primary content is inside `main`.
 - A "Skip to content" link as the first focusable element (hidden on mobile). It focuses the element marked with `data-skip-target` if the page has one, otherwise `#main-content`. The chat view puts `data-skip-target` on the chat column so the link also skips the sidebar.
-- The chat sidebar is an `<aside>` labelled with `sidebar:landmark`.
+- In the chat view, the landmarks are, in DOM and focus order:
+  1. The notification banner region (see below). The notifications concern the whole app, not the chat, so they come before the sidebar and are not part of `main`. Visually the banner is at the top of the chat column.
+  2. The sidebar, an `<aside>` labelled with `sidebar:landmark`, beside `main`, not inside it.
+  3. `main`, which holds the conversation and chat input, the file viewer and the sources panel. The file viewer and the sources panel are named regions of their own. The conversation has no separate region because `main` already identifies it.
 
 Give every routed page a title with `usePageTitle(...)` ([`hooks/usePageTitle.ts`](../src/client/hooks/usePageTitle.ts)); it produces `Page – CurreChat` and restores the plain app name on unmount.
 
@@ -43,7 +46,7 @@ So: **if you would not want a screen reader to interrupt the user and read the b
 
 ### Notification banners
 
-[`NotificationBanner`](../src/client/components/common/NotificationBanner.tsx) (admin-managed service notifications) uses `Alert` with `role="alert"`, but only the first time each notification is rendered per page load. The banner remounts often (for example whenever a chat finishes loading), so a module-level set remembers which ids have been announced and later renders get `role="note"`. Error and warning notifications get a visually hidden "Error:" / "Warning:" prefix, because colour and icon alone do not reach a screen reader.
+[`NotificationBanner`](../src/client/components/common/NotificationBanner.tsx) (admin-managed service notifications) is a `<section>` region labelled `accessibility:appNotifications`, rendered only while there are notifications. The name differs from the snackbar region's ("Notifications, N notifications"), so the landmark list does not show two regions with the same name. Each notification uses `Alert` with `role="alert"`, but only the first time each notification is rendered per page load. The banner remounts often (for example whenever a chat finishes loading), so a module-level set remembers which ids have been announced and later renders get `role="note"`. Error and warning notifications get a visually hidden "Error:" / "Warning:" prefix, because colour and icon alone do not reach a screen reader.
 
 ## Announcing things that are not visible notifications
 
