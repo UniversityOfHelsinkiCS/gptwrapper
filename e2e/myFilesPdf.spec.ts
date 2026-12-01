@@ -230,7 +230,7 @@ adminTest('asks about text selected on a PDF page, quoted with its page number',
 
     const floating = viewer.getByRole('toolbar', { name: 'Selection actions' })
     await expect(floating).toBeVisible()
-    await floating.getByRole('button', { name: 'Ask…' }).click()
+    await floating.getByRole('button', { name: 'Ask' }).click()
 
     const chip = page.getByTestId('quote-chip')
     await expect(chip).toContainText('Quote from book.pdf · p. 1')

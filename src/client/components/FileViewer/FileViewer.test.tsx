@@ -197,7 +197,7 @@ const selectText = (element: Element) => {
   })
 }
 
-describe('FileViewer Ask…', () => {
+describe('FileViewer Ask', () => {
   afterEach(() => document.getSelection()?.removeAllRanges())
 
   const renderWithAsk = async ({
@@ -263,7 +263,7 @@ describe('FileViewer Ask…', () => {
     expect(screen.queryByTestId('file-viewer-selection-toolbar')).toBe(null)
 
     fireEvent.mouseUp(paragraph)
-    fireEvent.click(within(screen.getByRole('toolbar', { name: 'Selection actions' })).getByRole('button', { name: 'Ask…' }))
+    fireEvent.click(within(screen.getByRole('toolbar', { name: 'Selection actions' })).getByRole('button', { name: 'Ask' }))
     expect(onAddQuote).toHaveBeenCalledWith(expectedQuote)
     expect(screen.queryByTestId('file-viewer-selection-toolbar')).toBe(null)
   })
@@ -299,7 +299,7 @@ describe('FileViewer Ask…', () => {
       within(floating)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['Explain', 'Summarize', 'Translate', 'Ask…'])
+    ).toEqual(['Explain', 'Summarize', 'Translate', 'Ask'])
     fireEvent.click(within(floating).getByRole('button', { name: 'Translate' }))
     expect(onAddQuote).toHaveBeenLastCalledWith(expectedQuote, {
       message: 'Translate this passage into English, unless our conversation suggests another language.',
@@ -309,7 +309,7 @@ describe('FileViewer Ask…', () => {
     expect(screen.queryByTestId('file-viewer-selection-toolbar')).toBe(null)
   })
 
-  test('the quick actions are disabled while a response streams, Ask… is not', async () => {
+  test('the quick actions are disabled while a response streams, Ask is not', async () => {
     const { onAddQuote, paragraph } = await renderWithAsk({ quickActionsDisabled: true })
     selectText(paragraph)
     for (const action of ['explain', 'summarize', 'translate']) expect(toolbarButton(action).getAttribute('aria-disabled') === 'true').toBe(true)
@@ -318,7 +318,7 @@ describe('FileViewer Ask…', () => {
     fireEvent.mouseUp(paragraph)
     const floating = screen.getByRole('toolbar', { name: 'Selection actions' })
     expect(within(floating).getByRole('button', { name: 'Explain' }).getAttribute('aria-disabled') === 'true').toBe(true)
-    fireEvent.click(within(floating).getByRole('button', { name: 'Ask…' }))
+    fireEvent.click(within(floating).getByRole('button', { name: 'Ask' }))
     expect(onAddQuote).toHaveBeenCalledWith(expectedQuote)
   })
 
@@ -355,7 +355,7 @@ describe('FileViewer Ask…', () => {
     expect(screen.queryByRole('button', { name: 'Back to chat' })).toBe(null)
   })
 
-  test('without onAddQuote there is no Ask… action', async () => {
+  test('without onAddQuote there is no Ask action', async () => {
     const store = await storeWith({ 'a.txt': 'text' })
     renderViewer(store, 'a.txt')
     await screen.findByTestId('file-viewer-text')

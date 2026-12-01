@@ -257,7 +257,7 @@ adminTest('asks about text selected in the viewer, sending it as a quote', async
     const floating = viewer.getByRole('toolbar', { name: 'Selection actions' })
     await expect(floating).toBeVisible()
     await expect(viewer.getByTestId('file-viewer-ask')).toBeEnabled()
-    await floating.getByRole('button', { name: 'Ask…' }).click()
+    await floating.getByRole('button', { name: 'Ask' }).click()
 
     const chip = page.getByTestId('quote-chip')
     await expect(chip).toContainText('Quote from lecture.md · Eigenvalues')
@@ -343,7 +343,7 @@ adminTest('the viewer collapses the sidebar and is resized with the separator, w
   }
 })
 
-adminTest('on a narrow screen the viewer covers the chat, and Ask… goes back to the chat', async ({ page }) => {
+adminTest('on a narrow screen the viewer covers the chat, and Ask goes back to the chat', async ({ page }) => {
   const root = mkdtempSync(join(tmpdir(), 'my-files-narrow-'))
   try {
     await page.setViewportSize({ width: 800, height: 900 })
