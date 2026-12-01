@@ -24,6 +24,8 @@ test.describe('Prompts', () => {
     await page.getByTestId('prompt-name-input').fill('mocktest testi onnistui')
     await page.getByTestId('system-message-input').fill('mocktest testi onnistui')
     await page.getByRole('button', { name: 'Save' }).click()
+    // The "created" snackbar would cover the send preference popover's button
+    await closeSnackbars(page)
 
     // Close modal
     await page.getByTestId('close-modal').click()
