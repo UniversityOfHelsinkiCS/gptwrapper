@@ -38,12 +38,22 @@ export type ModelTag = 'free' | 'local' | 'open' | 'more' | 'internal'
  * Price in € per 1M tokens. `cacheWrite` is for providers that price writing to the prompt cache separately;
  * without it cache writes are charged at the `input` price.
  */
-export type ModelPrice = {
+export type ModelRates = {
   input: number
   cachedInput: number
   cacheWrite?: number
   output: number
 }
+
+/**
+ * `longContext`: rates for a whole call whose input (uncached, cached and cache writes together) exceeds `threshold`
+ * tokens. Such calls are recorded under `<model>:long` (see `callUsage` in `shared/usage.ts`).
+ */
+export type ModelPrice = ModelRates & {
+  longContext?: ModelRates & { threshold: number }
+}
+
+const GPT6_LONG_CONTEXT_THRESHOLD = 272_000
 
 /**
  * Reasoning ("thinking") settings of a model. `modelGenerators.ts` translates them per provider: Azure/OpenAI
@@ -93,7 +103,13 @@ export const models: ModelConfig[] = [
   {
     name: 'gpt-6-luna',
     enabled: true,
-    price: { input: 0.108, cachedInput: 0.011, cacheWrite: 0.135, output: 0.539 },
+    price: {
+      input: 0.108,
+      cachedInput: 0.011,
+      cacheWrite: 0.135,
+      output: 0.539,
+      longContext: { threshold: GPT6_LONG_CONTEXT_THRESHOLD, input: 0.216, cachedInput: 0.022, cacheWrite: 0.27, output: 0.8085 },
+    },
     displayName: 'GPT-6 Luna',
     // Window is 1_050_000, but input over 272k is billed at 2x; 400k - 128k output keeps input at 272k.
     context: 400_000,
@@ -180,7 +196,13 @@ export const models: ModelConfig[] = [
   {
     name: 'gpt-6.1-sol',
     enabled: true,
-    price: { input: 2.16, cachedInput: 0.11, cacheWrite: 2.7, output: 10.78 },
+    price: {
+      input: 2.16,
+      cachedInput: 0.11,
+      cacheWrite: 2.7,
+      output: 10.78,
+      longContext: { threshold: GPT6_LONG_CONTEXT_THRESHOLD, input: 4.32, cachedInput: 0.22, cacheWrite: 5.4, output: 16.17 },
+    },
     displayName: 'GPT-6.1 Sol',
     // Window is 1_050_000, but input over 272k is billed at 2x; 400k - 128k output keeps input at 272k.
     context: 400_000,
@@ -195,7 +217,13 @@ export const models: ModelConfig[] = [
   {
     name: 'gpt-6.2-sol',
     enabled: true,
-    price: { input: 2.16, cachedInput: 0.11, cacheWrite: 2.7, output: 10.78 },
+    price: {
+      input: 2.16,
+      cachedInput: 0.11,
+      cacheWrite: 2.7,
+      output: 10.78,
+      longContext: { threshold: GPT6_LONG_CONTEXT_THRESHOLD, input: 4.32, cachedInput: 0.22, cacheWrite: 5.4, output: 16.17 },
+    },
     displayName: 'GPT-6.2 Sol',
     // Window is 1_050_000, but input over 272k is billed at 2x; 400k - 128k output keeps input at 272k.
     context: 400_000,
@@ -210,7 +238,13 @@ export const models: ModelConfig[] = [
   {
     name: 'gpt-6.1-terra',
     enabled: true,
-    price: { input: 1.08, cachedInput: 0.06, cacheWrite: 1.35, output: 5.39 },
+    price: {
+      input: 1.08,
+      cachedInput: 0.06,
+      cacheWrite: 1.35,
+      output: 5.39,
+      longContext: { threshold: GPT6_LONG_CONTEXT_THRESHOLD, input: 2.16, cachedInput: 0.12, cacheWrite: 2.7, output: 8.085 },
+    },
     displayName: 'GPT-6.1 Terra',
     // Window is 1_050_000, but input over 272k is billed at 2x; 400k - 128k output keeps input at 272k.
     context: 400_000,
@@ -288,15 +322,17 @@ export const models: ModelConfig[] = [
 /** The enabled models: the ones that can be selected and requested. */
 export const validModels: ModelConfig[] = models.filter((model) => model.enabled)
 
+const isValidPriceNumber = (value: unknown): boolean => typeof value === 'number' && Number.isFinite(value) && value >= 0
+
 /**
  * Throws when a model's price is not a valid non-negative number, or when a model other than the mock has no input or
  * output price (a model added without a price would otherwise be free).
  */
 export const assertModelPrices = (configs: ModelConfig[]): void => {
   for (const { name, price } of configs) {
-    if (Object.values(price).some((value) => typeof value !== 'number' || !Number.isFinite(value) || value < 0)) {
-      throw new Error(`Model ${name} has an invalid price`)
-    }
+    const { longContext, ...rates } = price
+    const numbers = [...Object.values(rates), ...Object.values(longContext ?? {})]
+    if (!numbers.every(isValidPriceNumber)) throw new Error(`Model ${name} has an invalid price`)
     if (name !== 'mock' && (price.input <= 0 || price.output <= 0)) throw new Error(`Model ${name} has no price`)
   }
 }

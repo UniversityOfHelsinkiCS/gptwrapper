@@ -1,4 +1,4 @@
-import { getModelPrice, type ModelPrice, models, PRICE_BLEND_WEIGHTS } from '@config'
+import { getModelPrice, type ModelPrice, type ModelRates, models, PRICE_BLEND_WEIGHTS } from '@config'
 import type { Locales } from './types'
 
 /** Tokens of one model by type. `input` is uncached input only: cached reads and cache writes are counted separately. */
@@ -32,8 +32,22 @@ export const mergeUsage = (a: ModelUsage, b: ModelUsage): ModelUsage => {
   return merged
 }
 
+/** Usage key suffix of a model's long-context calls, which are priced with `price.longContext`. */
+const LONG_CONTEXT_SUFFIX = ':long'
+
+/**
+ * The usage of one model call, under `<model>:long` when the model has long-context rates and the call's input
+ * (uncached, cached and cache writes) exceeds their threshold, otherwise under the model name.
+ */
+export const callUsage = (model: string, tokens: TokenUsage): ModelUsage => {
+  const longContext = getModelPrice(model)?.longContext
+  const input = tokens.input + tokens.cachedInput + tokens.cacheWrite
+  const key = longContext && input > longContext.threshold ? `${model}${LONG_CONTEXT_SUFFIX}` : model
+  return { [key]: tokens }
+}
+
 /** Price used for a model that is not in the config at all: the highest price of every type, so it is never free. */
-const highestPrice = (): Required<ModelPrice> => {
+const highestPrice = (): Required<ModelRates> => {
   const prices = models.map((model) => model.price)
   const max = (pick: (price: ModelPrice) => number) => Math.max(...prices.map(pick))
   return {
@@ -44,16 +58,23 @@ const highestPrice = (): Required<ModelPrice> => {
   }
 }
 
+/** The rates of a usage key: the long-context rates for a `:long` key, the model's normal rates otherwise. */
+const ratesOf = (key: string): ModelRates => {
+  const isLong = key.endsWith(LONG_CONTEXT_SUFFIX)
+  const price = getModelPrice(isLong ? key.slice(0, -LONG_CONTEXT_SUFFIX.length) : key)
+  return (isLong ? price?.longContext : undefined) ?? price ?? highestPrice()
+}
+
 /** Cost of a usage in €, with the config prices (per 1M tokens). Cache writes cost the input price unless priced separately. */
 export const usageCost = (usage: ModelUsage): number => {
   let cost = 0
-  for (const [model, tokens] of Object.entries(usage)) {
-    const price = getModelPrice(model) ?? highestPrice()
+  for (const [key, tokens] of Object.entries(usage)) {
+    const rates = ratesOf(key)
     cost +=
-      ((tokens.input ?? 0) * price.input +
-        (tokens.cachedInput ?? 0) * price.cachedInput +
-        (tokens.cacheWrite ?? 0) * (price.cacheWrite ?? price.input) +
-        (tokens.output ?? 0) * price.output) /
+      ((tokens.input ?? 0) * rates.input +
+        (tokens.cachedInput ?? 0) * rates.cachedInput +
+        (tokens.cacheWrite ?? 0) * (rates.cacheWrite ?? rates.input) +
+        (tokens.output ?? 0) * rates.output) /
       1_000_000
   }
   return cost

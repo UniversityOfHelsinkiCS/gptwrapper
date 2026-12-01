@@ -42,6 +42,18 @@ describe('createRunUsage', () => {
     expect(runUsage.usage).toEqual({ 'gpt-6-luna': tokens(10, 0, 0, 10) })
   })
 
+  test('records each call over the long-context threshold under <model>:long', () => {
+    const runUsage = createRunUsage('gpt-6.1-sol')
+    runUsage.addMainCall(tokens(100_000, 100_000, 72_000, 10))
+    runUsage.addMainCall(tokens(100_000, 100_000, 72_001, 10))
+    runUsage.addMainCall(tokens(300_000, 0, 0, 10))
+
+    expect(runUsage.usage).toEqual({
+      'gpt-6.1-sol': tokens(100_000, 100_000, 72_000, 10),
+      'gpt-6.1-sol:long': tokens(400_000, 100_000, 72_001, 20),
+    })
+  })
+
   test('is empty for a run without model calls', () => {
     expect(createRunUsage('gpt-6-luna').usage).toEqual({})
   })

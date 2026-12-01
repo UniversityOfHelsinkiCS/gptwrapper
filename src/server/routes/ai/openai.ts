@@ -10,7 +10,7 @@ import { ApiKey, User } from '../../db/models'
 import { checkUsage, getUserTokenLimit, incrementUsage } from 'src/server/services/chatInstances/usage'
 import { recordModelUsage } from 'src/server/services/chatInstances/modelUsage'
 import { getBudgetUsage, isBudgetExhausted } from 'src/server/services/chatInstances/costBudget'
-import { tokenUsageFromMetadata } from '@shared/usage'
+import { callUsage, tokenUsageFromMetadata } from '@shared/usage'
 import type { User as UserType } from '../../../shared/user'
 import { AIMessage, HumanMessage, SystemMessage, ToolMessage } from "@langchain/core/messages"
 
@@ -420,7 +420,7 @@ api.post('/v1/chat/completions',
         const hasUsageMetadata = !!(full?.usage_metadata?.input_tokens || full?.usage_metadata?.output_tokens)
         const tokenUsage = hasUsageMetadata ? tokenUsageFromMetadata(full?.usage_metadata) : { ...tokenUsageFromMetadata(undefined), output: textLength }
         try {
-            await recordModelUsage({ userId: user.id, usage: { [matching.name]: tokenUsage } })
+            await recordModelUsage({ userId: user.id, usage: callUsage(matching.name, tokenUsage) })
         } catch (error) {
             // Under cost enforcement this usage goes unbilled.
             const unbilled = enforcement === 'cost' ? ', usage not billed' : ''

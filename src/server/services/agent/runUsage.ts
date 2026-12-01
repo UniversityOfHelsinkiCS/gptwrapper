@@ -1,5 +1,5 @@
 import type { ValidModelName } from '@config'
-import { mergeUsage, type ModelUsage, type TokenUsage } from '@shared/usage'
+import { callUsage, mergeUsage, type ModelUsage, type TokenUsage } from '@shared/usage'
 import { subagentModelOf } from './tools/registry'
 
 /**
@@ -9,7 +9,7 @@ import { subagentModelOf } from './tools/registry'
 export const createRunUsage = (chatModel: ValidModelName) => {
   let usage: ModelUsage = {}
   const add = (model: string, tokens: TokenUsage) => {
-    usage = mergeUsage(usage, { [model]: tokens })
+    usage = mergeUsage(usage, callUsage(model, tokens))
   }
   return {
     addMainCall: (tokens: TokenUsage) => add(chatModel, tokens),

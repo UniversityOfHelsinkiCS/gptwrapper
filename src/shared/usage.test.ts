@@ -2,7 +2,17 @@
 import { describe, expect, it } from 'vitest'
 
 import { assertModelPrices, getModelPrice, type ModelConfig, ModelProvider, models, parseUsageEnforcement, validModels } from '@config'
-import { blendedPrice, mergeUsage, modelPriceIndicator, priceDots, priceMultiplier, roundPriceMultiplier, tokenUsageFromMetadata, usageCost } from './usage'
+import {
+  blendedPrice,
+  mergeUsage,
+  modelPriceIndicator,
+  priceDots,
+  priceMultiplier,
+  roundPriceMultiplier,
+  tokenUsageFromMetadata,
+  usageCost,
+  callUsage,
+} from './usage'
 
 const tokens = (input: number, cachedInput: number, cacheWrite: number, output: number) => ({ input, cachedInput, cacheWrite, output })
 
@@ -66,6 +76,32 @@ describe('usageCost', () => {
   it('is 0 for no usage', () => {
     expect(usageCost({})).toBe(0)
   })
+
+  it('prices a <model>:long key with the long-context rates', () => {
+    // Sol long context: input 4.32, cached 0.22, cache write 5.4, output 16.17
+    expect(usageCost({ 'gpt-6.1-sol:long': tokens(1_000_000, 1_000_000, 1_000_000, 1_000_000) })).toBeCloseTo(4.32 + 0.22 + 5.4 + 16.17)
+  })
+
+  it('prices a :long key of a model without long-context rates with its normal rates', () => {
+    expect(usageCost({ 'gpt-5.1:long': tokens(1_000_000, 0, 0, 0) })).toBeCloseTo(1.24)
+  })
+})
+
+describe('callUsage', () => {
+  it('uses <model>:long only when all input together exceeds the threshold', () => {
+    const atThreshold = tokens(100_000, 100_000, 72_000, 1)
+    const overThreshold = tokens(100_000, 100_000, 72_001, 1)
+
+    expect(callUsage('gpt-6-luna', atThreshold)).toEqual({ 'gpt-6-luna': atThreshold })
+    expect(callUsage('gpt-6-luna', overThreshold)).toEqual({ 'gpt-6-luna:long': overThreshold })
+  })
+
+  it('keeps the model name for a model without long-context rates or an unknown model', () => {
+    const large = tokens(900_000, 0, 0, 1)
+
+    expect(callUsage('gpt-4.1', large)).toEqual({ 'gpt-4.1': large })
+    expect(callUsage('removed-model', large)).toEqual({ 'removed-model': large })
+  })
 })
 
 describe('model config', () => {
@@ -92,6 +128,11 @@ describe('model config', () => {
   it('rejects negative and non-numeric prices', () => {
     expect(() => assertModelPrices([model({ input: -1, cachedInput: 0, output: 1 })])).toThrow('invalid price')
     expect(() => assertModelPrices([model({ input: Number.NaN, cachedInput: 0, output: 1 })])).toThrow('invalid price')
+  })
+
+  it('validates long-context rates', () => {
+    const base = { input: 1, cachedInput: 0, output: 1 }
+    expect(() => assertModelPrices([model({ ...base, longContext: { threshold: 10, input: 2, cachedInput: -1, output: 2 } })])).toThrow('invalid price')
   })
 
   it('hides internal models from selection but keeps them valid', () => {
