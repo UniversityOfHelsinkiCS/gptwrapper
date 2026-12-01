@@ -39,6 +39,7 @@ import {
 } from './components/common/Snackbar'
 import { resolveContentView, getRedirect } from './util/contentView'
 import safeLocalStorage from './util/safeLocalStorage'
+import { isManagementPage } from './components/BackToChatButton'
 
 const AdminLoggedInAsBanner = () => {
   const [open, setOpen] = React.useState(false)
@@ -98,6 +99,7 @@ const skipLinkSx = {
 
 const SkipToContent = () => {
   const { t } = useTranslation()
+  const { pathname } = useLocation()
 
   const handleClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault()
@@ -107,7 +109,7 @@ const SkipToContent = () => {
 
   return (
     <Box component="a" href="#main-content" onClick={handleClick} sx={skipLinkSx}>
-      {t('accessibility:skipToContent')}
+      {isManagementPage(pathname) ? t('accessibility:skipToContent') : t('accessibility:skipToChat')}
     </Box>
   )
 }

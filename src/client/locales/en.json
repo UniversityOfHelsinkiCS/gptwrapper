@@ -1058,7 +1058,8 @@
   "accessibility": {
     "sendInstructionsShiftEnter": "Shift + Enter sends the message and Enter adds a new line.",
     "sendInstructionsEnter": "Enter sends the message and Shift + Enter adds a new line.",
-    "skipToContent": "Skip to content",
+    "skipToContent": "Skip to main content",
+    "skipToChat": "Skip to chat area",
     "opensInNewTab": "opens in a new tab",
     "errorNotification": "Error",
     "warningNotification": "Warning",

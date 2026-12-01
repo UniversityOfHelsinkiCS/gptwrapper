@@ -1059,7 +1059,8 @@
   "accessibility": {
     "sendInstructionsShiftEnter": "Shift + Enter lähettää viestin ja Enter lisää uuden rivin.",
     "sendInstructionsEnter": "Enter lähettää viestin ja Shift + Enter lisää uuden rivin.",
-    "skipToContent": "Siirry sisältöön",
+    "skipToContent": "Siirry pääsisältöön",
+    "skipToChat": "Siirry keskustelualueelle",
     "opensInNewTab": "avautuu uuteen välilehteen",
     "errorNotification": "Virhe",
     "warningNotification": "Varoitus",

@@ -1034,7 +1034,8 @@
   "accessibility": {
     "sendInstructionsShiftEnter": "Skift + Enter skickar meddelandet och Enter lägger till en ny rad.",
     "sendInstructionsEnter": "Enter skickar meddelandet och Skift + Enter lägger till en ny rad.",
-    "skipToContent": "Hoppa till innehållet",
+    "skipToContent": "Hoppa till huvudinnehållet",
+    "skipToChat": "Hoppa till chattområdet",
     "opensInNewTab": "öppnas i en ny flik",
     "errorNotification": "Fel",
     "warningNotification": "Varning",
