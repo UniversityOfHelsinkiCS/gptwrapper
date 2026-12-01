@@ -3,7 +3,6 @@ import ExpandMore from '@mui/icons-material/ExpandMore'
 import { Box, List, ListItemButton, ListItemText, Typography, IconButton, Tooltip, type Theme } from '@mui/material'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
 import type { Course, Prompt as PromptType } from '../../types'
 import { usePromptState } from './PromptState'
 import { PromptListItem } from './PromptModalV2.tsx'
@@ -42,8 +41,7 @@ const CoursePrompts = (props: CoursePromptsProps) => {
   } = props
   const { t, i18n } = useTranslation()
   const { language } = i18n
-  const { activePrompt, handleChangePrompt } = usePromptState()
-  const navigate = useNavigate()
+  const { activePrompt, selectPrompt } = usePromptState()
 
   const [showPrompts, setShowPrompts] = useState(previewPrompt?.chatInstanceId === course.id || false)
 
@@ -97,9 +95,8 @@ const CoursePrompts = (props: CoursePromptsProps) => {
   const handleSelect = (prompt?: PromptType) => {
     if (!confirmClose()) return
     if (!course.courseId) return
-    handleChangePrompt(prompt)
     announceToScreenReader(t('accessibility:promptInUse', { prompt: prompt?.name }))
-    navigate(`/${course.courseId}`)
+    selectPrompt(prompt, { courseId: course.courseId })
   }
 
   return (

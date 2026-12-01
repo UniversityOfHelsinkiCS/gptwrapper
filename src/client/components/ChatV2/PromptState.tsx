@@ -1,7 +1,7 @@
 import React, { createContext, useContext, ReactNode, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import useLocalStorageState from '../../hooks/useLocalStorageState'
-import { useParams, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { Prompt } from '../../types'
 import apiClient, { type ApiError } from '../../util/apiClient'
 import { type UseMutateAsyncFunction, useMutation, useQuery } from '@tanstack/react-query'
@@ -15,6 +15,9 @@ import { useIsEmbedded } from '../../contexts/EmbeddedContext'
 import { useConversation } from '../../hooks/useConversations'
 import { conversationStore, GENERAL_COURSE_ID } from '../../util/conversations/conversationStore'
 import { enqueueSnackbar } from '../common/Snackbar'
+import safeLocalStorage from '../../util/safeLocalStorage'
+import { requestFocusAfterNavigate } from '../../util/accessibility'
+import { conversationSearch } from './useConversationRoute'
 
 export type CreatePromptMutation = UseMutateAsyncFunction<Prompt, ApiError, Omit<PromptCreationParams, 'userId'>, unknown>
 export type DeletePromptMutation = UseMutateAsyncFunction<void, ApiError, string, unknown>
@@ -26,8 +29,11 @@ interface PromptSelectorStateType {
   activePrompt: Prompt | undefined
   /** The prompt picked last in this course (`${prefix}-active-prompt`): what a new conversation starts with. */
   defaultPrompt: Prompt | undefined
-  /** The full app tells which conversation is open; its prompt is then `activePrompt`. Null: no conversation (embedded). */
-  bindConversation: (conversationId: string | null) => void
+  /**
+   * The full app tells which conversation is open, and whether it has messages (or is being read, so it has); its prompt
+   * is then `activePrompt`. Null: no conversation (embedded).
+   */
+  bindConversation: (conversationId: string | null, hasMessages?: boolean) => void
   /**
    * The open conversation has a prompt that is not known yet (the prompt lists are loading): `activePrompt` is undefined
    * until then, and nothing may be sent, it would go without the prompt.
@@ -35,6 +41,12 @@ interface PromptSelectorStateType {
   isPromptLoading: boolean
   /** The stored name of the prompt that is loading, to show meanwhile. */
   loadingPromptName: string | undefined
+  /**
+   * The user picks a prompt (undefined: none) in a prompt picker, for the chat of `courseId` (default: this chat), and is
+   * taken to that chat. See `selectPrompt` below.
+   */
+  selectPrompt: (prompt: Prompt | undefined, options?: { courseId?: string }) => void
+  /** Changes the open conversation's prompt in place (and the default), for edits of that prompt (e.g. its source materials). */
   handleChangePrompt: (newPrompt: Prompt | undefined) => void
   coursePrompts: Prompt[]
   myPrompts: Prompt[]
@@ -51,12 +63,28 @@ interface PromptSelectorStateType {
 
 const PromptStateContext = createContext<PromptSelectorStateType | undefined>(undefined)
 
+/** The stored default prompt of a chat, as `useLocalStorageState` stores it (`{ value }`). */
+const promptStorageKey = (courseId: string) => `course-${courseId}-active-prompt`
+const readStoredPrompt = (key: string): Prompt | undefined => {
+  try {
+    return (JSON.parse(safeLocalStorage.getItem(key) ?? 'null') as { value?: Prompt } | null)?.value
+  } catch {
+    return undefined
+  }
+}
+const writeStoredPrompt = (key: string, prompt: Prompt | undefined) => {
+  if (prompt) safeLocalStorage.setItem(key, JSON.stringify({ value: prompt }))
+  else safeLocalStorage.removeItem(key)
+}
+
 export const PromptStateProvider: React.FC<{
   children: ReactNode
 }> = ({ children }) => {
   const [searchParams, setSearchParams] = useSearchParams()
   const urlPromptId = searchParams.get('promptId')
   const { courseId } = useParams()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
 
   const { data: course, refetch: refetchCourse, isFetching: isCourseFetching } = useCourse(courseId)
 
@@ -88,8 +116,19 @@ export const PromptStateProvider: React.FC<{
 
   // The last pick in the course. In embedded mode it is the prompt of the chat; in the full app the default of new
   // conversations, and the open conversation has its own (`promptId` on the conversation).
-  const [storedPrompt, setStoredPrompt] = useLocalStorageState<Prompt | undefined>(`${localStoragePrefix}-active-prompt`, undefined)
-  const [conversationId, bindConversation] = useState<string | null>(null)
+  const storedPromptKey = `${localStoragePrefix}-active-prompt`
+  const [storedPrompt, setStoredPrompt] = useLocalStorageState<Prompt | undefined>(storedPromptKey, undefined)
+  // The provider stays when the route goes to another course, and `useLocalStorageState` reads its key only once: read
+  // the other course's own default (otherwise this course's would be carried over to it).
+  const [readPromptKey, setReadPromptKey] = useState(storedPromptKey)
+  if (readPromptKey !== storedPromptKey) {
+    setReadPromptKey(storedPromptKey)
+    setStoredPrompt(readStoredPrompt(storedPromptKey))
+  }
+  const [boundConversation, setBoundConversation] = useState<{ id: string | null; hasMessages: boolean }>({ id: null, hasMessages: false })
+  const conversationId = boundConversation.id
+  const bindConversation = (id: string | null, hasMessages = false) =>
+    setBoundConversation((previous) => (previous.id === id && previous.hasMessages === hasMessages ? previous : { id, hasMessages }))
   const conversation = useConversation(conversationId ?? undefined)
 
   const findListedPrompt = (id: string) =>
@@ -130,14 +169,66 @@ export const PromptStateProvider: React.FC<{
     }
   }
 
-  // A `?promptId=` link sets the prompt once (in the full app, of the conversation open when it is applied), so that
-  // switching conversations with the param still in the URL does not change the other conversations' prompts.
+  const thisCourseId = courseId ?? GENERAL_COURSE_ID
+
+  /**
+   * A pick in the full app does not change a conversation that has messages: it opens a new conversation (`?new`) with
+   * the prompt, and the prompt becomes the default of new conversations. A new, empty conversation of this chat takes the
+   * prompt. A pick for the chat of another course always opens a new conversation there.
+   * Embedded mode has its one conversation, which takes the prompt.
+   * `stay`: the prompt dialog stays open (a prompt saved in the editor), the conversation behind it changes.
+   * `link`: a `?promptId=` link, the URL is replaced.
+   */
+  const pickPrompt = (
+    prompt: Prompt | undefined,
+    { courseId: targetCourseId = thisCourseId, mode = 'leave' }: { courseId?: string; mode?: 'leave' | 'stay' | 'link' } = {},
+  ) => {
+    const targetPath = `/${targetCourseId}`
+    if (isEmbedded) {
+      handleChangePrompt(prompt)
+      if (mode === 'leave') navigate(targetPath)
+      return
+    }
+    if (targetCourseId !== thisCourseId) {
+      // Read when the route gets there (see `readPromptKey`), before the new conversation is made with it.
+      writeStoredPrompt(promptStorageKey(targetCourseId), prompt)
+      requestFocusAfterNavigate('chat-input')
+      navigate({ pathname: targetPath, search: conversationSearch(new URLSearchParams(), { isNew: true }) })
+      return
+    }
+    if (!boundConversation.hasMessages) {
+      handleChangePrompt(prompt)
+      if (mode === 'leave') navigate(targetPath)
+      return
+    }
+    // The new conversation is made (while rendering the `?new` URL) with the default prompt.
+    setStoredPrompt(prompt)
+    if (mode === 'link') {
+      const rest = new URLSearchParams(searchParams)
+      rest.delete('promptId')
+      navigate({ search: conversationSearch(rest, { isNew: true }) }, { replace: true })
+      return
+    }
+    if (mode === 'stay') {
+      navigate({ search: conversationSearch(searchParams, { isNew: true }) })
+      return
+    }
+    // From the prompt dialog the chat input gets the focus once the dialog has closed, otherwise right away.
+    if (pathname === targetPath) document.getElementById('chat-input')?.focus()
+    else requestFocusAfterNavigate('chat-input')
+    navigate({ pathname: targetPath, search: conversationSearch(new URLSearchParams(), { isNew: true }) })
+  }
+
+  const selectPrompt = (prompt: Prompt | undefined, options: { courseId?: string } = {}) => pickPrompt(prompt, options)
+
+  // A `?promptId=` link sets the prompt once (in the full app, when the conversation is bound), so that switching
+  // conversations with the param still in the URL does not change the other conversations' prompts.
   const appliedUrlPromptId = useRef<string | null>(null)
   useEffect(() => {
     if (!urlPrompt || appliedUrlPromptId.current === urlPrompt.id) return
     if (!isEmbedded && !conversationId) return
     appliedUrlPromptId.current = urlPrompt.id
-    handleChangePrompt(urlPrompt)
+    pickPrompt(urlPrompt, { mode: 'link' })
   }, [urlPrompt, isEmbedded, conversationId])
 
   // The general chat has no course (and no course prompts).
@@ -187,7 +278,11 @@ export const PromptStateProvider: React.FC<{
   const createPromptMutation = useMutation({
     mutationFn: async (data: Omit<PromptCreationParams, 'userId'>) => {
       const res = await apiClient.post(`/prompts`, data)
-      setActivePrompt(res.data)
+      // A new prompt of this chat is picked (the prompt dialog stays open): a course prompt in its course's chat, others
+      // in the general chat. Elsewhere the user picks it with its button, which goes to its chat.
+      const created: Prompt = res.data
+      const forThisChat = created.chatInstanceId ? !!course && created.chatInstanceId === course.id : isGeneral
+      if (forThisChat) pickPrompt(created, { mode: 'stay' })
       refetchPrompts()
       return res.data
     },
@@ -203,7 +298,9 @@ export const PromptStateProvider: React.FC<{
   const editPromptMutation = useMutation({
     mutationFn: async (data: PromptEditableParams & { id: string }) => {
       const res = await apiClient.put(`prompts/${data.id}`, data)
-      setActivePrompt(res.data)
+      // An edit of the open conversation's prompt applies to it; other prompts are not picked by editing them (the default
+      // follows its edits once the lists have been refetched).
+      if (res.data.id === activePrompt?.id) setActivePrompt(res.data)
       refetchPrompts()
       return res.data
     },
@@ -232,6 +329,7 @@ export const PromptStateProvider: React.FC<{
     bindConversation,
     isPromptLoading,
     loadingPromptName: isPromptLoading ? conversation?.promptName : undefined,
+    selectPrompt,
     handleChangePrompt,
     coursePrompts: course?.prompts || [],
     myPrompts,

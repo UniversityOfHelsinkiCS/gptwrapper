@@ -16,7 +16,7 @@ import {
 import { enqueueSnackbar } from '../common/Snackbar'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import useCurrentUser from '../../hooks/useCurrentUser'
 import type { Course, Prompt as PromptType } from '../../types'
@@ -193,8 +193,7 @@ export const PromptListItem = ({
 const PromptModalV2 = () => {
   const theme = useTheme()
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'))
-  const { activePrompt, handleChangePrompt, myPrompts, deletePromptMutation } = usePromptState()
-  const navigate = useNavigate()
+  const { activePrompt, selectPrompt, handleChangePrompt, myPrompts, deletePromptMutation } = usePromptState()
   const location = useLocation()
   const { t } = useTranslation()
   const [deleteConfirm, setDeleteConfirm] = useState<PromptType | null>(null)
@@ -305,7 +304,6 @@ const PromptModalV2 = () => {
   const handleDelete = (event: React.MouseEvent<HTMLButtonElement>, prompt: PromptType) => {
     event.stopPropagation()
     setDeleteConfirm(prompt)
-    handleChangePrompt(undefined)
   }
 
   const handleDeleteConfirm = async () => {
@@ -314,6 +312,8 @@ const PromptModalV2 = () => {
     setDeleteConfirm(null)
     try {
       await deletePromptMutation(prompt.id)
+      // The open conversation continues without its deleted prompt
+      if (activePrompt?.id === prompt.id) handleChangePrompt(undefined)
       enqueueSnackbar(`${t('common:deleted', { name: prompt.name })}`, { variant: 'success' })
       if (previewPrompt?.id === prompt.id) setPreviewPrompt(undefined)
       const target = document.getElementById('close-template-modal')
@@ -356,9 +356,8 @@ const PromptModalV2 = () => {
 
   const handleSelectUniversityPrompt = (prompt: PromptType) => {
     if (!confirmClose()) return
-    handleChangePrompt(prompt)
     announceToScreenReader(t('accessibility:promptInUse', { prompt: prompt.name }))
-    navigate(`/general`)
+    selectPrompt(prompt, { courseId: 'general' })
   }
 
   const confirmClose = () => {
@@ -509,9 +508,8 @@ const PromptModalV2 = () => {
                     }}
                     onSelect={(prompt) => {
                       if (!confirmClose()) return
-                      handleChangePrompt(prompt)
                       announceToScreenReader(t('accessibility:promptInUse', { prompt: prompt.name }))
-                      navigate(`/general`)
+                      selectPrompt(prompt, { courseId: 'general' })
                     }}
                   />
                 ))}
@@ -685,11 +683,10 @@ const PromptModalV2 = () => {
                     variant="contained"
                     onClick={() => {
                       if (!confirmClose()) return
-                      handleChangePrompt(previewPrompt)
                       const course = allCourses?.find((c) => c.id === previewPrompt.chatInstanceId)
                       announceToScreenReader(t('accessibility:promptInUse', { prompt: previewPrompt.name }))
-                      if (course && course.courseId) navigate(`/${course.courseId}`)
-                      if (!course) navigate(`/general`)
+                      // A course prompt in its course's chat, others in the general chat
+                      selectPrompt(previewPrompt, { courseId: course ? course.courseId ?? undefined : 'general' })
                     }}
                   >
                     {t('settings:choosePrompt')}

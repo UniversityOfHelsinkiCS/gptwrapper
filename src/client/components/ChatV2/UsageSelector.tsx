@@ -16,7 +16,6 @@ import type { UserStatus } from '../../types'
 import useUserUsages from '../../hooks/useUserUsage'
 import { InfoBox } from '../common/InfoBox'
 import { announceToScreenReader } from '../common/accessibility/SnackbarAnnouncer'
-import { usePromptState } from './PromptState'
 import { visuallyHidden } from '@mui/utils'
 
 export const usagePercent = (usage: number, limit: number) => (limit > 0 ? Math.round((usage / limit) * 100) : 0)
@@ -164,7 +163,6 @@ const TokenUsageSelector = () => {
   const navigate = useNavigate()
   const { courseId } = useParams()
   const { usageInfo, isLoading, refetch } = useUserUsages()
-  const { handleChangePrompt } = usePromptState()
   const [anchorEl, setAnchorEl] = React.useState<null | HTMLElement>(null)
   const [infoOpen, setInfoOpen] = React.useState(false)
   const open = Boolean(anchorEl)
@@ -186,8 +184,7 @@ const TokenUsageSelector = () => {
     setAnchorEl(null)
     announceToScreenReader(t('accessibility:courseSelected', { name: getLanguageValue(course.name, i18n.language) }))
     if (course.courseId && course.courseId !== currentCourseId) {
-      // Prompts are course-specific, so they must not carry over to the next course
-      handleChangePrompt(undefined)
+      // Each course has its own prompts (PromptState reads the course's own default)
       navigate(`/${course.courseId}`)
     }
   }

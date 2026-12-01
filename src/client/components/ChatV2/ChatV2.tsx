@@ -210,10 +210,12 @@ const ChatV2Content = () => {
     if (conversationId) conversationStore.updateMeta(conversationId, { model })
   }
 
-  // PromptState gives the open conversation's prompt.
+  // PromptState gives the open conversation's prompt. A prompt picked in a conversation with messages opens a new
+  // conversation (one being read from OPFS has messages).
+  const conversationHasMessages = messages.length > 0 || isConversationLoading
   useLayoutEffect(() => {
-    bindConversation(conversationId)
-  }, [conversationId])
+    bindConversation(conversationId, conversationHasMessages)
+  }, [conversationId, conversationHasMessages])
 
   // A saved model that no longer exists or is not available to the user: the default model, with a notice.
   const noticedModel = useRef<string | null>(null)
@@ -579,20 +581,21 @@ const ChatV2Content = () => {
     }
   }, [])
 
-  /** New conversation: in the full app right away (the previous one stays in the history), in embedded mode after a confirmation. */
+  /**
+   * New conversation: in the full app right away (the previous one stays in the history), in embedded mode after a
+   * confirmation. The full app's new conversations are in the general chat, also from a course's chat (and from a
+   * read-only conversation, whose course cannot be chatted in): a conversation is in a course only when it is started
+   * with a prompt of the course (see `selectPrompt`).
+   */
   const handleNewConversation = () => {
     if (isEmbeddedMode) {
       handleResetRequest()
       return
     }
-    // A read-only conversation's course cannot be chatted in.
-    if (readOnlyReason) {
-      navigate(GENERAL_NEW_CONVERSATION)
-      return
-    }
     // When the URL already shows a new conversation nothing is opened, so the UI state is cleared here.
     resetChatUi()
-    startNewConversation()
+    if ((courseId ?? GENERAL_COURSE_ID) === GENERAL_COURSE_ID && !readOnlyReason) startNewConversation()
+    else navigate(GENERAL_NEW_CONVERSATION)
     // The drawer of narrow screens would cover the new conversation.
     if (isMobile) setSideBarOpen(false)
     document.getElementById('chat-input')?.focus()

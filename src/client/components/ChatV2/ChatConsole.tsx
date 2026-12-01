@@ -323,7 +323,7 @@ export default function ChatConsole({ user }: { user?: User | null }) {
   const location = useLocation()
   const { courseId } = useParams()
   const { t, i18n } = useTranslation()
-  const { activePrompt, isPromptLoading, loadingPromptName, handleChangePrompt } = usePromptState()
+  const { activePrompt, isPromptLoading, loadingPromptName, selectPrompt } = usePromptState()
   const isCourseChat = Boolean(courseId) && courseId !== 'general'
   const { data: course } = useCourse(isCourseChat ? courseId : undefined)
   const isEmployeeOrAdmin = user?.isEmployee || user?.isAdmin
@@ -372,9 +372,9 @@ export default function ChatConsole({ user }: { user?: User | null }) {
               ? () => {
                   const target = document.getElementById('choose-prompt-button')
                   if (target) target.focus()
-                  handleChangePrompt(undefined)
                   announceToScreenReader(t('accessibility:promptCleared'))
-                  navigate('/general')
+                  // Back to the general chat, see `selectPrompt` (a conversation with messages keeps its prompt)
+                  selectPrompt(undefined, { courseId: 'general' })
                 }
               : undefined
           }
