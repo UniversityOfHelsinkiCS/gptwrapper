@@ -103,7 +103,8 @@ const ChatV2Content = () => {
   const isNarrow = useMediaQuery(NARROW_VIEWER_QUERY)
   const isCoarsePointer = useMediaQuery('(pointer: coarse)')
   const { t, i18n } = useTranslation()
-  const { promptInfo, isPromptHidden, activePrompt, defaultPrompt, bindConversation, isPromptLoading, isUrlPromptUnavailable } = usePromptState()
+  const { promptInfo, isPromptHidden, activePrompt, defaultPrompt, bindConversation, isPromptLoading, isUrlPromptUnavailable, setOnPromptPicked } =
+    usePromptState()
   const [setRetryTimeout, clearRetryTimeout] = useRetryTimeout()
   const ragHidden = activePrompt?.ragHidden
 
@@ -189,7 +190,7 @@ const ChatV2Content = () => {
     remember: chatUsable,
   })
   const embedded = useChatMessages(isEmbeddedMode ? `${localStoragePrefix}-chat-messages` : null)
-  const { conversationId, startNewConversation } = stored
+  const { conversationId, startNewConversation, leaveConversation } = stored
   const [messages, setMessages] = isEmbeddedMode ? embedded : [stored.messages, stored.setMessages]
   // An older conversation is read from OPFS when it is opened.
   const isConversationLoading = !isEmbeddedMode && stored.loading
@@ -607,7 +608,7 @@ const ChatV2Content = () => {
       return
     }
     resetChatUi()
-    startNewConversation({ replace: true })
+    leaveConversation()
   }
 
   // The sidebar's conversation list (full app only).
@@ -812,6 +813,12 @@ const ChatV2Content = () => {
   const [sideBarOpen, setSideBarOpen] = useState<boolean>(() => {
     return isMobile || isEmbeddedMode ? false : !defaultCollapsedSidebar
   })
+  // Like New conversation, picking a prompt closes the drawer of narrow screens, which would cover the chat it opens.
+  useEffect(() => {
+    if (isEmbeddedMode || !isMobile) return
+    setOnPromptPicked(() => setSideBarOpen(false))
+    return () => setOnPromptPicked(null)
+  }, [isEmbeddedMode, isMobile, setOnPromptPicked])
   const rightPanelContentWidth = rightSide.sourcesPanel === 'expanded' ? 'var(--right-menu-width)' : 'var(--sidebar-width-collapsed)'
   const railShown = rightSide.railFile || rightSide.sourcesPanel === 'collapsed'
 

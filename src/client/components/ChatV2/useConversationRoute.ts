@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useConversation, useConversationMessages } from '../../hooks/useConversations'
-import { type CreateConversationInput, conversationStore } from '../../util/conversations/conversationStore'
+import { type CreateConversationInput, conversationStore, GENERAL_COURSE_ID } from '../../util/conversations/conversationStore'
 import { enqueueSnackbar } from '../common/Snackbar'
 
 export const CONVERSATION_PARAM = 'conversation'
@@ -160,6 +160,15 @@ export const useConversationRoute = ({ enabled, courseId, courseName, newConvers
     [navigate, searchParams],
   )
 
+  /**
+   * The open conversation is gone (deleted, or it could not be read): a new conversation takes its place in the history,
+   * so Back does not return to it. New conversations are made in the general chat, also from a course.
+   */
+  const leaveConversation = useCallback(() => {
+    if (courseId === GENERAL_COURSE_ID) startNewConversation({ replace: true })
+    else navigate({ pathname: `/${GENERAL_COURSE_ID}`, search: conversationSearch(new URLSearchParams(), { isNew: true }) }, { replace: true })
+  }, [courseId, navigate, startNewConversation])
+
   // The open conversation was deleted elsewhere (bulk delete in the settings, another tab): open a new conversation in
   // its place. Back should not return to it.
   const openMeta = useConversation(conversationId ?? undefined)
@@ -172,15 +181,15 @@ export const useConversationRoute = ({ enabled, courseId, courseName, newConvers
     }
     if (seen.current !== conversationId) return
     seen.current = null
-    startNewConversation({ replace: true })
-  }, [conversationId, openMeta, startNewConversation])
+    leaveConversation()
+  }, [conversationId, openMeta, leaveConversation])
 
   // A conversation in OPFS that could not be read: say so and open a new conversation in its place (Back tries again).
   const failedId = status === 'failed' ? conversationId : null
   useEffect(() => {
     if (!failedId) return
     enqueueSnackbar(t('conversations:openFailed'), { variant: 'error' })
-    startNewConversation({ replace: true })
+    leaveConversation()
   }, [failedId])
 
   return {
@@ -191,5 +200,6 @@ export const useConversationRoute = ({ enabled, courseId, courseName, newConvers
     /** The open conversation's messages are being read from OPFS; there is nothing to show or send to yet. */
     loading: status === 'loading',
     startNewConversation,
+    leaveConversation,
   }
 }

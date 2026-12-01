@@ -46,6 +46,8 @@ interface PromptSelectorStateType {
    * taken to that chat. See `selectPrompt` below.
    */
   selectPrompt: (prompt: Prompt | undefined, options?: { courseId?: string }) => void
+  /** Sets the one listener called when the user picks a prompt (not for `?promptId=` links), e.g. to close the narrow-screen drawer. */
+  setOnPromptPicked: (listener: (() => void) | null) => void
   /** Changes the open conversation's prompt in place (and the default), for edits of that prompt (e.g. its source materials). */
   handleChangePrompt: (newPrompt: Prompt | undefined) => void
   coursePrompts: Prompt[]
@@ -170,6 +172,11 @@ export const PromptStateProvider: React.FC<{
   }
 
   const thisCourseId = courseId ?? GENERAL_COURSE_ID
+  const onPromptPicked = useRef<(() => void) | null>(null)
+  // Stable, so that the listener's effect runs only when its own dependencies change.
+  const setOnPromptPicked = useRef((listener: (() => void) | null) => {
+    onPromptPicked.current = listener
+  }).current
 
   /**
    * A pick in the full app does not change a conversation that has messages: it opens a new conversation (`?new`) with
@@ -184,6 +191,7 @@ export const PromptStateProvider: React.FC<{
     { courseId: targetCourseId = thisCourseId, mode = 'leave' }: { courseId?: string; mode?: 'leave' | 'stay' | 'link' } = {},
   ) => {
     const targetPath = `/${targetCourseId}`
+    if (mode !== 'link') onPromptPicked.current?.()
     if (isEmbedded) {
       handleChangePrompt(prompt)
       if (mode === 'leave') navigate(targetPath)
@@ -330,6 +338,7 @@ export const PromptStateProvider: React.FC<{
     isPromptLoading,
     loadingPromptName: isPromptLoading ? conversation?.promptName : undefined,
     selectPrompt,
+    setOnPromptPicked,
     handleChangePrompt,
     coursePrompts: course?.prompts || [],
     myPrompts,
