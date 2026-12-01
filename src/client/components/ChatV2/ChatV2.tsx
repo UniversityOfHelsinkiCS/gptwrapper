@@ -872,32 +872,6 @@ const ChatV2Content = () => {
           flexDirection: 'column',
         }}
       >
-        {showFloatingButtons && (
-          <Box
-            sx={{
-              position: 'fixed',
-              left: 15,
-              top: 10,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 1,
-              zIndex: 999,
-              [SHORT_VIEWPORT]: { position: 'absolute' },
-            }}
-          >
-            <OutlineButtonBlack onClick={() => setSideBarOpen(true)} data-testid="left-panel-open">
-              <CustomIcon src={sidebarOpen} alt={t('sidebar:open')} />
-            </OutlineButtonBlack>
-            <OutlineButtonBlack
-              onClick={handleResetRequest}
-              aria-label={t('sidebar:chatNew')}
-              aria-haspopup={user?.preferences?.skipNewConversationConfirm ? undefined : 'dialog'}
-              data-testid="new-conversation-button"
-            >
-              <MapsUgc fontSize="small" />
-            </OutlineButtonBlack>
-          </Box>
-        )}
         <Box
           ref={chatContainerRef}
           data-skip-target
