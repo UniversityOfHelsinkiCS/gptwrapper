@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect } from '@playwright/test'
 import { strFromU8, unzipSync } from 'fflate'
 import {
@@ -691,30 +693,167 @@ studentTest('a conversation of a course that can no longer be used opens read-on
   await expect(view).toHaveCount(0)
 })
 
-studentTest('switching conversations opens the other one from the top, like loading the page', async ({ page }) => {
+studentTest('a conversation opens at its latest message: on load, from the list, from OPFS and on Back', async ({ page }) => {
+  studentTest.setTimeout(40_000)
   await page.goto('/test-course-course-id')
   await acceptDisclaimer(page)
-  const ids = [seededConversationId(1), seededConversationId(2)]
-  await seedConversations(page, [
-    { id: ids[0], courseId: 'test-course-course-id', title: 'Long one', minutesAgo: 1 },
-    { id: ids[1], courseId: 'test-course-course-id', title: 'Long two', minutesAgo: 2 },
-  ])
-  // Long answers, so that the page scrolls
+  // Seven long conversations (the page scrolls); the next start moves the two oldest to OPFS.
+  const ids = Array.from({ length: 7 }, (_, i) => seededConversationId(i + 1))
+  await seedConversations(
+    page,
+    ids.map((id, i) => ({ id, courseId: 'test-course-course-id', title: `Long ${i}`, minutesAgo: ids.length - i })),
+  )
   await page.evaluate((ids) => {
-    for (const id of ids) {
-      const messages = Array.from({ length: 20 }, (_, i) =>
-        i % 2 ? { role: 'assistant', parts: [{ type: 'text', text: `answer ${i} ${'lorem ipsum '.repeat(80)}` }] } : { role: 'user', content: `question ${i}` },
+    ids.forEach((id, i) => {
+      const messages = Array.from({ length: 20 }, (_, n) =>
+        n % 2
+          ? { role: 'assistant', parts: [{ type: 'text', text: `answer ${n} of Long ${i} ${'lorem ipsum '.repeat(80)}` }] }
+          : { role: 'user', content: `question ${n} of Long ${i}` },
       )
       localStorage.setItem(`chat-conversation-${id}`, JSON.stringify({ value: messages, messagesVersion: 2 }))
-    }
+    })
   }, ids)
-  await page.goto(`/test-course-course-id?conversation=${ids[0]}`)
-  await expect(page.getByTestId('assistant-message').first()).toBeVisible()
-  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  const tierOf = (id: string) =>
+    page.evaluate(
+      (id) =>
+        (JSON.parse(localStorage.getItem('chat-conversations') ?? '{"entries":[]}') as { entries: { id: string; tier: string }[] }).entries.find(
+          (entry) => entry.id === id,
+        )?.tier,
+      id,
+    )
+  const atLatest = () =>
+    page.evaluate(() => {
+      const element = document.documentElement
+      return element.scrollTop > 0 && element.scrollHeight - element.clientHeight - element.scrollTop <= 3
+    })
+  const scrollUp = async () => {
+    // Over the chat, not the sidebar's list
+    await page.mouse.move(800, 400)
+    await page.mouse.wheel(0, -3000)
+    await expect.poll(atLatest).toBe(false)
+  }
+  const latestAnswer = (i: number) =>
+    page
+      .getByTestId('assistant-message')
+      .last()
+      .filter({ hasText: `answer 19 of Long ${i}` })
+  const link = (title: string) =>
+    page.getByTestId('conversation-list').getByTestId('conversation-row').filter({ hasText: title }).getByTestId('conversation-link')
 
-  await page.mouse.wheel(0, 3000)
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
-  await page.getByTestId('conversation-list').getByTestId('conversation-row').filter({ hasText: 'Long two' }).getByTestId('conversation-link').click()
-  await expect(page).toHaveURL(`/test-course-course-id?conversation=${ids[1]}`)
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+  // Loading the page
+  await page.goto(`/test-course-course-id?conversation=${ids[6]}`)
+  await expect(latestAnswer(6)).toBeVisible()
+  await expect.poll(atLatest).toBe(true)
+  await expect.poll(() => tierOf(ids[0])).toBe('cold')
+
+  // From the list
+  await scrollUp()
+  await link('Long 5').click()
+  await expect(latestAnswer(5)).toBeVisible()
+  await expect.poll(atLatest).toBe(true)
+
+  // A conversation read from OPFS
+  await scrollUp()
+  await link('Long 0').click()
+  await expect(latestAnswer(0)).toBeVisible()
+  await expect.poll(atLatest).toBe(true)
+
+  // Back
+  await scrollUp()
+  await page.goBack()
+  await expect(latestAnswer(5)).toBeVisible()
+  await expect.poll(atLatest).toBe(true)
+})
+
+studentTest('switching conversations leaves the sidebar open or collapsed as it was', async ({ page }) => {
+  studentTest.setTimeout(60_000)
+  const root = mkdtempSync(join(tmpdir(), 'sidebar-switch-'))
+  try {
+    await page.goto('/general')
+    await acceptDisclaimer(page)
+    // The general chat remembers an open file, which is restored when one of its conversations is opened
+    const folder = join(root, 'Course notes')
+    mkdirSync(folder, { recursive: true })
+    writeFileSync(join(folder, 'lecture.md'), '# Lecture\n\nSome text.')
+    await page.getByTestId('my-files-button').click()
+    const dialog = page.getByRole('dialog', { name: 'My files' })
+    await dialog.getByTestId('my-files-input-folder').setInputFiles(folder)
+    await expect(dialog.getByTestId('my-files-status')).toContainText('New: 1')
+    await dialog.getByRole('button', { name: /^Course notes/ }).click()
+    await dialog.getByRole('button', { name: 'Open lecture.md' }).click()
+    await expect(page.getByRole('region', { name: 'lecture.md' })).toBeVisible()
+
+    const ids = [1, 2, 3, 4].map(seededConversationId)
+    await seedConversations(page, [
+      { id: ids[0], courseId: 'test-course-course-id', title: 'Course one', minutesAgo: 1 },
+      { id: ids[1], courseId: 'test-course-course-id', title: 'Course two', minutesAgo: 2 },
+      { id: ids[2], courseId: 'general', title: 'General three', minutesAgo: 3 },
+      { id: ids[3], courseId: 'test-course-course-id', title: 'Course four', minutesAgo: 4 },
+    ])
+    // Every state the sidebar is rendered in, also between the checks below (none = not rendered)
+    await page.addInitScript(() => {
+      const w = window as unknown as { sidebarStates: Set<string> }
+      w.sidebarStates = new Set()
+      // From when the chat has first loaded
+      let loaded = false
+      new MutationObserver(() => {
+        loaded ||= !!document.querySelector('[data-testid="chat-input"]')
+        if (!loaded) return
+        const open = !!document.querySelector('[data-testid="left-panel-close"]')
+        const collapsed = !!document.querySelector('[data-testid="conversations-open-button"]')
+        w.sidebarStates.add(open ? 'open' : collapsed ? 'collapsed' : 'none')
+      }).observe(document, { subtree: true, childList: true })
+    })
+    const sidebarStates = () => page.evaluate(() => [...(window as unknown as { sidebarStates: Set<string> }).sidebarStates])
+    const clearStates = () => page.evaluate(() => (window as unknown as { sidebarStates: Set<string> }).sidebarStates.clear())
+    const answer = (title: string) => page.getByTestId('assistant-message').filter({ hasText: `answer of ${title}` })
+    const link = (title: string) =>
+      page.getByTestId('conversation-list').getByTestId('conversation-row').filter({ hasText: title }).getByTestId('conversation-link')
+    const settle = async (title: string) => {
+      await expect(answer(title)).toBeVisible()
+      // The file of the general chat is restored asynchronously
+      if (title.startsWith('General')) await expect(page.getByRole('region', { name: 'lecture.md' })).toBeVisible()
+      await page.waitForTimeout(300)
+    }
+
+    await page.goto(`/test-course-course-id?conversation=${ids[0]}`)
+    await settle('Course one')
+    await expect(page.getByTestId('left-panel-close')).toBeVisible()
+    await clearStates()
+
+    // Open: list clicks in the course and to the general chat and back, then Back and forward
+    await link('Course two').click()
+    await settle('Course two')
+    await link('General three').click()
+    await settle('General three')
+    await link('Course four').click()
+    await settle('Course four')
+    await page.goBack()
+    await settle('General three')
+    await page.goBack()
+    await settle('Course two')
+    await page.goForward()
+    await settle('General three')
+    await link('Course one').click()
+    await settle('Course one')
+    expect(await sidebarStates()).toEqual(['open'])
+    await expect(page.getByTestId('left-panel-close')).toBeVisible()
+
+    // Collapsed: Back and forward across both courses
+    await page.getByTestId('left-panel-close').click()
+    await expect(page.getByTestId('conversations-open-button')).toBeVisible()
+    await clearStates()
+    await page.goBack()
+    await settle('General three')
+    await page.goBack()
+    await settle('Course two')
+    await page.goForward()
+    await settle('General three')
+    await page.goForward()
+    await settle('Course one')
+    expect(await sidebarStates()).toEqual(['collapsed'])
+    await expect(page.getByTestId('conversations-open-button')).toBeVisible()
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })
