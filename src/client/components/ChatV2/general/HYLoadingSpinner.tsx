@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 export default function HYLoadingSpinner() {
   const { t } = useTranslation()
   return (
-    <Box sx={{ width: '100vw', height: '100vh', display: 'flex', justifyContent: 'center', alignItems: 'center', flexDirection: 'column' }}>
+    <Box sx={{ width: '100%', height: '100vh', display: 'flex', justifyContent: 'center', alignItems: 'center', flexDirection: 'column' }}>
       <Box
         component="img"
         src={hyLogo}

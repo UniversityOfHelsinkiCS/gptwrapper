@@ -542,18 +542,42 @@ const ChatV2Content = () => {
   }
 
   // Opening another conversation (a new one, or another one by the URL) stops the run, which saves its answer so far
-  // into the conversation it was started in, and clears the per-chat UI state. The opened conversation starts from the
-  // top with its latest answer not yet visited, like when it is opened by loading the page.
+  // into the conversation it was started in, and clears the per-chat UI state. The opened conversation's latest answer
+  // is not yet visited.
   const shownConversationId = useRef(conversationId)
+  // Whether the user has opened another conversation since the page loaded (a file restored then keeps the sidebar).
+  const switchedConversation = useRef(false)
+  // A conversation opens at its latest message: on load, on switching, and once a cold one has been read.
+  const scrollToLatestPending = useRef(true)
   useLayoutEffect(() => {
     if (shownConversationId.current === conversationId) return
     shownConversationId.current = conversationId
+    switchedConversation.current = true
     detachStream()
     resetChatUi()
     setVisitedResponseIndex(null)
-    chatScrollY.current = 0
-    if (!chatHidden.current) window.scrollTo(0, 0)
+    scrollToLatestPending.current = true
   }, [conversationId])
+  const pageLoading = statusLoading || userLoading || chatInstanceLoading
+  // Whether the chat (or a view in its place) has been shown since the page loaded.
+  const chatShown = useRef(false)
+  if (!pageLoading) chatShown.current = true
+  useLayoutEffect(() => {
+    if (!scrollToLatestPending.current || isConversationLoading || pageLoading) return
+    scrollToLatestPending.current = false
+    // A narrow-screen file covering the chat: the chat comes back at the latest message (scrollTo clamps).
+    if (chatHidden.current) chatScrollY.current = Number.MAX_SAFE_INTEGER
+    else window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' })
+  }, [conversationId, isConversationLoading, pageLoading])
+  // The browser's own restoring on Back / forward (and reload) would move the opened conversation back to where the
+  // page was scrolled when that history entry was left.
+  useEffect(() => {
+    const previous = window.history.scrollRestoration
+    window.history.scrollRestoration = 'manual'
+    return () => {
+      window.history.scrollRestoration = previous
+    }
+  }, [])
 
   /** New conversation: in the full app right away (the previous one stays in the history), in embedded mode after a confirmation. */
   const handleNewConversation = () => {
@@ -800,10 +824,13 @@ const ChatV2Content = () => {
   }, [isEmbeddedMode])
 
   // Opening a file collapses the sidebar to its rail (it is not restored on close), shows the file on narrow screens
-  // and takes the right slot back from the sources panel.
+  // and takes the right slot back from the sources panel. A file restored on opening a conversation of another course
+  // (`focusOnOpen` false: its course remembers an open file) leaves the sidebar as it is; only the user's own open, or a
+  // file restored when the page loads, collapses it.
+  const viewerOpenedByUser = !!fileViewer?.focusOnOpen
   useEffect(() => {
     if (!viewerTarget) return
-    setSideBarOpen(false)
+    if (viewerOpenedByUser || !switchedConversation.current) setSideBarOpen(false)
     setNarrowView('viewer')
     setRightMenuExpanded0(false)
   }, [viewerTarget])
@@ -947,9 +974,10 @@ const ChatV2Content = () => {
     }
   }, [noAccess, readOnlyReason])
 
-  // The sidebar column: the same in the chat and in a read-only conversation.
+  // The sidebar column: the same in the chat, in a read-only conversation and while a course loads. The key keeps it
+  // mounted between them.
   const sideBarColumn = (
-    <Box sx={{ gridColumn: 'sidebar', gridRow: '1 / span 2' }}>
+    <Box key="sidebar" sx={{ gridColumn: 'sidebar', gridRow: '1 / span 2' }}>
       {/* Embedded chat keeps the collapsed sidebar visible so that no floating buttons cover the conversation */}
       {isEmbeddedMode && <SideBar open={false} setOpen={setSideBarOpen} user={user} handleReset={handleNewConversation} messages={messages} />}
       {isEmbeddedMode || isMobile ? (
@@ -1046,8 +1074,20 @@ const ChatV2Content = () => {
     )
   }
 
-  // No banner while loading, it would jump next to the side panel once the chat renders
-  if (statusLoading || userLoading || chatInstanceLoading) return <HYLoadingSpinner />
+  // No banner while loading, it would jump next to the side panel once the chat renders. Once the chat has been shown,
+  // the sidebar stays while another course loads: opening one of its conversations does not make the sidebar blink (or
+  // its list lose its scroll). On the first load the sidebar waits too, as its open state may still change (a restored
+  // file collapses it).
+  if (pageLoading && !chatShown.current) return <HYLoadingSpinner />
+  if (pageLoading)
+    return (
+      <Box sx={{ minHeight: '100vh', display: 'grid', gridTemplateColumns: '[sidebar] auto [chat] minmax(0, 1fr)', gridTemplateRows: 'auto 1fr' }}>
+        {sideBarColumn}
+        <Box sx={{ gridColumn: 'chat', gridRow: '1 / span 2', minWidth: 0 }}>
+          <HYLoadingSpinner />
+        </Box>
+      </Box>
+    )
 
   if (chatInstance?.accessLevel === 'STUDENT_CLOSED' && chatInstance.status !== 'ACTIVATED') {
     return (
