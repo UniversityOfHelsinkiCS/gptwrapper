@@ -392,6 +392,19 @@ describe('picking a prompt', () => {
     expect(latest.current?.defaultPrompt).toBeUndefined()
   })
 
+  test('a pick calls the picked listener (ChatV2 closes the narrow-screen drawer with it), also on an empty conversation', async () => {
+    const latest = renderChat('/general?new')
+    await waitFor(() => expect(latest.current?.conversationId).toBeTruthy())
+    const listener = vi.fn()
+    latest.current?.setOnPromptPicked(listener)
+
+    act(() => latest.current?.selectPrompt(other, { courseId: 'general' }))
+    expect(listener).toHaveBeenCalledTimes(1)
+
+    act(() => latest.current?.selectPrompt(undefined, { courseId: 'general' }))
+    expect(listener).toHaveBeenCalledTimes(2)
+  })
+
   test('a ?promptId= link over a conversation with messages opens a new conversation with the prompt', async () => {
     const coursePrompt = prompt('course-prompt', 'Course prompt', { type: 'CHAT_INSTANCE' })
     state.course = {

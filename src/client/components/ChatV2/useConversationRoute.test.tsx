@@ -235,6 +235,18 @@ describe('useConversationRoute', () => {
     expect(conversationStore.list()).toEqual([])
   })
 
+  test('a course conversation deleted elsewhere opens a new conversation in the general chat in its place', async () => {
+    const id = saved('course-1', [user('Hello')])
+    const { result } = renderRoute(`/course-1?conversation=${id}`, { courseId: 'course-1' })
+    expect(result.current.conversationId).toBe(id)
+
+    await act(() => conversationStore.deleteMany([id]))
+
+    expect(result.current.location.pathname).toBe('/general')
+    expect(result.current.location.search).toBe('?new')
+    expect(result.current.navigationType).toBe('REPLACE')
+  })
+
   test('does nothing when disabled (embedded mode)', () => {
     const { result } = renderHook(() => useConversationRoute({ enabled: false, courseId: 'general', newConversation, followExternalChanges: true }), {
       wrapper: routerAt('/general?embedded=true'),

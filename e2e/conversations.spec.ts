@@ -242,6 +242,24 @@ adminTest('picking a prompt in a conversation with messages opens a new conversa
   await expect(page.getByTestId('prompt-name')).toHaveCount(0)
 })
 
+adminTest('on a phone, picking a prompt closes the sidebar drawer like New conversation does', async ({ page }) => {
+  const name = `mocktest drawer pick ${adminTest.info().workerIndex}`
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/general?new')
+  await acceptDisclaimer(page)
+
+  await page.getByTestId('left-panel-open').click()
+  const list = page.getByTestId('conversation-list')
+  await expect(list).toBeVisible()
+  await page.getByTestId('choose-prompt-button').click()
+  await createOwnPrompt(page, name)
+  await closeSnackbars(page)
+  await page.getByTestId('close-modal').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(list).toBeHidden()
+  await expect(page.getByTestId('chat-input').first()).toBeVisible()
+})
+
 teacherTest("picking a course's prompt from the general chat opens a new conversation in the course", async ({ page }) => {
   const promptName = `mocktest cross course ${teacherTest.info().workerIndex}`
   // The course has a conversation it would reopen on its bare URL
@@ -425,12 +443,12 @@ studentTest('the sidebar lists the conversations: switch, rename and delete', as
   await expect(page).toHaveURL(firstUrl)
   await expect(page.getByTestId('assistant-message')).toContainText('alpha')
 
-  // Delete the open conversation: a new conversation opens in its place
+  // Delete the open (course) conversation: a new conversation opens in the general chat in its place
   await row('Renamed alpha').getByTestId('conversation-menu-button').click()
   await page.getByTestId('conversation-delete').click()
   await page.getByTestId('conversation-delete-confirm').click()
   await expect(rows).toHaveCount(0)
-  await expect(page).toHaveURL(/\?new$/)
+  await expect(page).toHaveURL('/general?new')
   await expect(page.getByTestId('user-message')).toHaveCount(0)
   await page.reload()
   await expect(list.getByTestId('conversation-list-empty')).toBeVisible()
