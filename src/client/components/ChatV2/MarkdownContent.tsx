@@ -15,6 +15,7 @@ import { accessibleOneDark } from './codeTheme'
 import CopyToClipboardButton from './CopyToClipboardButton'
 import { outputFileComponents } from './tools/OutputFiles'
 import { remarkOutputLinks } from './tools/remarkOutputLinks'
+import { remarkNestHeadings } from './headingLevels'
 import { preprocessMath } from './util'
 
 /**
@@ -50,8 +51,20 @@ const textOf = (children: ReactNode): string => {
  * Markdown with the chat's setup: gfm, math with KaTeX, highlighted code blocks with a copy button and scrollable
  * tables and formulas. Raw HTML stays escaped (no rehype-raw). In a chat answer, links, images and mentions of
  * `Outputs/` files (the answer's `outputPaths`) download or show the file from My files.
+ * With `messageHeadingLevel`, the headings nest under the message's own heading at that level (see
+ * `remarkNestHeadings`); the container styles them by `writtenHeadingSx` to keep their look.
  */
-export const MarkdownContent = ({ text, source = 'chat', outputPaths = [] }: { text: string; source?: MarkdownSource; outputPaths?: string[] }) => {
+export const MarkdownContent = ({
+  text,
+  source = 'chat',
+  outputPaths = [],
+  messageHeadingLevel,
+}: {
+  text: string
+  source?: MarkdownSource
+  outputPaths?: string[]
+  messageHeadingLevel?: number
+}) => {
   const { t } = useTranslation()
   const theme = useTheme()
   const processed = useMemo(() => preprocessMath(text), [text])
@@ -271,7 +284,12 @@ export const MarkdownContent = ({ text, source = 'chat', outputPaths = [] }: { t
 
   const markdown = (
     <ReactMarkdown
-      remarkPlugins={[remarkGfm, [remarkMath, { singleDollarTextMath: false }], ...(source === 'chat' ? [[remarkOutputLinks, outputPaths] as Pluggable] : [])]}
+      remarkPlugins={[
+        remarkGfm,
+        [remarkMath, { singleDollarTextMath: false }],
+        ...(source === 'chat' ? [[remarkOutputLinks, outputPaths] as Pluggable] : []),
+        ...(messageHeadingLevel !== undefined ? [[remarkNestHeadings, messageHeadingLevel] as Pluggable] : []),
+      ]}
       rehypePlugins={[[rehypeKatex, katexOptions]]}
       components={source === 'file' ? fileComponents : chatComponents}
     >

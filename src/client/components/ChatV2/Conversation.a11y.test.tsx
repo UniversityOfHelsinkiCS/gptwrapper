@@ -543,3 +543,37 @@ describe('links to output files in the answer', () => {
     expect(screen.getByText('Download').tagName).toBe('P')
   })
 })
+
+describe('heading hierarchy', () => {
+  const headings = () => screen.getAllByRole('heading').map((el) => [el.tagName, el.textContent])
+
+  test('the conversation is an h2, messages are h3 and headings in an answer nest below them', () => {
+    const answer: ClientChatMessage = { role: 'assistant', parts: textParts('# Overview\n\nText\n\n## Details\n\n#### Deep') }
+    renderConversation({ messages: [...userTurn, answer], completion: '', isStreaming: false })
+
+    expect(headings()).toEqual([
+      ['H2', 'Conversation'],
+      ['H3', 'Your message 1'],
+      ['H3', 'Response 1'],
+      ['H4', 'Overview'],
+      ['H5', 'Details'],
+      ['H6', 'Deep'],
+    ])
+  })
+
+  test('headings keep the look of the level they were written with', () => {
+    const answer: ClientChatMessage = { role: 'assistant', parts: textParts('### Algorithms\n\n#### Complexity') }
+    renderConversation({ messages: [...userTurn, answer], completion: '', isStreaming: false })
+
+    const algorithms = screen.getByRole('heading', { name: 'Algorithms' })
+    expect([algorithms.tagName, algorithms.className]).toEqual(['H4', 'md-h3'])
+    const complexity = screen.getByRole('heading', { name: 'Complexity' })
+    expect([complexity.tagName, complexity.className]).toEqual(['H5', 'md-h4'])
+  })
+
+  test('an empty conversation has no conversation heading', () => {
+    renderConversation({ messages: [], completion: '', isStreaming: false })
+
+    expect(screen.queryByRole('heading', { name: 'Conversation' })).toBe(null)
+  })
+})

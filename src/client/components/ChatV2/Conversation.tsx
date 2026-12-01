@@ -5,7 +5,6 @@ import { LoadingMessage } from './general/LoadingMessage'
 import { MarkdownContent } from './MarkdownContent'
 import ArrowRight from '@mui/icons-material/ArrowRight'
 import FormatQuoteIcon from '@mui/icons-material/FormatQuote'
-import { t } from 'i18next'
 import React, { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -33,6 +32,11 @@ import { focusIndicatorStyle } from 'src/client/util/accessibility'
 import { visuallyHidden } from '@mui/utils'
 import { QuoteCard } from './QuoteCard'
 import { QuickActionMessage } from './QuickActionMessage'
+import { writtenHeadingSx } from './headingLevels'
+
+/** Level of the heading of each message; the conversation heading is one level above and headings in answers below */
+const MESSAGE_HEADING_LEVEL = 3
+const messageHeadingTag = `h${MESSAGE_HEADING_LEVEL}` as const
 
 const UserMessageItem = ({ message }: { message: UserMessage }) => (
   <Box
@@ -146,7 +150,7 @@ const numberedHeading = (heading: string, number?: number) => (number === undefi
 const AssistantMessageInfo = ({ message, headingId, number }: { message: AssistantMessageV2; headingId: string; number?: number }) => {
   const { t } = useTranslation()
   const heading = (
-    <Typography component="h2" id={headingId} sx={visuallyHidden}>
+    <Typography component={messageHeadingTag} id={headingId} sx={visuallyHidden}>
       {numberedHeading(t('accessibility:responseHeading'), number)}
     </Typography>
   )
@@ -190,7 +194,7 @@ const AssistantParts = ({ parts, outputPaths }: { parts: AssistantPart[]; output
     ) : part.type === 'reasoning' ? (
       <ThinkingBlock key={`reasoning-${partIdx}`} part={part} />
     ) : (
-      <MarkdownContent key={`text-${partIdx}`} text={part.text} outputPaths={outputPaths} />
+      <MarkdownContent key={`text-${partIdx}`} text={part.text} outputPaths={outputPaths} messageHeadingLevel={MESSAGE_HEADING_LEVEL} />
     )
 
   return (
@@ -250,6 +254,7 @@ const AssistantMessageItem = ({
         '&:focus-within .copy-message-button': {
           opacity: 0.7,
         },
+        ...writtenHeadingSx,
         ...theme.applyStyles('dark', darkModeLinkColors),
       })}
     >
@@ -340,7 +345,7 @@ export const MessageItem = ({
   } else {
     return (
       <Box data-sentry-mask data-testid="user-message" sx={{ alignSelf: 'flex-end', maxWidth: '100%', minWidth: 0 }}>
-        <Typography component="h2" sx={visuallyHidden}>
+        <Typography component={messageHeadingTag} sx={visuallyHidden}>
           {numberedHeading(t('accessibility:userMessageHeading'), number)}
         </Typography>
         <UserMessageItem message={message} />
@@ -397,6 +402,7 @@ const Conversation = ({
   /** The conversation can no longer be continued (read-only): no quiz can be answered and nothing retried. */
   readOnly?: boolean
 }) => {
+  const { t } = useTranslation()
   const [reminderSeen, setReminderSeen] = useLocalStorageState<boolean>('reminderSeen', false)
 
   let turn = 0
@@ -416,6 +422,12 @@ const Conversation = ({
         }}
       >
         <StreamStatusAnnouncer isStreaming={isStreaming} hasCompletion={streamingParts.length > 0} endState={endState} />
+
+        {messages.length > 0 && (
+          <Typography component="h2" sx={visuallyHidden}>
+            {t('chat:conversation')}
+          </Typography>
+        )}
 
         {messages.length === 0 && initial}
         {messages.map((message, idx) => {

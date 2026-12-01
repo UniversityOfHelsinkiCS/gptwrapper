@@ -4,12 +4,14 @@ import { unified } from 'unified'
 import remarkParse from 'remark-parse'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
+import { nestHeadings } from './headingLevels'
 import { type ClientChatMessage, messageToExportText, messageToolResults } from './messages'
 
 /**
  * A conversation as a format-neutral document, shared by the .docx and PDF exports so that both keep the same
  * structure: the title is the only level 1 heading, every message is a level 2 heading and the markdown of a
  * message is parsed into a real tree (headings, lists, tables, links…) instead of being handled line by line.
+ * Headings in the markdown already have their level in the document (see `nestHeadings`).
  */
 export type ExportDocument = {
   title: string
@@ -37,11 +39,8 @@ export const assistantHeading = (msg: ClientChatMessage, t: TFunction): string =
   return `${t('email:assistant')} – ${promptInfo.type === 'saved' ? `${promptInfo.name}, ${model}` : model}`
 }
 
-/**
- * Headings inside a message keep the level they have in the chat (`###` is level 3 in both), so the files match
- * what users see in the app. The markdown is rendered with its own heading levels in the chat as well.
- */
-export const messageHeadingLevel = (depth: number) => Math.min(Math.max(depth, 1), 6)
+/** Level of the message headings in the exported files, below the title */
+const EXPORT_MESSAGE_LEVEL = 2
 
 const parser = unified().use(remarkParse).use(remarkGfm).use(remarkMath)
 
@@ -68,7 +67,7 @@ export const buildExportDocument = (messages: ClientChatMessage[], t: TFunction,
       })
     }
 
-    return { heading, role: msg.role, content: parseMarkdown(messageToExportText(msg, t, messages[i + 1])), notes }
+    return { heading, role: msg.role, content: nestHeadings(parseMarkdown(messageToExportText(msg, t, messages[i + 1])), EXPORT_MESSAGE_LEVEL), notes }
   }),
 })
 

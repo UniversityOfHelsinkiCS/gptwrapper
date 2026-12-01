@@ -1,5 +1,5 @@
 import type { BlockContent, DefinitionContent, List, RootContent, Table } from 'mdast'
-import { type ExportDocument, flattenInline, type InlineRun, inlineText, messageHeadingLevel } from './exportDocument'
+import { type ExportDocument, flattenInline, type InlineRun, inlineText } from './exportDocument'
 
 /**
  * Tagged PDF (PDF/UA) export of a conversation with pdfkit. Every piece of text is drawn inside a structure
@@ -239,7 +239,7 @@ class PdfRenderer {
     const doc = this.doc
     switch (node.type) {
       case 'heading':
-        this.heading(parent, messageHeadingLevel(node.depth), flattenInline(node.children), opts.indent)
+        this.heading(parent, node.depth, flattenInline(node.children), opts.indent)
         return
       case 'paragraph':
         this.paragraph(parent, flattenInline(node.children), opts)

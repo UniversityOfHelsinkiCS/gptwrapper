@@ -4,6 +4,7 @@ import { Box, ButtonBase, CircularProgress, Collapse, Typography } from '@mui/ma
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import ReactMarkdown from 'react-markdown'
+import { remarkNestHeadings } from './headingLevels'
 import remarkGfm from 'remark-gfm'
 import type { ReasoningPart } from '../../../shared/agentChat'
 import { focusIndicatorStyle } from '../../util/accessibility'
@@ -64,7 +65,7 @@ export const ThinkingBlock = ({ part }: { part: ReasoningPart }) => {
             '& p': { my: 1 },
           }}
         >
-          <ReactMarkdown remarkPlugins={[remarkGfm]}>{part.text}</ReactMarkdown>
+          <ReactMarkdown remarkPlugins={[remarkGfm, [remarkNestHeadings, 3]]}>{part.text}</ReactMarkdown>
         </Box>
       </Collapse>
     </Box>

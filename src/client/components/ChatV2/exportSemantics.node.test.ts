@@ -370,7 +370,7 @@ describe('PDF export', () => {
     ])
   })
 
-  test('headings inside a message keep their level', () => {
+  test('headings inside a message nest under its H2', () => {
     const headings = elements.filter((el) => /^H\d$/.test(el.role)).map((el) => [el.role, el.text])
     expect(headings).toEqual([
       ['H1', TITLE],
@@ -432,5 +432,36 @@ describe('PDF export', () => {
     const paragraph = find('P', 'Done')!
     expect(paragraph.text).toBe('Done')
     expect(paragraph.alt).toBe('Done 🎉')
+  })
+})
+
+describe('headings that an answer starts at # or ##', () => {
+  const topLevelMessages: ClientChatMessage[] = [
+    { role: 'user', content: 'Summarise' },
+    { role: 'assistant', parts: [{ type: 'text', text: '# Summary\n\nText\n\n## Details\n\nMore' }] },
+  ]
+  const expected = [
+    [1, TITLE],
+    [2, USER],
+    [2, 'email:assistant'],
+    [3, 'Summary'],
+    [4, 'Details'],
+  ]
+
+  test('nest under the message heading in the .docx, without another Heading 1', async () => {
+    const docx = await docxParts(buildExportDocument(topLevelMessages, t, 'en'))
+    const headings = docx.paragraphs.flatMap((p) => {
+      const level = p.style?.match(/^Heading(\d)$/)?.[1]
+      return level ? [[Number(level), p.text]] : []
+    })
+    expect(headings).toEqual(expected)
+  })
+
+  test('nest under the message heading in the PDF, without another H1', async () => {
+    const bytes = await renderConversationPdf(PDFDocument as unknown as PdfDocumentConstructor, buildExportDocument(topLevelMessages, t, 'en'), fonts)
+    const headings = all((await readPdf(bytes)).roots)
+      .filter((el) => /^H\d$/.test(el.role))
+      .map((el) => [Number(el.role.slice(1)), el.text])
+    expect(headings).toEqual(expected)
   })
 })

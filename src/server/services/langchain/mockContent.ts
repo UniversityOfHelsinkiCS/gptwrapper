@@ -76,6 +76,8 @@ export const firstFileInListing = (listing: string): string | null => {
 }
 
 export const mathTestContent = `
+## Math rendering test
+
 ### Inline Math to be displayed (as display math)
 
 Let \\(f(x) = x^2\\) and \\(g(x) = 2x + 1\\). Then \\(f(x) + g(x) = x^2 + 2x + 1\\).
@@ -277,6 +279,8 @@ c & d
 ---`
 
 export const codeTestContent = `
+## Code block test
+
 ### ✅ JavaScript
 
 \`\`\`js

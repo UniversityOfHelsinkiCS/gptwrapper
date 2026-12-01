@@ -15,7 +15,7 @@ import {
   TextRun,
   WidthType,
 } from 'docx'
-import { type ExportDocument, flattenInline, type InlineRun, messageHeadingLevel } from './exportDocument'
+import { type ExportDocument, flattenInline, type InlineRun } from './exportDocument'
 
 const HEADING_LEVELS = [
   HeadingLevel.HEADING_1,
@@ -154,7 +154,7 @@ const renderBlock = (node: RootContent | BlockContent | DefinitionContent, ctx: 
 
   switch (node.type) {
     case 'heading':
-      return [headingParagraph(messageHeadingLevel(node.depth), { children: inline(node.children) })]
+      return [headingParagraph(node.depth, { children: inline(node.children) })]
     case 'paragraph':
       return [new Paragraph({ children: inline(node.children), indent, style })]
     case 'list':

@@ -10,11 +10,13 @@ import ReactMarkdown from 'react-markdown'
 import rehypeKatex from 'rehype-katex'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
+import type { Pluggable } from 'unified'
 import type { ToolPart } from '../../../../shared/agentChat'
 import { parseQuiz, type Quiz as QuizInput, QUIZ_IDK, quizOutcome, type QuizOutcome } from '../../../../shared/quiz'
 import { accessibleTextColor } from '../../../theme'
 import { optionFocusIndicatorStyle } from '../../../util/accessibility'
 import { BlueButton } from '../general/Buttons'
+import { remarkNestHeadings } from '../headingLevels'
 import { preprocessMath } from '../util'
 import { isQuizResult, QUIZ_OUTCOME_KEY, useQuizAnswer } from './quizAnswerContext'
 import { ToolPartRow } from './ToolPartRow'
@@ -22,7 +24,7 @@ import { ToolPartRow } from './ToolPartRow'
 /** Markdown and math of the quiz. `inline` keeps it phrasing content, for option labels. */
 const QuizMarkdown = ({ text, inline = false }: { text: string; inline?: boolean }) => (
   <ReactMarkdown
-    remarkPlugins={[remarkGfm, [remarkMath, { singleDollarTextMath: false }]]}
+    remarkPlugins={[remarkGfm, [remarkMath, { singleDollarTextMath: false }], ...(inline ? [] : [[remarkNestHeadings, 4] as Pluggable])]}
     rehypePlugins={[[rehypeKatex, { output: 'htmlAndMathml', throwOnError: false }]]}
     components={inline ? { p: ({ node: _node, ...props }) => <span {...props} /> } : undefined}
   >
@@ -137,7 +139,7 @@ export const QuizCard = ({ part, quiz }: { part: ToolPart; quiz: QuizInput }) =>
     >
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, opacity: 0.85 }}>
         <Quiz aria-hidden fontSize="small" />
-        <Typography id={titleId} component="h3" variant="body2" sx={{ fontWeight: 600 }}>
+        <Typography id={titleId} component="h4" variant="body2" sx={{ fontWeight: 600 }}>
           {t('chat:quizTitle')}
         </Typography>
       </Box>
