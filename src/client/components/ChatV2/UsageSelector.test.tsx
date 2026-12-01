@@ -27,10 +27,6 @@ vi.mock('../../hooks/useUserUsage', () => {
     },
   }
 })
-vi.mock('./PromptState', () => {
-  const state = { handleChangePrompt: () => {} }
-  return { usePromptState: () => state }
-})
 
 import en from '../../locales/en.json'
 import fi from '../../locales/fi.json'

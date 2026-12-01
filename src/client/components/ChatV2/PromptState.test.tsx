@@ -23,12 +23,16 @@ const state = vi.hoisted(() => ({
 }))
 vi.mock('../../hooks/useCourse', () => ({ default: () => state.course }))
 vi.mock('../../hooks/useUniversityPrompts', () => ({ default: () => state.university }))
+vi.mock('../../util/apiClient', () => ({ default: { put: vi.fn(), post: vi.fn(), delete: vi.fn(), patch: vi.fn() } }))
 
 import { act, cleanup, render, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useLayoutEffect } from 'react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import type { Prompt } from '../../types'
+import apiClient from '../../util/apiClient'
+import type { ClientChatMessage } from './messages'
+import { useConversationRoute } from './useConversationRoute'
 import { conversationStore } from '../../util/conversations/conversationStore'
 import { enqueueSnackbar } from '../common/Snackbar'
 import { PromptStateProvider, usePromptState } from './PromptState'
@@ -195,5 +199,213 @@ describe('PromptState bound to a conversation', () => {
     rebind(first)
     await waitFor(() => expect(latest.current?.activePrompt?.id).toBe('mine-1'))
     expect(latest.current?.defaultPrompt?.id).toBe('mine-2')
+  })
+})
+
+/**
+ * PromptState with the conversation route, as ChatV2 wires them: a new conversation starts with the default prompt, and
+ * the bound conversation tells whether it has messages.
+ */
+const renderChat = (url: string, myPrompts: Prompt[] = [mine, other]) => {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { queryFn: () => Promise.resolve(myPrompts), retry: false } } })
+  const latest: { current: (ReturnType<typeof usePromptState> & { conversationId: string | null; url: string }) | null } = { current: null }
+  const Chat = () => {
+    const { courseId } = useParams()
+    const location = useLocation()
+    const promptState = usePromptState()
+    const { conversationId, messages } = useConversationRoute({
+      enabled: true,
+      courseId: courseId ?? 'general',
+      newConversation: () => ({ model: 'gpt-5-mini', promptId: promptState.defaultPrompt?.id, promptName: promptState.defaultPrompt?.name }),
+      followExternalChanges: true,
+    })
+    const hasMessages = messages.length > 0
+    useLayoutEffect(() => {
+      promptState.bindConversation(conversationId, hasMessages)
+    }, [conversationId, hasMessages])
+    latest.current = { ...promptState, conversationId, url: `${location.pathname}${location.search}` }
+    return null
+  }
+  render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[url]}>
+        <Routes>
+          <Route
+            path="/:courseId/*"
+            element={
+              <PromptStateProvider>
+                <Chat />
+              </PromptStateProvider>
+            }
+          />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  return latest
+}
+
+const userMessage = (content: string): ClientChatMessage => ({ role: 'user', content })
+
+/** A saved conversation (with a message) of a course, with a prompt. */
+const savedConversation = (courseId: string, withPrompt?: Prompt) => {
+  const { id } = conversationStore.create({ courseId, model: 'gpt-5-mini', promptId: withPrompt?.id, promptName: withPrompt?.name })
+  conversationStore.saveMessages(id, [userMessage('Hello')])
+  return id
+}
+
+const storedDefault = (courseKey: string) => JSON.parse(localStorage.getItem(`${courseKey}-active-prompt`) ?? '{}').value as Prompt | undefined
+
+describe('picking a prompt', () => {
+  test('in a conversation with messages opens a new conversation with the prompt, the old one keeps its own', async () => {
+    const old = savedConversation('general', mine)
+    const latest = renderChat(`/general?conversation=${old}`)
+    await waitFor(() => expect(latest.current?.activePrompt?.id).toBe('mine-1'))
+
+    act(() => latest.current?.selectPrompt(other, { courseId: 'general' }))
+
+    await waitFor(() => expect(latest.current?.url).toBe('/general?new'))
+    const fresh = latest.current?.conversationId
+    expect(fresh).not.toBe(old)
+    expect(conversationStore.get(fresh!)).toMatchObject({ courseId: 'general', promptId: 'mine-2', promptName: 'Other' })
+    expect(latest.current?.activePrompt?.id).toBe('mine-2')
+    expect(latest.current?.defaultPrompt?.id).toBe('mine-2')
+    expect(conversationStore.get(old)).toMatchObject({ promptId: 'mine-1', promptName: 'Mine' })
+    await waitFor(() => expect(storedDefault('course-general')?.id).toBe('mine-2'))
+  })
+
+  test('in a new, empty conversation applies the prompt to it', async () => {
+    const latest = renderChat('/general?new')
+    await waitFor(() => expect(latest.current?.conversationId).toBeTruthy())
+    const draft = latest.current!.conversationId!
+
+    act(() => latest.current?.selectPrompt(other, { courseId: 'general' }))
+
+    await waitFor(() => expect(latest.current?.activePrompt?.id).toBe('mine-2'))
+    expect(latest.current?.conversationId).toBe(draft)
+    expect(conversationStore.get(draft)).toMatchObject({ promptId: 'mine-2', promptName: 'Other' })
+    expect(latest.current?.defaultPrompt?.id).toBe('mine-2')
+  })
+
+  test('clearing the prompt of a conversation with messages opens a new conversation without one', async () => {
+    setDefaultPrompt('course-general', mine)
+    const old = savedConversation('general', mine)
+    const latest = renderChat(`/general?conversation=${old}`)
+    await waitFor(() => expect(latest.current?.activePrompt?.id).toBe('mine-1'))
+
+    act(() => latest.current?.selectPrompt(undefined, { courseId: 'general' }))
+
+    await waitFor(() => expect(latest.current?.url).toBe('/general?new'))
+    expect(latest.current?.conversationId).not.toBe(old)
+    expect(conversationStore.get(latest.current!.conversationId!)?.promptId).toBeUndefined()
+    expect(latest.current?.activePrompt).toBeUndefined()
+    expect(latest.current?.defaultPrompt).toBeUndefined()
+    expect(conversationStore.get(old)?.promptId).toBe('mine-1')
+  })
+
+  test('clearing the prompt of an empty conversation clears it there', async () => {
+    setDefaultPrompt('course-general', mine)
+    const latest = renderChat('/general?new')
+    await waitFor(() => expect(latest.current?.activePrompt?.id).toBe('mine-1'))
+    const draft = latest.current!.conversationId!
+
+    act(() => latest.current?.selectPrompt(undefined, { courseId: 'general' }))
+
+    await waitFor(() => expect(latest.current?.activePrompt).toBeUndefined())
+    expect(latest.current?.conversationId).toBe(draft)
+    expect(conversationStore.get(draft)?.promptId).toBeUndefined()
+  })
+
+  test("a prompt of another course opens a new conversation in that course, not its remembered one, and this chat's default stays", async () => {
+    const coursePrompt = prompt('course-prompt', 'Course prompt', { type: 'CHAT_INSTANCE' })
+    setDefaultPrompt('course-general', mine)
+    const remembered = savedConversation('course-2')
+    conversationStore.setActive('course-2', remembered)
+    const old = savedConversation('general', mine)
+    const latest = renderChat(`/general?conversation=${old}`)
+    await waitFor(() => expect(latest.current?.activePrompt?.id).toBe('mine-1'))
+
+    act(() => latest.current?.selectPrompt(coursePrompt, { courseId: 'course-2' }))
+
+    await waitFor(() => expect(latest.current?.url).toBe('/course-2?new'))
+    const fresh = latest.current!.conversationId!
+    expect(fresh).not.toBe(remembered)
+    expect(conversationStore.get(fresh)).toMatchObject({ courseId: 'course-2', promptId: 'course-prompt', promptName: 'Course prompt' })
+    expect(latest.current?.defaultPrompt?.id).toBe('course-prompt')
+    expect(storedDefault('course-course-2')?.id).toBe('course-prompt')
+    expect(storedDefault('course-general')?.id).toBe('mine-1')
+    expect(conversationStore.get(old)?.promptId).toBe('mine-1')
+  })
+
+  test("going to another course's chat reads that course's own default prompt", async () => {
+    setDefaultPrompt('course-general', mine)
+    const latest = renderChat('/general?new')
+    await waitFor(() => expect(latest.current?.defaultPrompt?.id).toBe('mine-1'))
+    act(() => latest.current?.selectPrompt(undefined, { courseId: 'course-3' }))
+    await waitFor(() => expect(latest.current?.url).toBe('/course-3?new'))
+    expect(latest.current?.defaultPrompt).toBeUndefined()
+    expect(storedDefault('course-general')?.id).toBe('mine-1')
+  })
+
+  test("saving an edit of the open conversation's prompt applies it there, without a new conversation", async () => {
+    const old = savedConversation('general', mine)
+    const latest = renderChat(`/general?conversation=${old}`)
+    await waitFor(() => expect(latest.current?.activePrompt?.id).toBe('mine-1'))
+    const edited = { ...mine, name: 'Mine edited', systemMessage: 'edited' } as Prompt
+    vi.mocked(apiClient.put).mockResolvedValueOnce({ data: edited })
+
+    await act(async () => {
+      await latest.current?.editPromptMutation({ id: 'mine-1', name: 'Mine edited', systemMessage: 'edited' } as never)
+    })
+
+    expect(latest.current?.url).toBe(`/general?conversation=${old}`)
+    expect(latest.current?.conversationId).toBe(old)
+    expect(conversationStore.get(old)).toMatchObject({ promptId: 'mine-1', promptName: 'Mine edited' })
+  })
+
+  test('a prompt created in the general chat is picked: a conversation with messages keeps its prompt, a new one gets it', async () => {
+    const old = savedConversation('general')
+    const latest = renderChat(`/general?conversation=${old}`)
+    await waitFor(() => expect(latest.current?.conversationId).toBe(old))
+    vi.mocked(apiClient.post).mockResolvedValueOnce({ data: other })
+
+    await act(async () => {
+      await latest.current?.createPromptMutation({ name: 'Other', type: 'PERSONAL' } as never)
+    })
+
+    await waitFor(() => expect(latest.current?.url).toBe('/general?new'))
+    expect(conversationStore.get(latest.current!.conversationId!)?.promptId).toBe('mine-2')
+    expect(conversationStore.get(old)?.promptId).toBeUndefined()
+  })
+
+  test('a course prompt created in the general chat is not picked there', async () => {
+    const latest = renderChat('/general?new')
+    await waitFor(() => expect(latest.current?.conversationId).toBeTruthy())
+    const coursePrompt = prompt('course-prompt', 'Course prompt', { type: 'CHAT_INSTANCE', chatInstanceId: 'course-instance' } as Partial<Prompt>)
+    vi.mocked(apiClient.post).mockResolvedValueOnce({ data: coursePrompt })
+
+    await act(async () => {
+      await latest.current?.createPromptMutation({ name: 'Course prompt', type: 'CHAT_INSTANCE' } as never)
+    })
+
+    expect(latest.current?.activePrompt).toBeUndefined()
+    expect(latest.current?.defaultPrompt).toBeUndefined()
+  })
+
+  test('a ?promptId= link over a conversation with messages opens a new conversation with the prompt', async () => {
+    const coursePrompt = prompt('course-prompt', 'Course prompt', { type: 'CHAT_INSTANCE' })
+    state.course = {
+      data: { courseId: 'course-1', prompts: [coursePrompt], accessLevel: 'STUDENT', status: 'ACTIVATED' },
+      isFetching: false,
+      refetch: () => {},
+    }
+    const remembered = savedConversation('course-1')
+    conversationStore.setActive('course-1', remembered)
+    const latest = renderChat('/course-1?promptId=course-prompt')
+
+    await waitFor(() => expect(latest.current?.url).toBe('/course-1?new'))
+    expect(latest.current?.conversationId).not.toBe(remembered)
+    expect(latest.current?.activePrompt?.id).toBe('course-prompt')
+    expect(conversationStore.get(remembered)?.promptId).toBeUndefined()
   })
 })

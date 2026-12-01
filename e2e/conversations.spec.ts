@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { strFromU8, unzipSync } from 'fflate'
 import {
   acceptDisclaimer,
@@ -12,7 +12,7 @@ import {
   sendChatMessage,
   useMockModel,
 } from './utils/test-helpers'
-import { adminTest, studentTest } from './fixtures'
+import { adminTest, studentTest, teacherTest } from './fixtures'
 
 const conversationUrl = /\?conversation=[0-9a-f-]{36}$/
 
@@ -46,9 +46,10 @@ for (const [role, roleTest] of [
       await expect(page).toHaveURL(conversationUrl)
       const firstUrl = page.url()
 
+      // New conversations are in the general chat, also from a course's chat
       await page.getByTestId('new-conversation-button').click()
       await expect(page.getByRole('dialog')).toHaveCount(0)
-      await expect(page).toHaveURL(/\?new$/)
+      await expect(page).toHaveURL('/general?new')
       await expect(page.getByTestId('user-message')).toHaveCount(0)
 
       // ?new stays empty over a reload
@@ -176,6 +177,106 @@ adminTest('each conversation restores its own model and prompt', async ({ page }
   await page.getByTestId('new-conversation-button').click()
   await expect(page).toHaveURL(/\?new$/)
   await expect(page.getByTestId('model-selector').first()).toContainText('GPT-6 Luna')
+  await expect(page.getByTestId('prompt-name')).toHaveCount(0)
+})
+
+/** Creates an own prompt in the prompt dialog (open), which then previews it. */
+const createOwnPrompt = async (page: Page, name: string) => {
+  await page.getByTestId('create-personal-prompt-button').click()
+  await page.getByTestId('prompt-name-input').fill(name)
+  await page.getByTestId('system-message-input').fill(name)
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByTestId(`prompt-preview-title-for-${name}`)).toBeVisible()
+}
+
+adminTest('picking a prompt in a conversation with messages opens a new conversation, the old one keeps its prompt', async ({ page }) => {
+  const worker = adminTest.info().workerIndex
+  const [first, second] = [`mocktest pick first ${worker}`, `mocktest pick second ${worker}`]
+  await page.goto('/general?new')
+  await acceptDisclaimer(page)
+  await useMockModel(page)
+
+  // In the new, empty conversation the picks apply to it
+  await page.getByTestId('choose-prompt-button').click()
+  await createOwnPrompt(page, second)
+  await createOwnPrompt(page, first)
+  await closeSnackbars(page)
+  await page.getByTestId('close-modal').click()
+  await expect(page).toHaveURL('/general')
+  await expect(page.getByTestId('prompt-name')).toContainText(first)
+  await sendChatMessage(page, 'say hello first')
+  await closeSendPreference(page)
+  await expect(page.getByTestId('assistant-message')).toContainText(first)
+  await expect(page).toHaveURL(conversationUrl)
+  const firstUrl = page.url()
+
+  // Picking another prompt opens a new conversation with it
+  await page.getByTestId('choose-prompt-button').click()
+  // (My prompts is open, the dialog previews the prompt in use)
+  await page.getByTestId(`prompt-row-${second}`).click()
+  await page.getByTestId('change-to-prompt-button').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page).toHaveURL('/general?new')
+  await expect(page.getByTestId('user-message')).toHaveCount(0)
+  await expect(page.getByTestId('prompt-name')).toContainText(second)
+  await expect(page.getByTestId('chat-input').first()).toBeFocused()
+
+  // The old conversation keeps its prompt
+  await page.getByTestId('conversation-list').getByText('say hello first').click()
+  await expect(page).toHaveURL(firstUrl)
+  await expect(page.getByTestId('assistant-message')).toContainText(first)
+  await expect(page.getByTestId('prompt-name')).toContainText(first)
+
+  // Clearing it opens a new conversation without a prompt; the old one still has its prompt
+  await page.getByRole('button', { name: 'Stop using the prompt' }).click()
+  await expect(page).toHaveURL('/general?new')
+  await expect(page.getByTestId('user-message')).toHaveCount(0)
+  await expect(page.getByTestId('prompt-name')).toHaveCount(0)
+  await page.goBack()
+  await expect(page).toHaveURL(firstUrl)
+  await expect(page.getByTestId('prompt-name')).toContainText(first)
+
+  // Later new conversations start without a prompt, the last pick
+  await page.getByTestId('new-conversation-button').click()
+  await expect(page).toHaveURL('/general?new')
+  await expect(page.getByTestId('prompt-name')).toHaveCount(0)
+})
+
+teacherTest("picking a course's prompt from the general chat opens a new conversation in the course", async ({ page }) => {
+  const promptName = `mocktest cross course ${teacherTest.info().workerIndex}`
+  // The course has a conversation it would reopen on its bare URL
+  await page.goto('/test-course-course-id')
+  await acceptDisclaimer(page)
+  await useMockModel(page)
+  await sendChatMessage(page, 'say in the course')
+  await closeSendPreference(page)
+  await expect(page).toHaveURL(conversationUrl)
+
+  // New conversations are in the general chat
+  await page.getByTestId('new-conversation-button').click()
+  await expect(page).toHaveURL('/general?new')
+  await sendChatMessage(page, 'say in general')
+  await expect(page.getByTestId('assistant-message')).toContainText('in general')
+  await expect(page).toHaveURL(conversationUrl)
+
+  // A prompt made for the course in the general chat's dialog is not picked there
+  await page.getByTestId('choose-prompt-button').click()
+  await page.getByTestId('create-course-prompt-test-course-course-id-button').click()
+  await page.getByTestId('prompt-name-input').fill(promptName)
+  await page.getByTestId('system-message-input').fill(promptName)
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByTestId(`prompt-preview-title-for-${promptName}`)).toBeVisible()
+  await page.getByTestId('change-to-prompt-button').click()
+
+  await expect(page).toHaveURL('/test-course-course-id?new')
+  await expect(page.getByTestId('user-message')).toHaveCount(0)
+  await expect(page.getByTestId('prompt-name')).toContainText(promptName)
+  await sendChatMessage(page, 'say with the course prompt')
+  await expect(page.getByTestId('assistant-message')).toContainText(promptName)
+
+  // The general chat's conversation has no prompt
+  await page.getByTestId('conversation-list').getByText('say in general').click()
+  await expect(page).toHaveURL(/\/general\?conversation=/)
   await expect(page.getByTestId('prompt-name')).toHaveCount(0)
 })
 
