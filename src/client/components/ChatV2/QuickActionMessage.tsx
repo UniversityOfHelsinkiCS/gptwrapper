@@ -6,6 +6,7 @@ import type { SvgIconComponent } from '@mui/icons-material'
 import { useTranslation } from 'react-i18next'
 import type { UserMessage } from '@shared/chat'
 import type { QuickAction } from '@shared/quote'
+import { accessibleTextColor } from '../../theme'
 import { QuoteCard } from './QuoteCard'
 
 const ICONS: Record<QuickAction, SvgIconComponent> = { explain: LightbulbOutlined, summarize: Notes, translate: Translate }
@@ -28,7 +29,7 @@ export const QuickActionMessage = ({ message, action }: { message: UserMessage; 
         component="p"
         variant="subtitle2"
         data-testid="quick-action-header"
-        sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1, color: 'primary.main', fontWeight: 600 }}
+        sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1, color: (theme) => accessibleTextColor(theme, 'primary'), fontWeight: 600 }}
       >
         <Icon fontSize="small" aria-hidden />
         {labels[action]}

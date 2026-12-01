@@ -2,6 +2,7 @@ import ArrowDropDown from '@mui/icons-material/ArrowDropDown'
 import Check from '@mui/icons-material/Check'
 import Close from '@mui/icons-material/Close'
 import { Button, IconButton, ListItemIcon, ListItemText, Menu, MenuItem, Tooltip, Typography } from '@mui/material'
+import { visuallyHidden } from '@mui/utils'
 import { useId, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { baseName, parentPath } from '../../util/myFiles/paths'
@@ -12,9 +13,12 @@ import { baseName, parentPath } from '../../util/myFiles/paths'
  * chat, with its ✕ (mouse) or Delete / Backspace on the focused item (keyboard; the ✕ is not focusable, so the arrow
  * keys move between files as in any menu). The menu stays open while files are removed, so the last one can be removed
  * too. `onFocusFallback` is called when the menu closes without its button (one file left), to put the focus somewhere.
+ * The full path, shown in the tooltip, is also in a visually hidden element with the id `pathId`, for the keyboard and
+ * screen readers (the viewer region is described by it).
  */
 const FileTitleMenu = ({
   titleId,
+  pathId,
   path,
   files,
   onSwitch,
@@ -22,6 +26,7 @@ const FileTitleMenu = ({
   onFocusFallback,
 }: {
   titleId: string
+  pathId: string
   path: string
   files: string[]
   onSwitch: (path: string) => void
@@ -75,25 +80,29 @@ const FileTitleMenu = ({
     remove(file)
   }
 
-  const heading = (
+  // With the menu, the tooltip is on the button, which takes the focus; the heading is not clipped (no `noWrap`), so
+  // the button's focus outline shows in full, and the button's label truncates instead.
+  const heading = hasMenu ? (
+    <Typography id={titleId} component="h2" variant="subtitle1" fontWeight={600} sx={{ minWidth: 0, display: 'flex', whiteSpace: 'nowrap' }}>
+      <Tooltip title={path} describeChild>
+        <Button
+          ref={buttonRef}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          aria-controls={menuOpen ? menuId : undefined}
+          endIcon={<ArrowDropDown />}
+          onClick={() => setOpen(true)}
+          data-testid="file-viewer-files-button"
+          sx={{ font: 'inherit', textTransform: 'none', color: 'inherit', maxWidth: '100%', minWidth: 0, px: 1, ml: -1 }}
+        >
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</span>
+        </Button>
+      </Tooltip>
+    </Typography>
+  ) : (
     <Tooltip title={path} describeChild>
       <Typography id={titleId} component="h2" variant="subtitle1" fontWeight={600} noWrap sx={{ minWidth: 0 }}>
-        {hasMenu ? (
-          <Button
-            ref={buttonRef}
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            aria-controls={menuOpen ? menuId : undefined}
-            endIcon={<ArrowDropDown />}
-            onClick={() => setOpen(true)}
-            data-testid="file-viewer-files-button"
-            sx={{ font: 'inherit', textTransform: 'none', color: 'inherit', maxWidth: '100%', minWidth: 0, px: 1, ml: -1 }}
-          >
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</span>
-          </Button>
-        ) : (
-          name
-        )}
+        {name}
       </Typography>
     </Tooltip>
   )
@@ -101,6 +110,11 @@ const FileTitleMenu = ({
   return (
     <>
       {heading}
+      {parentPath(path) && (
+        <span id={pathId} style={visuallyHidden}>
+          {path}
+        </span>
+      )}
       {(hasMenu || menuOpen) && (
         <span id={hintId} hidden>
           {t('fileViewer:filesMenuHint')}
@@ -111,7 +125,7 @@ const FileTitleMenu = ({
         anchorEl={() => buttonRef.current ?? document.getElementById(titleId)!}
         onClose={close}
         disableRestoreFocus
-        slotProps={{ list: { id: menuId, 'aria-describedby': hintId, 'aria-label': t('fileViewer:filesMenu') }, transition: { onExited } }}
+        slotProps={{ list: { id: menuId, 'aria-label': t('fileViewer:filesMenu') }, transition: { onExited } }}
         data-testid="file-viewer-files-menu"
       >
         {files.map((file, index) => {
@@ -123,7 +137,9 @@ const FileTitleMenu = ({
               role="menuitemradio"
               aria-checked={current}
               selected={current}
-              aria-keyshortcuts="Delete"
+              aria-keyshortcuts="Delete Backspace"
+              // On each item, not the menu: screen readers read an item's description whenever it gets the focus.
+              aria-describedby={hintId}
               onClick={() => switchTo(file)}
               onKeyDown={(event) => onItemKeyDown(event, file)}
               data-testid="file-viewer-files-item"

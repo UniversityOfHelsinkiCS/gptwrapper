@@ -92,8 +92,8 @@ describe('FileViewer file menu', () => {
     expect(second.textContent).toContain('b.md')
     expect(second.textContent).toContain('My files')
     expect(second.getAttribute('aria-checked')).toBe('false')
-    expect(first.getAttribute('aria-keyshortcuts')).toBe('Delete')
-    expect(document.getElementById(menu.getAttribute('aria-describedby')!)?.textContent).toBe('Press Delete to remove the focused file from this chat.')
+    expect(first.getAttribute('aria-keyshortcuts')).toBe('Delete Backspace')
+    expect(document.getElementById(first.getAttribute('aria-describedby')!)?.textContent).toBe('Press Delete or Backspace to remove this file from the chat.')
 
     fireEvent.click(second)
     await screen.findByText('B')

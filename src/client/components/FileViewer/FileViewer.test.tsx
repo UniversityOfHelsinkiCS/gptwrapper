@@ -230,10 +230,10 @@ describe('FileViewer Ask…', () => {
 
   test('the toolbar action is enabled while text in the file is selected, and adds it as a quote', async () => {
     const { onAddQuote, paragraph } = await renderWithAsk()
-    expect(toolbarAsk().disabled).toBe(true)
+    expect(toolbarAsk().getAttribute('aria-disabled') === 'true').toBe(true)
 
     selectText(paragraph)
-    expect(toolbarAsk().disabled).toBe(false)
+    expect(toolbarAsk().getAttribute('aria-disabled') === 'true').toBe(false)
     fireEvent.click(toolbarAsk())
     expect(onAddQuote).toHaveBeenCalledWith(expectedQuote)
 
@@ -241,13 +241,13 @@ describe('FileViewer Ask…', () => {
     act(() => {
       document.dispatchEvent(new Event('selectionchange'))
     })
-    expect(toolbarAsk().disabled).toBe(true)
+    expect(toolbarAsk().getAttribute('aria-disabled') === 'true').toBe(true)
   })
 
   test('a selection outside the file content (the toolbar title) does not count', async () => {
     await renderWithAsk()
     selectText(screen.getByRole('heading', { level: 2, name: 'notes.md' }))
-    expect(toolbarAsk().disabled).toBe(true)
+    expect(toolbarAsk().getAttribute('aria-disabled') === 'true').toBe(true)
   })
 
   test('a mouse selection shows a floating toolbar inside the viewer region, which hides on scroll', async () => {
@@ -285,7 +285,7 @@ describe('FileViewer Ask…', () => {
 
   test('the quick actions send the quote right away with a fixed message, from the toolbar and the floating toolbar', async () => {
     const { onAddQuote, paragraph } = await renderWithAsk()
-    for (const action of ['explain', 'summarize', 'translate']) expect(toolbarButton(action).disabled).toBe(true)
+    for (const action of ['explain', 'summarize', 'translate']) expect(toolbarButton(action).getAttribute('aria-disabled') === 'true').toBe(true)
 
     selectText(paragraph)
     fireEvent.click(toolbarButton('explain'))
@@ -312,12 +312,12 @@ describe('FileViewer Ask…', () => {
   test('the quick actions are disabled while a response streams, Ask… is not', async () => {
     const { onAddQuote, paragraph } = await renderWithAsk({ quickActionsDisabled: true })
     selectText(paragraph)
-    for (const action of ['explain', 'summarize', 'translate']) expect(toolbarButton(action).disabled).toBe(true)
-    expect(toolbarAsk().disabled).toBe(false)
+    for (const action of ['explain', 'summarize', 'translate']) expect(toolbarButton(action).getAttribute('aria-disabled') === 'true').toBe(true)
+    expect(toolbarAsk().getAttribute('aria-disabled') === 'true').toBe(false)
 
     fireEvent.mouseUp(paragraph)
     const floating = screen.getByRole('toolbar', { name: 'Selection actions' })
-    expect((within(floating).getByRole('button', { name: 'Explain' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(within(floating).getByRole('button', { name: 'Explain' }).getAttribute('aria-disabled') === 'true').toBe(true)
     fireEvent.click(within(floating).getByRole('button', { name: 'Ask…' }))
     expect(onAddQuote).toHaveBeenCalledWith(expectedQuote)
   })

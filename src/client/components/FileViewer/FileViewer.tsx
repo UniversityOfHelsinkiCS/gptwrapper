@@ -4,11 +4,11 @@ import FitScreen from '@mui/icons-material/FitScreen'
 import KeyboardDoubleArrowRight from '@mui/icons-material/KeyboardDoubleArrowRight'
 import Remove from '@mui/icons-material/Remove'
 import { Box, Button, IconButton, LinearProgress, Paper, Tooltip, Typography } from '@mui/material'
-import { useCallback, useEffect, useId, useRef, useState, type MouseEvent, type RefObject } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
-import { darkModeLinkColors } from '../../theme'
+import { darkModeLinkColors, focusIndicator } from '../../theme'
 import { focusIndicatorStyle } from '../../util/accessibility'
-import { baseName } from '../../util/myFiles/paths'
+import { baseName, parentPath } from '../../util/myFiles/paths'
 import type { MyFilesStore } from '../../util/myFiles/store'
 import { MarkdownContent } from '../ChatV2/MarkdownContent'
 import { ExperimentalChip } from '../MyFiles/ExperimentalChip'
@@ -71,6 +71,19 @@ type SelectionAction = (typeof SELECTION_ACTIONS)[number]
 
 /** Keeps a click on a selection action from collapsing the selection it acts on. */
 const keepSelection = (event: MouseEvent) => event.preventDefault()
+
+/** Keys that change the selection when pressed with Shift (or select all with Ctrl / Cmd). */
+const SELECTION_KEYS = new Set(['Shift', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'])
+const isSelectionKeyUp = (event: KeyboardEvent) =>
+  (SELECTION_KEYS.has(event.key) && (event.key === 'Shift' || event.shiftKey)) || (event.key.toLowerCase() === 'a' && (event.ctrlKey || event.metaKey))
+
+/** Styles a button as disabled while leaving it focusable (`aria-disabled`), so keyboard and screen reader users find it. */
+const disabledButtonProps = (disabled: boolean, describedBy?: string) =>
+  disabled ? { 'aria-disabled': true as const, className: 'Mui-disabled', 'aria-describedby': describedBy } : {}
+
+/** The first selection action button in `container` that is not disabled. */
+const firstEnabledAction = (container: HTMLElement | null) =>
+  container?.querySelector<HTMLButtonElement>('button[data-action]:not([aria-disabled="true"])') ?? null
 
 /** About how wide the floating toolbar is with its four actions, to keep it inside the content box. */
 const FLOATING_TOOLBAR_WIDTH = 360
@@ -168,12 +181,14 @@ const FileViewer = ({
 }) => {
   const { t } = useTranslation()
   const titleId = useId()
+  const pathId = useId()
+  const selectHintId = useId()
   const regionRef = useRef<HTMLElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const name = baseName(target.path)
   const kind = viewerFileFormat(target.path)
   const isPdf = kind === 'pdf'
-  const { selected, floating, onMouseUp, hideFloating } = useSelectionQuote(contentRef, target.path, isPdf ? pdfPageOf : undefined)
+  const { selected, floating, onMouseUp: showFloating, hideFloating } = useSelectionQuote(contentRef, target.path, isPdf ? pdfPageOf : undefined)
   const content = useFileText(store, target.path, !isPdf)
   const params = { name, interpolation: { escapeValue: false } }
   const pdfContainerRef = useRef<HTMLDivElement>(null)
@@ -182,6 +197,9 @@ const FileViewer = ({
   const pdf = usePdfViewer({ store, path: target.path, containerRef: pdfContainerRef, viewerRef: pdfViewerRef, pageLabel })
   const { goToPage } = pdf
   const toolbarRef = useRef<HTMLDivElement>(null)
+  const actionsRef = useRef<HTMLDivElement>(null)
+  const floatingRef = useRef<HTMLDivElement>(null)
+  const focusInFloating = () => !!floatingRef.current?.contains(document.activeElement)
 
   // A target page (a quote's source) is applied whenever a target is opened.
   useEffect(() => {
@@ -291,7 +309,7 @@ const FileViewer = ({
   const saveScrollTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(saveScrollTimer.current), [])
   const onRegionScroll = () => {
-    if (floating) hideFloating()
+    if (floating && !focusInFloating()) hideFloating()
     const region = regionRef.current
     const key = positionKeyRef.current
     if (isPdf || !region || !key || region.clientHeight === 0 || pendingScroll.current) return
@@ -328,9 +346,55 @@ const FileViewer = ({
     ask: t('fileViewer:ask'),
   }
   const actionDisabled = (action: SelectionAction) => !selected || (action !== 'ask' && quickActionsDisabled)
+  const actionProps = (action: SelectionAction) => disabledButtonProps(actionDisabled(action), selected ? undefined : selectHintId)
+
+  // The floating toolbar is one tab stop; the arrow keys, Home and End move between its enabled actions.
+  const enabledActions = SELECTION_ACTIONS.filter((action) => !actionDisabled(action))
+  const [rovingAction, setRovingAction] = useState<SelectionAction>(SELECTION_ACTIONS[0])
+  const currentRoving = enabledActions.includes(rovingAction) ? rovingAction : enabledActions[0]
+  const onFloatingKeyDown = (event: KeyboardEvent) => {
+    const count = enabledActions.length
+    if (count === 0) return
+    const index = Math.max(0, enabledActions.indexOf(currentRoving))
+    let next: number
+    if (event.key === 'ArrowRight') next = (index + 1) % count
+    else if (event.key === 'ArrowLeft') next = (index - 1 + count) % count
+    else if (event.key === 'Home') next = 0
+    else if (event.key === 'End') next = count - 1
+    else return
+    event.preventDefault()
+    const action = enabledActions[next]
+    setRovingAction(action)
+    floatingRef.current?.querySelector<HTMLButtonElement>(`button[data-action="${action}"]`)?.focus()
+  }
+
+  // Firefox starts Tab navigation from the selection, not from the focused viewer, and the toolbar actions come before
+  // the content: Tab from a selection would leave the viewer. It goes to the first enabled selection action instead.
+  // A keyboard selection (Shift + arrows and the like, caret browsing in Firefox) shows the floating toolbar too, once
+  // the keys are released. Only in the content: the arrow keys also move between the toolbar actions.
+  const onRegionKeyUp = (event: KeyboardEvent<HTMLElement>) => {
+    if (!onAddQuote || !floatingToolbar || !isSelectionKeyUp(event)) return
+    if (toolbarRef.current?.contains(event.target as Node) || floatingRef.current?.contains(event.target as Node)) return
+    showFloating()
+  }
+
+  const onRegionKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key === 'Escape' && floating) {
+      const restore = focusInFloating()
+      hideFloating()
+      if (restore) (isPdf ? pdfContainerRef.current : regionRef.current)?.focus()
+      return
+    }
+    if (event.key !== 'Tab' || event.shiftKey || !selected || !onAddQuote) return
+    if (event.target !== regionRef.current && event.target !== pdfContainerRef.current) return
+    const button = (floating && firstEnabledAction(floatingRef.current)) || firstEnabledAction(actionsRef.current)
+    if (!button) return
+    event.preventDefault()
+    button.focus()
+  }
 
   const message = (text: string, error = false) => (
-    <Typography color={error ? 'error' : 'text.secondary'} sx={{ p: 2 }} data-testid="file-viewer-message">
+    <Typography role={error ? 'alert' : 'status'} color={error ? 'error' : 'text.secondary'} sx={{ p: 2 }} data-testid="file-viewer-message">
       {text}
     </Typography>
   )
@@ -340,21 +404,30 @@ const FileViewer = ({
       component="section"
       ref={regionRef}
       aria-labelledby={titleId}
-      tabIndex={0}
+      aria-describedby={parentPath(target.path) ? pathId : undefined}
+      // A PDF scrolls in its own focusable container, so the region is not a tab stop of its own then.
+      tabIndex={isPdf ? -1 : 0}
       data-testid="file-viewer"
       data-path={target.path}
       onScroll={onRegionScroll}
-      onKeyDown={floating ? (event) => event.key === 'Escape' && hideFloating() : undefined}
+      onKeyDown={onRegionKeyDown}
+      onKeyUp={onRegionKeyUp}
       sx={{
         height: '100%',
         overflow: isPdf ? 'hidden' : 'auto',
         bgcolor: 'background.paper',
         ...(isPdf ? { display: 'flex', flexDirection: 'column' } : {}),
-        ...focusIndicatorStyle(),
+        ...focusIndicatorStyle({ selector: '&:focus-visible' }),
+        // The sticky toolbar and the PDF pages paint over the region's inset outline: they draw its edges themselves.
+        '&:focus-visible > [data-viewer-toolbar]': {
+          boxShadow: `inset 3px 3px 0 ${focusIndicator}, inset -3px 0 0 ${focusIndicator}`,
+        },
+        '&:focus-visible [data-focus-ring]': { borderStyle: 'solid', borderWidth: '0 3px 3px 3px' },
       }}
     >
       <Box
         ref={toolbarRef}
+        data-viewer-toolbar
         sx={{
           position: 'sticky',
           top: 0,
@@ -383,19 +456,34 @@ const FileViewer = ({
           files={files && onSwitchFile && onRemoveFile ? files : [target.path]}
           onSwitch={(path) => onSwitchFile?.(path)}
           onRemove={(path) => onRemoveFile?.(path)}
+          pathId={pathId}
           onFocusFallback={() => regionRef.current?.focus()}
         />
         <ExperimentalChip sx={{ ml: 0, flexShrink: 0 }} />
         {/* The PDF controls get their own row, after the close button. */}
         {isPdf && pdf.status.state === 'ready' && (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, order: 1, width: '100%' }}>
-            <Typography variant="body2" color="text.secondary" data-testid="file-viewer-pdf-page" sx={{ mx: 0.5, whiteSpace: 'nowrap' }}>
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              aria-live="polite"
+              aria-atomic
+              data-testid="file-viewer-pdf-page"
+              sx={{ mx: 0.5, whiteSpace: 'nowrap' }}
+            >
               {t('fileViewer:pageOf', { page: pdf.page, count: pdf.status.pageCount })}
             </Typography>
             <IconButton size="small" onClick={pdf.zoomOut} aria-label={t('fileViewer:zoomOut')} data-testid="file-viewer-zoom-out">
               <Remove fontSize="small" />
             </IconButton>
-            <Typography variant="body2" color="text.secondary" data-testid="file-viewer-zoom" sx={{ minWidth: '3.5em', textAlign: 'center' }}>
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              aria-live="polite"
+              aria-atomic
+              data-testid="file-viewer-zoom"
+              sx={{ minWidth: '3.5em', textAlign: 'center' }}
+            >
               {t('fileViewer:zoomPercent', { percent: Math.round(pdf.scale * 100) })}
             </Typography>
             <IconButton size="small" onClick={pdf.zoomIn} aria-label={t('fileViewer:zoomIn')} data-testid="file-viewer-zoom-in">
@@ -407,15 +495,19 @@ const FileViewer = ({
           </Box>
         )}
         {onAddQuote && (
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, ml: 'auto' }}>
+          <Box ref={actionsRef} sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, ml: 'auto' }}>
+            <span id={selectHintId} hidden>
+              {t('fileViewer:selectTextHint')}
+            </span>
             {SELECTION_ACTIONS.map((action) => (
               <Button
                 key={action}
                 size="small"
                 variant="outlined"
-                disabled={actionDisabled(action)}
+                {...actionProps(action)}
                 onMouseDown={keepSelection}
                 onClick={() => act(action)}
+                data-action={action}
                 data-testid={`file-viewer-${action}`}
                 sx={{ flexShrink: 0 }}
               >
@@ -439,7 +531,7 @@ const FileViewer = ({
       </Box>
       <Box
         ref={contentRef}
-        onMouseUp={onAddQuote && floatingToolbar ? onMouseUp : undefined}
+        onMouseUp={onAddQuote && floatingToolbar ? showFloating : undefined}
         sx={isPdf ? { flex: 1, minHeight: 0, position: 'relative' } : { px: 3, py: 2, position: 'relative' }}
       >
         {isPdf && (
@@ -453,11 +545,24 @@ const FileViewer = ({
               tabIndex={0}
               data-testid="file-viewer-pdf"
               data-page={pdf.status.state === 'ready' ? pdf.page : undefined}
-              onScroll={floating ? hideFloating : undefined}
-              sx={{ position: 'absolute', inset: 0, overflow: 'auto', bgcolor: 'action.hover', ...focusIndicatorStyle() }}
+              onScroll={floating ? () => !focusInFloating() && hideFloating() : undefined}
+              sx={{
+                position: 'absolute',
+                inset: 0,
+                overflow: 'auto',
+                bgcolor: 'action.hover',
+                '&:focus-visible': { outline: 'none' },
+                '&:focus-visible + [data-focus-ring]': { borderStyle: 'solid', borderWidth: '3px' },
+              }}
             >
               <div ref={pdfViewerRef} className="pdfViewer" />
             </Box>
+            {/* The focus ring of the PDF container (and of the region): the pages would paint over an outline. */}
+            <Box
+              data-focus-ring
+              aria-hidden
+              sx={{ position: 'absolute', inset: 0, zIndex: 1, pointerEvents: 'none', borderColor: focusIndicator, borderWidth: 0 }}
+            />
             {pdf.status.state !== 'ready' && (
               <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1, bgcolor: 'background.paper' }}>
                 {pdf.status.state === 'loading' && <LinearProgress aria-label={t('common:loading')} />}
@@ -492,8 +597,10 @@ const FileViewer = ({
         {/* Inside the region, not portalled to the body, so it stays in the landmark. */}
         {onAddQuote && floatingToolbar && floating && selected && (
           <Paper
+            ref={floatingRef}
             role="toolbar"
             aria-label={t('fileViewer:selectionActions')}
+            onKeyDown={onFloatingKeyDown}
             elevation={4}
             data-testid="file-viewer-selection-toolbar"
             sx={{
@@ -512,9 +619,12 @@ const FileViewer = ({
               <Button
                 key={action}
                 size="small"
-                disabled={actionDisabled(action)}
+                {...actionProps(action)}
+                tabIndex={action === currentRoving ? 0 : -1}
                 onMouseDown={keepSelection}
                 onClick={() => act(action)}
+                onFocus={() => !actionDisabled(action) && setRovingAction(action)}
+                data-action={action}
                 data-testid={`file-viewer-selection-${action}`}
               >
                 {actionLabels[action]}
