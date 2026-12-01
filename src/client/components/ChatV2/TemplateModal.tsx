@@ -77,6 +77,12 @@ const TemplateModal: React.FC<{ open: boolean; root: string; children: React.Rea
           boxShadow: 24,
           overflow: 'auto',
           borderRadius: '0.5rem',
+          '@media (max-height: 600px)': {
+            width: '100vw',
+            minHeight: '100dvh',
+            maxHeight: '100dvh',
+            borderRadius: 0,
+          },
         }}
       >
         <Box
@@ -88,6 +94,10 @@ const TemplateModal: React.FC<{ open: boolean; root: string; children: React.Rea
             top: 0,
             zIndex: 999,
             bgcolor: 'background.subtle',
+
+            '@media (max-height: 600px)': {
+              position: 'static',
+            },
           }}
         >
           <Typography variant="h6" component="h2" id="template-modal-title">
@@ -104,7 +114,7 @@ const TemplateModal: React.FC<{ open: boolean; root: string; children: React.Rea
           </TextButton>
         </Box>
         <Divider />
-        <Box sx={{ display: 'flex', p: '0 1rem 1rem 1rem', flex: '1', overflow: 'hidden', position: 'relative' }}>{children}</Box>
+        <Box sx={{ display: 'flex', p: '0 1rem 1rem 1rem', flex: '1', minHeight: 480, overflow: 'hidden', position: 'relative' }}>{children}</Box>
       </Box>
     </Modal>
   )
