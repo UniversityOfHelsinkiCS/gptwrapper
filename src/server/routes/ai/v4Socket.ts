@@ -12,7 +12,7 @@ import shibbolethMiddleware from '../../middleware/shibboleth'
 import userMiddleware from '../../middleware/user'
 import { createClientToolBridge, type ClientToolBridge } from '../../services/agent/clientTools'
 import { runAgent } from '../../services/agent/runAgent'
-import { parseAttachedFolders } from '../../services/agent/tools/fileTools'
+import { parseAttachedFiles, parseAttachedFolders } from '../../services/agent/tools/fileTools'
 import { ApplicationError } from '../../util/ApplicationError'
 import logger from '../../util/logger'
 
@@ -33,6 +33,7 @@ const ChatSocketClientMessageSchema = z.discriminatedUnion('type', [
     input: PostStreamSchemaV4,
     fileSize: z.number().optional(),
     attachedFolders: z.array(z.string()).max(100).optional(),
+    attachedFiles: z.array(z.string()).max(100).optional(),
   }),
   z.object({ type: z.literal('run.abort'), runId: z.string().min(1) }),
   z.object({ type: z.literal('tool.result'), runId: z.string().min(1), callId: z.string().min(1), result: ClientToolResultSchema }),
@@ -205,7 +206,7 @@ const handleConnection = (ws: WebSocket, socketUser: SocketUser, { clientToolTim
       })
     })
 
-  const startRun = async ({ runId, input, fileSize, attachedFolders }: RunStartMessage) => {
+  const startRun = async ({ runId, input, fileSize, attachedFolders, attachedFiles }: RunStartMessage) => {
     const controller = new AbortController()
     const clientTools = createClientToolBridge({
       send: ({ callId, name, input: toolInput }) => void send({ type: 'tool.request', runId, callId, name, input: toolInput }),
@@ -216,7 +217,14 @@ const handleConnection = (ws: WebSocket, socketUser: SocketUser, { clientToolTim
     const startedAt = Date.now()
     // `attachedFolders` (also an empty list) says that the browser runs the My files tools (experimental, for everyone).
     const folders = attachedFolders !== undefined ? parseAttachedFolders(attachedFolders) : null
-    const meta: Record<string, unknown> = { streamVersion: 'v4', transport: 'websocket', fileSize, attachedFolderCount: folders?.length || undefined }
+    const files = folders ? parseAttachedFiles(attachedFiles) : []
+    const meta: Record<string, unknown> = {
+      streamVersion: 'v4',
+      transport: 'websocket',
+      fileSize,
+      attachedFolderCount: folders?.length || undefined,
+      attachedFileCount: files.length || undefined,
+    }
 
     // An aborted run may still be winding down; it must not write into the next run.
     const emit = async (event: ChatEvent) => {
@@ -237,7 +245,7 @@ const handleConnection = (ws: WebSocket, socketUser: SocketUser, { clientToolTim
           meta.timeToStreamStart = Date.now() - startedAt
         },
         emit,
-        clientTools: folders ? { attachedFolders: folders, call: clientTools.call } : undefined,
+        clientTools: folders ? { attachedFolders: folders, attachedFiles: files, call: clientTools.call } : undefined,
       })
       result = runResult
     } catch (error) {

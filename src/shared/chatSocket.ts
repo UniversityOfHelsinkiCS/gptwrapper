@@ -31,6 +31,11 @@ export type ChatSocketClientMessage =
        * always visible. Only the browser decides what the tools can read and write: it checks every path itself.
        */
       attachedFolders?: string[]
+      /**
+       * Single My files files attached to the chat (paths such as `Files/notes.pdf`), next to `attachedFolders`. Sent
+       * with it; like the folders, it only shapes the instructions, the browser checks every path.
+       */
+      attachedFiles?: string[]
     }
   | { type: 'run.abort'; runId: string }
   | { type: 'tool.result'; runId: string; callId: string; result: ClientToolResult }

@@ -36,7 +36,7 @@ const MyFilesUploadEventSchema = z
 const MyFilesAttachFolderEventSchema = z
   .object({
     feature: z.literal('my_files'),
-    action: z.literal('attach_folder'),
+    action: z.enum(['attach_folder', 'attach_file']),
   })
   .strict()
 
@@ -82,8 +82,8 @@ const ConversationHistoryPlainEventSchema = z
  * - `my_files` / `upload`: one event per My files upload action (file picker or drop), not per file, recorded on the
  *   client around the `importFiles` call in `MyFilesDialog`. `fileCount` is the number of files, `fileType` their
  *   extension or `mixed`.
- * - `my_files` / `attach_folder`: the user attaching a folder in `AttachFolders`, recorded on the client. The automatic
- *   attach when a file is opened and detaching are not counted.
+ * - `my_files` / `attach_folder`, `attach_file`: the user attaching a folder, or a single file of `Files`, in
+ *   `AttachFolders`, recorded on the client. The automatic attach when a file is opened and detaching are not counted.
  * - `conversation_history` / `opened`: a past conversation opened by clicking it in the conversation list
  *   (`ConversationList`), recorded on the client. Page loads, new conversations, URL navigation, Back and clicking the
  *   already open conversation are not opens. `tier` is the tier the conversation was in before opening it (`cold` =

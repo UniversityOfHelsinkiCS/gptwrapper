@@ -72,7 +72,7 @@ export type RunAgentParams = {
    * Client-executed tools, for runs over the chat socket (any user, not the HTTP route): the My files tools on the attached folders
    * (maybe none) and `Outputs/` and `Agent notes/`, called in the browser through `call`.
    */
-  clientTools?: { attachedFolders: string[]; call: ClientToolCaller }
+  clientTools?: { attachedFolders: string[]; attachedFiles?: string[]; call: ClientToolCaller }
 }
 
 export type RunAgentResult =
@@ -119,7 +119,8 @@ export const runAgent = async ({ user, chargeUser = user, request, meta, signal,
 
   // The file tools are always on for socket runs whose browser runs them, whatever the prompt has.
   if (clientTools) {
-    const clientRunTools = [...fileToolsFor(clientTools.attachedFolders), ...readPdfFor(clientTools.attachedFolders)]
+    const attachedFiles = clientTools.attachedFiles ?? []
+    const clientRunTools = [...fileToolsFor(clientTools.attachedFolders, attachedFiles), ...readPdfFor([...clientTools.attachedFolders, ...attachedFiles])]
     enabledTools.push(...clientRunTools.filter((tool) => !enabledTools.some((t) => t.name === tool.name)))
   }
 

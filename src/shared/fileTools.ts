@@ -18,6 +18,9 @@ export const isFileToolName = (name: string): name is FileToolName => (FILE_TOOL
 /** At most this many folders can be attached to a chat. */
 export const MAX_ATTACHED_FOLDERS = 20
 
+/** At most this many single files (from the `Files` folder) can be attached to a chat. */
+export const MAX_ATTACHED_FILES = 20
+
 /** Limits of the tool results, so one call cannot fill the model's context. */
 export const FILE_TOOL_LIMITS = {
   /** Characters of a `read_file` result. */
