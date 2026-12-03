@@ -39,7 +39,8 @@ const FileTitleMenu = ({
   const buttonRef = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const name = baseName(path)
-  const hasMenu = files.length >= 2
+  // TODO: is there better UX to closing files when only one is open?
+  const hasMenu = true
   const menuOpen = open && files.length > 0
   const named = (file: string) => ({ name: baseName(file), interpolation: { escapeValue: false } })
 
