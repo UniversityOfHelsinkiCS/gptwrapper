@@ -7,7 +7,7 @@ vi.mock('../../rag/search', () => ({ search: vi.fn() }))
 vi.mock('../../langchain/fileSearchResultsStore', () => ({ ToolResultStore: { saveResults: vi.fn() } }))
 vi.mock('../../../util/logger', () => ({ default: { info: vi.fn(), error: vi.fn(), warn: vi.fn() } }))
 
-import { fileTools, fileToolsFor, parseAttachedFolders } from './fileTools'
+import { fileTools, fileToolsFor, parseAttachedFiles, parseAttachedFolders } from './fileTools'
 import { listAddableTools, validatePromptTools } from './promptTools'
 import { createTools, getToolModule, historyMessageToText, withToolInstructions } from './registry'
 import { ToolError } from './types'
@@ -40,8 +40,10 @@ describe('file tool modules', () => {
   })
 
   test('are all enabled, also without attached folders (Outputs and Agent notes are in every chat)', () => {
-    expect(fileToolsFor([])).toEqual(FILE_TOOL_NAMES.map((name) => ({ name, config: { attachedFolders: [] } })))
-    expect(fileToolsFor(['Course notes'])).toEqual(FILE_TOOL_NAMES.map((name) => ({ name, config: { attachedFolders: ['Course notes'] } })))
+    expect(fileToolsFor([])).toEqual(FILE_TOOL_NAMES.map((name) => ({ name, config: { attachedFolders: [], attachedFiles: [] } })))
+    expect(fileToolsFor(['Course notes'], ['Files/a.md'])).toEqual(
+      FILE_TOOL_NAMES.map((name) => ({ name, config: { attachedFolders: ['Course notes'], attachedFiles: ['Files/a.md'] } })),
+    )
     expect(FILE_TOOL_NAMES).toEqual(expect.arrayContaining(['write_file', 'edit_file', 'delete_file']))
   })
 
@@ -63,8 +65,8 @@ describe('file tool modules', () => {
     const text = withToolInstructions('Be helpful.', fileToolsFor(['Course notes', 'Thesis']))
     expect(text.match(/## Tool: /g)).toHaveLength(1)
     expect(text).toContain('## Tool: ls')
-    expect(text).toContain('- "Course notes": attached to this chat')
-    expect(text).toContain('- "Thesis": attached to this chat')
+    expect(text).toContain('- "Course notes": folder attached to this chat')
+    expect(text).toContain('- "Thesis": folder attached to this chat')
     expect(text).toContain('- "Outputs"')
     expect(text).toContain('- "Agent notes"')
     expect(text).toContain('Use the attached files')
@@ -240,6 +242,30 @@ describe('write tool summarizeForHistory', () => {
     expect(summarize('write_file', part('write_file', { path: 'Course notes/x.md', content }, 'Error: "Course notes/x.md" cannot be changed.', 'error'))).toBe(
       '[Tried to write "Course notes/x.md" in My files, but it failed: Error: "Course notes/x.md" cannot be changed.]',
     )
+  })
+})
+
+test('instructions list attached single files', () => {
+  const text = withToolInstructions('Be helpful.', fileToolsFor([], ['Files/slides.pdf']))
+  expect(text).toContain('- "Files/slides.pdf": file attached to this chat by the student (read-only)')
+  expect(text).not.toContain('has not attached any')
+  expect(text).toContain('Use the attached files')
+})
+
+describe('parseAttachedFiles', () => {
+  test('keeps unique file paths outside the reserved folders', () => {
+    expect(parseAttachedFiles(['Files/a.md', 'Files/a.md', 'Files/sub/b.md'])).toEqual(['Files/a.md', 'Files/sub/b.md'])
+  })
+
+  test('drops folder names, dots, backslashes, control characters, reserved folders and non-strings', () => {
+    expect(
+      parseAttachedFiles(['a.md', 'Files/../x', 'Files/./x', 'Files//x', 'Files/x\\y', 'Files/a\u0000b', 'Outputs/x.md', 'agent notes/x', 3, null]),
+    ).toEqual([])
+    expect(parseAttachedFiles('Files/a.md')).toEqual([])
+  })
+
+  test('keeps at most 20', () => {
+    expect(parseAttachedFiles(Array.from({ length: 30 }, (_, i) => `Files/f${i}`))).toHaveLength(20)
   })
 })
 

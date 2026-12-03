@@ -455,6 +455,57 @@ adminTest('the agent reads a file from an attached folder in the browser', async
   }
 })
 
+adminTest('single files of Files can be attached from its submenu, and the agent sees only those', async ({ page }) => {
+  const root = mkdtempSync(join(tmpdir(), 'my-files-single-'))
+  const sentFrames: string[] = []
+  page.on('websocket', (ws) => ws.on('framesent', (frame) => sentFrames.push(String(frame.payload))))
+  try {
+    // Sorted first, so the mock model would read it if it could see it
+    writeFileSync(join(root, 'a-private.md'), 'The answers are 42.')
+    writeFileSync(join(root, 'b-notes.md'), 'The exam is in hall 1.')
+
+    await page.goto('/test-course-course-id')
+    await acceptDisclaimer(page)
+    await useMockModel(page)
+    await page.getByTestId('my-files-button').click()
+    const dialog = page.getByRole('dialog', { name: 'My files' })
+    await dialog.getByTestId('my-files-input-files').setInputFiles([join(root, 'a-private.md'), join(root, 'b-notes.md')])
+    await expect(dialog.getByTestId('my-files-status')).toContainText('New: 2')
+    await dialog.getByTestId('my-files-close').click()
+    await expect(dialog).toBeHidden()
+
+    await page.getByTestId('attach-folders-button').click()
+    const filesItem = page.getByRole('menuitem', { name: 'Files' })
+    await expect(filesItem).toHaveAttribute('aria-haspopup', 'menu')
+    // Opened from the keyboard with ArrowRight
+    await filesItem.focus()
+    await page.keyboard.press('ArrowRight')
+    const subMenu = page.getByTestId('attach-files-menu')
+    await subMenu.getByRole('menuitemcheckbox', { name: 'b-notes.md' }).click()
+    await expect(subMenu.getByRole('menuitemcheckbox', { name: 'b-notes.md' })).toHaveAttribute('aria-checked', 'true')
+    await expect(subMenu.getByRole('menuitemcheckbox', { name: 'Whole folder' })).toHaveAttribute('aria-checked', 'false')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await expect(page.getByTestId('attached-file')).toHaveAttribute('data-file', 'Files/b-notes.md')
+    await expect(page.getByTestId('attached-folder')).toHaveCount(0)
+
+    // The mock model lists `Files` and reads the first file it sees: only the attached one
+    await sendChatMessage(page, 'files Files')
+    await closeSendPreference(page)
+    await expect(page.getByTestId('assistant-message')).toContainText('The exam is in hall 1.')
+    await expect(page.getByTestId('assistant-message')).not.toContainText('42')
+    const runStart = sentFrames.map((frame) => JSON.parse(frame)).find((message) => message.type === 'run.start')
+    expect(runStart).toMatchObject({ attachedFolders: [], attachedFiles: ['Files/b-notes.md'] })
+
+    // The attached file survives a reload
+    await page.reload()
+    await expect(page.getByTestId('attached-file')).toHaveAttribute('data-file', 'Files/b-notes.md')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 studentTest('students can attach folders', async ({ page }) => {
   await page.goto('/general')
   await acceptDisclaimer(page)

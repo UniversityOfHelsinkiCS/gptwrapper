@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from 'vitest'
 import type { ClientToolResult } from '../../../shared/chatSocket'
 import { FILE_TOOL_LIMITS } from '../../../shared/fileTools'
-import { executeFileTool, FileToolError, globToRegExp, isOutputWrite, resolveAgentPath, resolveWritePath, visibleFolders } from './agentTools'
+import { executeFileTool, FileToolError, globToRegExp, isOutputWrite, resolveAgentPath, resolveWritePath, visibleFiles, visibleFolders } from './agentTools'
 import { createMemoryStore } from './memoryStore'
 import { PdfParseError } from './pdfText'
 import type { MyFilesStore } from './store'
@@ -25,6 +25,17 @@ describe('visibleFolders', () => {
 
   test('drop reserved names in any case, nested paths, dots and duplicates', () => {
     expect(visibleFolders(['outputs', 'AGENT NOTES', 'a/b', '..', '.', '', 'x\\y', '/abs', 'Ok', 'Ok'])).toEqual(['Ok', 'Outputs', 'Agent notes'])
+  })
+})
+
+describe('visibleFiles', () => {
+  test('are valid file paths outside the reserved and the visible folders', () => {
+    expect(
+      visibleFiles(
+        ['Files/a.md', 'Files/a.md', 'Files/sub/b.md', 'a.md', 'Outputs/x.md', 'outputs/y.md', 'Files/../x', 'Files//c.md', 'Thesis/d.md'],
+        ['Thesis'],
+      ),
+    ).toEqual(['Files/a.md', 'Files/sub/b.md'])
   })
 })
 
@@ -281,6 +292,53 @@ describe('executeFileTool', () => {
       expect(errorOf(await run('grep', { pattern: 'exam', path: '../Secret' }))).toContain('not a valid path')
       expect(errorOf(await run('grep', { pattern: '(' }))).toContain('not a valid JavaScript regular expression')
     })
+  })
+})
+
+describe('executeFileTool with attached files', () => {
+  let store: MyFilesStore
+  const run = (name: string, input: unknown) => executeFileTool(store, ['Course notes'], name, input, { attachedFiles: ['Files/notes.md'] })
+
+  beforeEach(async () => {
+    store = createMemoryStore()
+    await store.write('Course notes/syllabus.md', 'The exam is on Friday.')
+    await store.write('Files/notes.md', 'The exam is in hall 1.')
+    await store.write('Files/private.md', 'The exam answers are 42.')
+  })
+
+  test('ls of the root lists the attached files next to the folders', async () => {
+    const lines = okContent(await run('ls', { path: '' })).split('\n')
+    expect(lines[0]).toBe('The folders and files you can see in My files (2):')
+    expect(lines.slice(1)).toEqual(['Course notes/', 'Files/notes.md (22 bytes)'])
+  })
+
+  test('ls of the folder of an attached file shows only the attached files', async () => {
+    expect(
+      okContent(await run('ls', { path: 'Files' }))
+        .split('\n')
+        .slice(1),
+    ).toEqual(['Files/notes.md (22 bytes)'])
+  })
+
+  test('reads an attached file but not the other files of its folder', async () => {
+    expect(okContent(await run('read_file', { path: 'Files/notes.md' }))).toContain('hall 1')
+    expect(errorOf(await run('read_file', { path: 'Files/private.md' }))).toContain('outside the folders and files you can see')
+  })
+
+  test('glob and grep search the attached files, not the rest of their folder', async () => {
+    expect(
+      okContent(await run('glob', { pattern: '**/*.md' }))
+        .split('\n')
+        .slice(1),
+    ).toEqual(['Course notes/syllabus.md', 'Files/notes.md'])
+    const grep = okContent(await run('grep', { pattern: 'exam' }))
+    expect(grep).toContain('Files/notes.md:1')
+    expect(grep).not.toContain('42')
+    expect(okContent(await run('grep', { pattern: 'exam', path: 'Files' }))).not.toContain('42')
+  })
+
+  test('cannot write an attached file', async () => {
+    expect(errorOf(await run('write_file', { path: 'Files/notes.md', content: 'x' }))).toContain('outside the folders')
   })
 })
 

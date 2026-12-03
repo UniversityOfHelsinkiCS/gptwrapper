@@ -7,12 +7,12 @@ import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vi
 vi.mock('../common/accessibility/SnackbarAnnouncer', () => ({ announceToScreenReader: vi.fn() }))
 vi.mock('../../util/featureEvents', () => ({ trackFeatureEvent: vi.fn() }))
 
-import { MAX_ATTACHED_FOLDERS } from '../../../shared/fileTools'
+import { MAX_ATTACHED_FILES, MAX_ATTACHED_FOLDERS } from '../../../shared/fileTools'
 import en from '../../locales/en.json'
 import { trackFeatureEvent } from '../../util/featureEvents'
 import { announceToScreenReader } from '../common/accessibility/SnackbarAnnouncer'
 import type { FileViewerControls, ViewerTarget } from '../FileViewer/FileViewerContext'
-import { foldersToAttach, folderToAttach, useAttachOpenedFolder } from './attachOpenedFolder'
+import { attachmentFor, attachmentsFor, useAttachOpenedFolder, type ChatAttachments } from './attachOpenedFolder'
 
 const i18n = i18next.createInstance()
 
@@ -26,46 +26,57 @@ beforeEach(() => {
 afterEach(cleanup)
 
 const fullList = Array.from({ length: MAX_ATTACHED_FOLDERS }, (_, i) => `Folder ${i}`)
+const fullFiles = Array.from({ length: MAX_ATTACHED_FILES }, (_, i) => `Files/file ${i}.md`)
+const only = (folders: string[], files: string[] = []): ChatAttachments => ({ folders, files })
 
-describe('folderToAttach', () => {
-  test('is the top-level folder of a file in a folder, also deeper down', () => {
-    expect(folderToAttach('Course notes/lecture.md', [])).toBe('Course notes')
-    expect(folderToAttach('Course notes/week1/lecture.md', ['Thesis'])).toBe('Course notes')
+describe('attachmentFor', () => {
+  test('is the top-level folder of a file in a folder', () => {
+    expect(attachmentFor('Course notes/lecture.md', only([]))).toEqual({ kind: 'folder', path: 'Course notes' })
+    expect(attachmentFor('Course notes/week1/lecture.md', only(['Thesis']))).toEqual({ kind: 'folder', path: 'Course notes' })
   })
 
-  test('is none for a root-level file', () => {
-    expect(folderToAttach('loose.md', [])).toBeNull()
+  test('is the file itself in Files, where single unrelated files go', () => {
+    expect(attachmentFor('Files/slides.pdf', only([]))).toEqual({ kind: 'file', path: 'Files/slides.pdf' })
+    expect(attachmentFor('Files/slides.pdf', only([], ['Files/slides.pdf']))).toBeNull()
+    // Already in the chat with its folder
+    expect(attachmentFor('Files/slides.pdf', only(['Files']))).toBeNull()
+    expect(attachmentFor('Files/slides.pdf', only([], fullFiles))).toBeNull()
   })
 
-  test('is none in Outputs and Agent notes, which the agent always sees', () => {
-    expect(folderToAttach('Outputs/plan.md', [])).toBeNull()
-    expect(folderToAttach('Agent notes/learner-profile.md', [])).toBeNull()
-    expect(folderToAttach('outputs/plan.md', [])).toBeNull()
+  test('is none for a file at the root', () => {
+    expect(attachmentFor('loose.md', only([]))).toBeNull()
   })
 
-  test('is none for a folder already attached', () => {
-    expect(folderToAttach('Course notes/lecture.md', ['Course notes'])).toBeNull()
+  test('is none in the folders the agent always sees', () => {
+    expect(attachmentFor('Outputs/plan.md', only([]))).toBeNull()
+    expect(attachmentFor('Agent notes/learner-profile.md', only([]))).toBeNull()
+    expect(attachmentFor('outputs/plan.md', only([]))).toBeNull()
   })
 
-  test('is none when the list is full', () => {
-    expect(folderToAttach('Course notes/lecture.md', fullList)).toBeNull()
-    expect(folderToAttach('Course notes/lecture.md', fullList.slice(1))).toBe('Course notes')
+  test('is none when the folder is attached already', () => {
+    expect(attachmentFor('Course notes/lecture.md', only(['Course notes']))).toBeNull()
+  })
+
+  test('is none when the folder list is full', () => {
+    expect(attachmentFor('Course notes/lecture.md', only(fullList))).toBeNull()
+    expect(attachmentFor('Course notes/lecture.md', only(fullList.slice(1)))).toEqual({ kind: 'folder', path: 'Course notes' })
   })
 })
 
-describe('foldersToAttach', () => {
-  test('is the folders of the quoted files not attached yet, once each, in order', () => {
-    expect(foldersToAttach(['Thesis/draft.md', 'Course notes/a.md', 'Course notes/week1/b.md', 'Course notes/c.md'], ['Thesis'])).toEqual(['Course notes'])
-    expect(foldersToAttach(['B/x.md', 'A/y.md'], [])).toEqual(['B', 'A'])
+describe('attachmentsFor', () => {
+  test('gives each new folder or file once, in order', () => {
+    expect(attachmentsFor(['Thesis/draft.md', 'Course notes/a.md', 'Course notes/week1/b.md', 'Files/x.pdf', 'Files/x.pdf'], only(['Thesis']))).toEqual([
+      { kind: 'folder', path: 'Course notes' },
+      { kind: 'file', path: 'Files/x.pdf' },
+    ])
   })
 
-  test('skips root-level files and the folders the agent always sees', () => {
-    expect(foldersToAttach(['loose.md', 'Outputs/plan.md', 'Agent notes/learner-profile.md'], [])).toEqual([])
+  test('skips files that need nothing', () => {
+    expect(attachmentsFor(['loose.md', 'Outputs/plan.md', 'Agent notes/learner-profile.md'], only([]))).toEqual([])
   })
 
-  test('adds only as many as fit', () => {
-    expect(foldersToAttach(['A/x.md', 'B/y.md'], fullList.slice(1))).toEqual(['A'])
-    expect(foldersToAttach(['A/x.md'], fullList)).toEqual([])
+  test('stops at the limit', () => {
+    expect(attachmentsFor(['A/x.md', 'B/y.md'], only(fullList.slice(1)))).toEqual([{ kind: 'folder', path: 'A' }])
   })
 })
 
@@ -73,12 +84,11 @@ const viewerWith = (target: ViewerTarget | null, focusOnOpen: boolean) => ({ tar
 
 const wrapper = ({ children }: { children: ReactNode }) => <I18nextProvider i18n={i18n}>{children}</I18nextProvider>
 
-const renderAttach = (viewer: FileViewerControls | null, attachedFolders: string[] = []) => {
+const renderAttach = (viewer: FileViewerControls | null, folders: string[] = []) => {
   const setAttachedFolders = vi.fn()
   const hook = renderHook(
-    ({ viewer, attachedFolders }: { viewer: FileViewerControls | null; attachedFolders: string[] }) =>
-      useAttachOpenedFolder(viewer, attachedFolders, setAttachedFolders),
-    { wrapper, initialProps: { viewer, attachedFolders } },
+    ({ viewer, attached }: { viewer: FileViewerControls | null; attached: ChatAttachments }) => useAttachOpenedFolder(viewer, attached, setAttachedFolders),
+    { wrapper, initialProps: { viewer, attached: only(folders) } },
   )
   return { ...hook, setAttachedFolders }
 }
@@ -86,10 +96,16 @@ const renderAttach = (viewer: FileViewerControls | null, attachedFolders: string
 describe('useAttachOpenedFolder', () => {
   test('attaches the folder of a file the user opens and announces it', () => {
     const { setAttachedFolders } = renderAttach(viewerWith({ path: 'Course notes/lecture.md' }, true), ['Thesis'])
-    expect(setAttachedFolders).toHaveBeenCalledWith(['Thesis', 'Course notes'])
+    expect(setAttachedFolders).toHaveBeenCalledWith(only(['Thesis', 'Course notes']))
     expect(announceToScreenReader).toHaveBeenCalledWith('Folder Course notes attached to the chat')
     // The automatic attach is not the user attaching a folder
     expect(trackFeatureEvent).not.toHaveBeenCalled()
+  })
+
+  test('attaches only the file itself when it is in Files', () => {
+    const { setAttachedFolders } = renderAttach(viewerWith({ path: 'Files/slides.pdf' }, true), ['Thesis'])
+    expect(setAttachedFolders).toHaveBeenCalledWith(only(['Thesis'], ['Files/slides.pdf']))
+    expect(announceToScreenReader).toHaveBeenCalledWith('File slides.pdf attached to the chat')
   })
 
   test('does nothing for a file restored on load', () => {
@@ -115,12 +131,12 @@ describe('useAttachOpenedFolder', () => {
     expect(setAttachedFolders).toHaveBeenCalledTimes(1)
 
     // Detached with the chip: the same open re-renders, nothing happens
-    rerender({ viewer: viewerWith(target, true), attachedFolders: [] })
+    rerender({ viewer: viewerWith(target, true), attached: only([]) })
     expect(setAttachedFolders).toHaveBeenCalledTimes(1)
 
     // Opening it again (a new target) attaches it again
-    rerender({ viewer: viewerWith({ path: 'Course notes/lecture.md', page: 2 }, true), attachedFolders: [] })
+    rerender({ viewer: viewerWith({ path: 'Course notes/lecture.md', page: 2 }, true), attached: only([]) })
     expect(setAttachedFolders).toHaveBeenCalledTimes(2)
-    expect(setAttachedFolders).toHaveBeenLastCalledWith(['Course notes'])
+    expect(setAttachedFolders).toHaveBeenLastCalledWith(only(['Course notes']))
   })
 })

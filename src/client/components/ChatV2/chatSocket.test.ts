@@ -189,11 +189,11 @@ describe('client-executed tools', () => {
   test('sends the attached folders, runs a requested tool and sends its result', async () => {
     const { sockets, connection } = setup()
     const execute = vi.fn(async () => ({ status: 'ok' as const, content: 'listing', artifact: { tool: 'ls' } }))
-    const started = new WebSocketChatTransport(connection).start({ ...run, clientTools: { attachedFolders: ['Course notes'], execute } })
+    const started = new WebSocketChatTransport(connection).start({ ...run, clientTools: { attachedFolders: ['Course notes'], attachedFiles: [], execute } })
     sockets[0].open()
     await flush()
 
-    expect(sockets[0].sent).toEqual([{ type: 'run.start', runId: '1', input: run.input, attachedFolders: ['Course notes'] }])
+    expect(sockets[0].sent).toEqual([{ type: 'run.start', runId: '1', input: run.input, attachedFolders: ['Course notes'], attachedFiles: [] }])
     sockets[0].receive({ type: 'run.event', runId: '1', event: text('a') })
     const result = await started
     sockets[0].receive({ type: 'tool.request', runId: '1', callId: 'call_1', name: 'ls', input: { path: 'Course notes' } })
@@ -215,10 +215,10 @@ describe('client-executed tools', () => {
   test('client tools without attached folders still tell the server that the browser runs them', async () => {
     const { sockets, connection } = setup()
     const execute = vi.fn(async () => ({ status: 'ok' as const, content: 'done' }))
-    void new WebSocketChatTransport(connection).start({ ...run, clientTools: { attachedFolders: [], execute } })
+    void new WebSocketChatTransport(connection).start({ ...run, clientTools: { attachedFolders: [], attachedFiles: [], execute } })
     sockets[0].open()
     await flush()
-    expect(sockets[0].sent).toEqual([{ type: 'run.start', runId: '1', input: run.input, attachedFolders: [] }])
+    expect(sockets[0].sent).toEqual([{ type: 'run.start', runId: '1', input: run.input, attachedFolders: [], attachedFiles: [] }])
   })
 
   test('without client tools, or when the tool throws, the result is an error', async () => {
@@ -242,7 +242,7 @@ describe('client-executed tools', () => {
       throw new Error('boom')
     })
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    const second = new WebSocketChatTransport(connection).start({ ...run, clientTools: { attachedFolders: ['A'], execute } })
+    const second = new WebSocketChatTransport(connection).start({ ...run, clientTools: { attachedFolders: ['A'], attachedFiles: [], execute } })
     await flush()
     sockets[0].receive({ type: 'tool.request', runId: '2', callId: 'call_2', name: 'ls', input: {} })
     await flush()
