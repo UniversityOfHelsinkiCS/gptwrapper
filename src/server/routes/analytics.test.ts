@@ -13,7 +13,14 @@ vi.mock('@sentry/node', () => ({
 import logger from '../util/logger'
 import analyticsRouter from './analytics'
 
-const api = startTestServer('/analytics', analyticsRouter, () => ({ id: 'user-1', username: 'student', isAdmin: false }))
+const api = startTestServer('/analytics', analyticsRouter, () => ({
+  id: 'user-1',
+  username: 'student',
+  isAdmin: false,
+  isEmployee: false,
+  iamGroups: ['hy-ttdk-students'],
+}))
+const userFlags = { isAdmin: false, isEmployee: false, isStudent: true }
 
 const post = (body: unknown) => api.fetch('/analytics/events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 
@@ -27,7 +34,7 @@ describe('POST /analytics/events', () => {
     const res = await post(event)
 
     expect(res.status).toBe(204)
-    expect(vi.mocked(logger.info).mock.calls).toEqual([['FeatureEvent', event]])
+    expect(vi.mocked(logger.info).mock.calls).toEqual([['FeatureEvent', { ...event, ...userFlags }]])
   })
 
   test('records a valid event with no user fields and returns 204', async () => {
@@ -35,7 +42,7 @@ describe('POST /analytics/events', () => {
     const res = await post(event)
 
     expect(res.status).toBe(204)
-    expect(vi.mocked(logger.info).mock.calls).toEqual([['FeatureEvent', event]])
+    expect(vi.mocked(logger.info).mock.calls).toEqual([['FeatureEvent', { ...event, ...userFlags }]])
   })
 
   test.each([
