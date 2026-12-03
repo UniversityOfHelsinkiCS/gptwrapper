@@ -788,10 +788,11 @@ adminTest.describe('axe wcag scan for chat with attached folders', () => {
       await dialog.getByTestId('my-files-close').click()
       await expect(dialog).toBeHidden()
 
-      await page.getByTestId('attach-folders-button').click()
-      await page.getByRole('menuitemcheckbox', { name: 'Course notes' }).click()
-      await page.keyboard.press('Escape')
-      await expect(page.getByRole('menu')).toBeHidden()
+      await page.getByTestId('attach-button').click()
+      await page.getByTestId('attach-from-my-files-option').click()
+      await page.getByRole('checkbox', { name: 'Course notes' }).check()
+      await page.getByTestId('attach-picker-done').click()
+      await expect(page.getByTestId('attach-picker')).toBeHidden()
 
       // The mock model lists the attached folder and reads its first file
       await sendChatMessage(page, 'files Course notes')
@@ -829,10 +830,11 @@ adminTest.describe('axe wcag scan for chat with the PDF reader subagent', () => 
       await dialog.getByTestId('my-files-close').click()
       await expect(dialog).toBeHidden()
 
-      await page.getByTestId('attach-folders-button').click()
-      await page.getByRole('menuitemcheckbox', { name: 'Course notes' }).click()
-      await page.keyboard.press('Escape')
-      await expect(page.getByRole('menu')).toBeHidden()
+      await page.getByTestId('attach-button').click()
+      await page.getByTestId('attach-from-my-files-option').click()
+      await page.getByRole('checkbox', { name: 'Course notes' }).check()
+      await page.getByTestId('attach-picker-done').click()
+      await expect(page.getByTestId('attach-picker')).toBeHidden()
 
       // The mock model delegates the PDF to read_pdf, whose subagent reads it in the browser
       await sendChatMessage(page, 'pdfread Course notes/book.pdf')

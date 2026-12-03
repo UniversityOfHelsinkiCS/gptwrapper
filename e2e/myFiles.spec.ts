@@ -398,11 +398,11 @@ const attachCourseNotes = async (page: Page, root: string) => {
   await dialog.getByTestId('my-files-close').click()
   await expect(dialog).toBeHidden()
 
-  await page.getByTestId('attach-folders-button').click()
-  await page.getByRole('menuitemcheckbox', { name: 'Course notes' }).click()
-  await expect(page.getByRole('menuitemcheckbox', { name: 'Course notes' })).toHaveAttribute('aria-checked', 'true')
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('menu')).toBeHidden()
+  await page.getByTestId('attach-button').click()
+  await page.getByTestId('attach-from-my-files-option').click()
+  await page.getByRole('checkbox', { name: 'Course notes' }).check()
+  await page.getByTestId('attach-picker-done').click()
+  await expect(page.getByTestId('attach-picker')).toBeHidden()
   await expect(page.getByTestId('attached-folder')).toHaveAttribute('data-folder', 'Course notes')
 }
 
@@ -455,7 +455,7 @@ adminTest('the agent reads a file from an attached folder in the browser', async
   }
 })
 
-adminTest('single files of Files can be attached from its submenu, and the agent sees only those', async ({ page }) => {
+adminTest('single files of Files can be attached from the picker, and the agent sees only those', async ({ page }) => {
   const root = mkdtempSync(join(tmpdir(), 'my-files-single-'))
   const sentFrames: string[] = []
   page.on('websocket', (ws) => ws.on('framesent', (frame) => sentFrames.push(String(frame.payload))))
@@ -474,19 +474,14 @@ adminTest('single files of Files can be attached from its submenu, and the agent
     await dialog.getByTestId('my-files-close').click()
     await expect(dialog).toBeHidden()
 
-    await page.getByTestId('attach-folders-button').click()
-    const filesItem = page.getByRole('menuitem', { name: 'Files' })
-    await expect(filesItem).toHaveAttribute('aria-haspopup', 'menu')
-    // Opened from the keyboard with ArrowRight
-    await filesItem.focus()
-    await page.keyboard.press('ArrowRight')
-    const subMenu = page.getByTestId('attach-files-menu')
-    await subMenu.getByRole('menuitemcheckbox', { name: 'b-notes.md' }).click()
-    await expect(subMenu.getByRole('menuitemcheckbox', { name: 'b-notes.md' })).toHaveAttribute('aria-checked', 'true')
-    await expect(subMenu.getByRole('menuitemcheckbox', { name: 'Whole folder' })).toHaveAttribute('aria-checked', 'false')
+    await page.getByTestId('attach-button').click()
+    await page.getByTestId('attach-from-my-files-option').click()
+    const picker = page.getByRole('dialog', { name: 'Attach from My files' })
+    await picker.getByRole('button', { name: 'Show files in Files' }).click()
+    await picker.getByRole('checkbox', { name: 'b-notes.md' }).check()
+    await expect(picker.getByRole('checkbox', { name: 'Files', exact: true })).not.toBeChecked()
     await page.keyboard.press('Escape')
-    await page.keyboard.press('Escape')
-    await expect(page.getByRole('menu')).toHaveCount(0)
+    await expect(picker).toBeHidden()
     await expect(page.getByTestId('attached-file')).toHaveAttribute('data-file', 'Files/b-notes.md')
     await expect(page.getByTestId('attached-folder')).toHaveCount(0)
 
@@ -510,7 +505,7 @@ studentTest('students can attach folders', async ({ page }) => {
   await page.goto('/general')
   await acceptDisclaimer(page)
   await expect(page.getByTestId('chat-input')).toBeVisible()
-  await expect(page.getByTestId('attach-folders-button')).toBeVisible()
+  await expect(page.getByTestId('attach-button')).toBeVisible()
 })
 
 adminTest('opening a file attaches its folder to the chat', async ({ page }) => {
