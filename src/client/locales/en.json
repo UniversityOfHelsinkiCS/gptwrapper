@@ -1261,13 +1261,6 @@
     "empty": "No conversations yet",
     "noMatches": "No matching conversations",
     "filterResults": "Matching conversations: {{count}}",
-    "groups": {
-      "today": "Today",
-      "yesterday": "Yesterday",
-      "previous7Days": "Previous 7 days",
-      "previous30Days": "Previous 30 days",
-      "older": "Older"
-    },
     "showMore": "Show more",
     "streaming": "Answering",
     "actions": "Actions for {{title}}",

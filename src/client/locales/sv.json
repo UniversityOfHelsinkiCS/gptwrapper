@@ -1236,13 +1236,6 @@
     "empty": "Inga konversationer ännu",
     "noMatches": "Inga matchande konversationer",
     "filterResults": "Matchande konversationer: {{count}}",
-    "groups": {
-      "today": "I dag",
-      "yesterday": "I går",
-      "previous7Days": "Föregående 7 dagar",
-      "previous30Days": "Föregående 30 dagar",
-      "older": "Äldre"
-    },
     "showMore": "Visa fler",
     "streaming": "Svarar",
     "actions": "Åtgärder för {{title}}",

@@ -25,7 +25,7 @@ import { type ConversationMeta, conversationStore, GENERAL_COURSE_ID } from '../
 import { trackFeatureEvent } from '../../util/featureEvents'
 import { announceToScreenReader } from '../common/accessibility/SnackbarAnnouncer'
 import { enqueueSnackbar } from '../common/Snackbar'
-import { CONVERSATION_GROUP_PAGE_SIZE, type ConversationGroupKey, filterConversations, groupConversations } from './conversationListGroups'
+import { CONVERSATION_PAGE_SIZE, filterConversations } from './conversationListFilter'
 import { CONVERSATION_PARAM } from './useConversationRoute'
 import { SectionLabel } from './general/SectionLabel'
 
@@ -80,7 +80,7 @@ const ConversationList = ({ openConversationId, streamingConversationId, onPick,
   const conversations = useConversations()
   const { courses } = useUserCourses()
   const [filter, setFilter] = useState('')
-  const [shown, setShown] = useState<Partial<Record<ConversationGroupKey, number>>>({})
+  const [shown, setShown] = useState(CONVERSATION_PAGE_SIZE)
   const [menu, setMenu] = useState<{ anchor: HTMLElement; conversation: ConversationMeta } | null>(null)
   const [dialog, setDialog] = useState<DialogState>(null)
   const ownNavRef = useRef<HTMLElement>(null)
@@ -106,7 +106,6 @@ const ConversationList = ({ openConversationId, streamingConversationId, onPick,
   const showFilter = conversations.length > CONVERSATION_FILTER_THRESHOLD
   const query = showFilter ? filter : ''
   const filtered = filterConversations(conversations, query, courseLabel)
-  const groups = groupConversations(filtered, Date.now())
 
   // The filter changes the list, which is not where focus is: screen readers hear the number of matches.
   const matchCount = filtered.length
@@ -184,60 +183,50 @@ const ConversationList = ({ openConversationId, streamingConversationId, onPick,
           <Typography sx={{ px: 1, py: 1, fontSize: '0.875rem', color: 'text.secondary' }} data-testid="conversation-list-empty">
             {t('conversations:empty')}
           </Typography>
-        ) : groups.length === 0 ? (
+        ) : filtered.length === 0 ? (
           <Typography sx={{ px: 1, py: 1, fontSize: '0.875rem', color: 'text.secondary' }} data-testid="conversation-list-no-matches">
             {t('conversations:noMatches')}
           </Typography>
         ) : (
-          groups.map((group) => {
-            const limit = shown[group.key] ?? CONVERSATION_GROUP_PAGE_SIZE
-            const groupHeadingId = `${headingId}-${group.key}`
-            return (
-              <Box key={group.key} data-testid={`conversation-group-${group.key}`} sx={{ mb: 1 }}>
-                <Typography component="h3" id={groupHeadingId} sx={{ px: 1, pt: 1, pb: 0.5, fontSize: '0.75rem', fontWeight: 600, color: 'text.secondary' }}>
-                  {t(`conversations:groups.${group.key}`)}
-                </Typography>
-                <Box component="ul" aria-labelledby={groupHeadingId} sx={{ listStyle: 'none', m: 0, p: 0 }}>
-                  {group.conversations.slice(0, limit).map((conversation) => (
-                    <ConversationRow
-                      key={conversation.id}
-                      conversation={conversation}
-                      title={titleOf(conversation)}
-                      courseLabel={conversation.courseId !== currentCourseId ? courseLabel(conversation) : null}
-                      isOpen={conversation.id === openConversationId}
-                      isStreaming={conversation.id === streamingConversationId}
-                      menuOpen={menu?.conversation.id === conversation.id}
-                      menuId={menuId}
-                      onPick={() => {
-                        // Only opening another conversation counts, read before opening promotes it to the hot tier.
-                        if (conversation.id !== openConversationId) {
-                          trackFeatureEvent({
-                            feature: 'conversation_history',
-                            action: 'opened',
-                            tier: conversation.tier,
-                            crossCourse: conversation.courseId !== currentCourseId,
-                          })
-                        }
-                        onPick?.()
-                      }}
-                      onOpenMenu={(anchor) => setMenu({ anchor, conversation })}
-                    />
-                  ))}
-                </Box>
-                {group.conversations.length > limit && (
-                  <Button
-                    size="small"
-                    variant="text"
-                    onClick={() => setShown((prev) => ({ ...prev, [group.key]: limit + CONVERSATION_GROUP_PAGE_SIZE }))}
-                    data-testid={`conversation-show-more-${group.key}`}
-                    sx={{ ml: 0.5, textTransform: 'none' }}
-                  >
-                    {t('conversations:showMore')}
-                  </Button>
-                )}
-              </Box>
-            )
-          })
+          <>
+            <Box component="ul" aria-labelledby={headingId} sx={{ listStyle: 'none', m: 0, p: 0 }}>
+              {filtered.slice(0, shown).map((conversation) => (
+                <ConversationRow
+                  key={conversation.id}
+                  conversation={conversation}
+                  title={titleOf(conversation)}
+                  isOpen={conversation.id === openConversationId}
+                  isStreaming={conversation.id === streamingConversationId}
+                  menuOpen={menu?.conversation.id === conversation.id}
+                  menuId={menuId}
+                  onPick={() => {
+                    // Only opening another conversation counts, read before opening promotes it to the hot tier.
+                    if (conversation.id !== openConversationId) {
+                      trackFeatureEvent({
+                        feature: 'conversation_history',
+                        action: 'opened',
+                        tier: conversation.tier,
+                        crossCourse: conversation.courseId !== currentCourseId,
+                      })
+                    }
+                    onPick?.()
+                  }}
+                  onOpenMenu={(anchor) => setMenu({ anchor, conversation })}
+                />
+              ))}
+            </Box>
+            {filtered.length > shown && (
+              <Button
+                size="small"
+                variant="text"
+                onClick={() => setShown(shown + CONVERSATION_PAGE_SIZE)}
+                data-testid="conversation-show-more"
+                sx={{ ml: 0.5, textTransform: 'none' }}
+              >
+                {t('conversations:showMore')}
+              </Button>
+            )}
+          </>
         )}
       </Box>
 
@@ -291,8 +280,6 @@ const ConversationList = ({ openConversationId, streamingConversationId, onPick,
 type RowProps = {
   conversation: ConversationMeta
   title: string
-  /** Shown for a conversation of another course than the open one. */
-  courseLabel: string | null
   isOpen: boolean
   isStreaming: boolean
   menuOpen: boolean
@@ -302,7 +289,7 @@ type RowProps = {
   onOpenMenu: (anchor: HTMLElement) => void
 }
 
-const ConversationRow = ({ conversation, title, courseLabel, isOpen, isStreaming, menuOpen, menuId, onPick, onOpenMenu }: RowProps) => {
+const ConversationRow = ({ conversation, title, isOpen, isStreaming, menuOpen, menuId, onPick, onOpenMenu }: RowProps) => {
   const { t } = useTranslation()
   return (
     <Box
@@ -354,29 +341,6 @@ const ConversationRow = ({ conversation, title, courseLabel, isOpen, isStreaming
             <CircularProgress size={12} thickness={5} aria-label={t('conversations:streaming')} data-testid="conversation-streaming" sx={{ flexShrink: 0 }} />
           )}
         </Box>
-        {courseLabel && (
-          <Box
-            component="span"
-            data-testid="conversation-course-chip"
-            sx={{
-              alignSelf: 'flex-start',
-              maxWidth: '100%',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-              px: 0.75,
-              borderRadius: 1,
-              fontSize: '0.6875rem',
-              fontWeight: 500,
-              lineHeight: 1.6,
-              color: 'text.secondary',
-              border: '1px solid',
-              borderColor: 'divider',
-            }}
-          >
-            {courseLabel}
-          </Box>
-        )}
       </Box>
       <IconButton
         id={menuButtonId(conversation.id)}

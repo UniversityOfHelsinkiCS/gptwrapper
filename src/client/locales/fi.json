@@ -1260,13 +1260,6 @@
     "empty": "Ei vielä keskusteluja",
     "noMatches": "Ei hakua vastaavia keskusteluja",
     "filterResults": "Löytyneitä keskusteluja: {{count}}",
-    "groups": {
-      "today": "Tänään",
-      "yesterday": "Eilen",
-      "previous7Days": "Edelliset 7 päivää",
-      "previous30Days": "Edelliset 30 päivää",
-      "older": "Vanhemmat"
-    },
     "showMore": "Näytä lisää",
     "streaming": "Vastaa",
     "actions": "Toiminnot: {{title}}",
