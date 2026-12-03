@@ -836,11 +836,12 @@ const ChatV2Content = () => {
   // Opening a file collapses the sidebar to its rail (it is not restored on close), shows the file on narrow screens
   // and takes the right slot back from the sources panel. A file restored on opening a conversation of another course
   // (`focusOnOpen` false: its course remembers an open file) leaves the sidebar as it is; only the user's own open, or a
-  // file restored when the page loads, collapses it.
+  // file restored when the page loads, collapses it. A file restored minimized waits in the rail and needs no room, so
+  // it leaves the sidebar too.
   const viewerOpenedByUser = !!fileViewer?.focusOnOpen
   useEffect(() => {
     if (!viewerTarget) return
-    if (viewerOpenedByUser || !switchedConversation.current) setSideBarOpen(false)
+    if (viewerOpenedByUser || (!switchedConversation.current && !viewerMinimized)) setSideBarOpen(false)
     setNarrowView('viewer')
     setRightMenuExpanded0(false)
   }, [viewerTarget])
