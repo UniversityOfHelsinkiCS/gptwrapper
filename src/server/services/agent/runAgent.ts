@@ -158,7 +158,7 @@ export const runAgent = async ({ user, chargeUser = user, request, meta, signal,
   if (!options.resumeRunId) {
     const lastUserMessage = options.chatMessages.findLast((message) => message.role === 'user')
     if (lastUserMessage && !('parts' in lastUserMessage)) {
-      for (const event of featureEventsForMessage(lastUserMessage)) recordFeatureEvent(event)
+      for (const event of featureEventsForMessage(lastUserMessage)) recordFeatureEvent(event, user)
     }
   }
 
