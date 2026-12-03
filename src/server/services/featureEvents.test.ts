@@ -11,7 +11,7 @@ import { recordFeatureEvent } from './featureEvents'
 describe('recordFeatureEvent', () => {
   test('logs exactly the FeatureEvent message and the event', () => {
     const event = { feature: 'viewer', action: 'open', fileType: 'pdf', source: 'quote' } as const
-    recordFeatureEvent(event, {})
-    expect(vi.mocked(logger.info).mock.calls).toEqual([['FeatureEvent', {...event, isAdmin: false, isEmployee: false, isStudent: false}]])
+    recordFeatureEvent(event)
+    expect(vi.mocked(logger.info).mock.calls).toEqual([['FeatureEvent', event]])
   })
 })
