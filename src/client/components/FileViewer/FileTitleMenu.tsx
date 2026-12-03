@@ -12,7 +12,8 @@ import { baseName, parentPath } from '../../util/myFiles/paths'
  * a menu button (▾) listing them, the open one checked: picking one switches to it, and each can be removed from the
  * chat, with its ✕ (mouse) or Delete / Backspace on the focused item (keyboard; the ✕ is not focusable, so the arrow
  * keys move between files as in any menu). The menu stays open while files are removed, so the last one can be removed
- * too. `onFocusFallback` is called when the menu closes without its button (one file left), to put the focus somewhere.
+ * too. With one file the name is plain heading text, followed by a ✕ button that removes it from the chat (closing the
+ * viewer). `onFocusFallback` is called when the menu closes without its button (one file left), to put the focus somewhere.
  * The full path, shown in the tooltip, is also in a visually hidden element with the id `pathId`, for the keyboard and
  * screen readers (the viewer region is described by it).
  */
@@ -39,8 +40,7 @@ const FileTitleMenu = ({
   const buttonRef = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const name = baseName(path)
-  // TODO: is there better UX to closing files when only one is open?
-  const hasMenu = true
+  const hasMenu = files.length >= 2
   const menuOpen = open && files.length > 0
   const named = (file: string) => ({ name: baseName(file), interpolation: { escapeValue: false } })
 
@@ -103,11 +103,20 @@ const FileTitleMenu = ({
       </Tooltip>
     </Typography>
   ) : (
-    <Tooltip title={path} describeChild>
-      <Typography id={titleId} component="h2" variant="subtitle1" fontWeight={600} noWrap sx={{ minWidth: 0 }}>
-        {name}
-      </Typography>
-    </Tooltip>
+    <>
+      <Tooltip title={path} describeChild>
+        <Typography id={titleId} component="h2" variant="subtitle1" fontWeight={600} noWrap sx={{ minWidth: 0 }}>
+          {name}
+        </Typography>
+      </Tooltip>
+      {files.length === 1 && (
+        <Tooltip title={t('fileViewer:removeFile', named(path))}>
+          <IconButton size="small" onClick={() => onRemove(path)} data-testid="file-viewer-remove-file" sx={{ flexShrink: 0 }}>
+            <Close fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      )}
+    </>
   )
 
   return (
