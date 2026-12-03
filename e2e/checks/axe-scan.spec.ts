@@ -282,15 +282,15 @@ test.describe('axe wcag scan for the conversation list', () => {
     await page.goto(`/test-course-course-id?conversation=${seededConversationId(1)}`)
     await expect(page.getByTestId('assistant-message')).toContainText('answer of Seeded conversation 1')
     const list = page.getByTestId('conversation-list')
-    await expect(list.getByTestId('conversation-row')).toHaveCount(12)
+    await expect(list.getByTestId('conversation-row')).toHaveCount(10)
+    await expect(list.getByTestId('conversation-show-more')).toBeVisible()
     return list
   }
 
   const row = (page: Page, title: string) => page.getByTestId('conversation-list').getByTestId('conversation-row').filter({ hasText: title })
 
-  test('scan the conversation list with the filter, groups and course chips', async ({ page }, testInfo) => {
+  test('scan the conversation list with the filter and Show more', async ({ page }, testInfo) => {
     const list = await openSeeded(page)
-    await expect(list.getByTestId('conversation-course-chip').first()).toBeVisible()
     await page.getByTestId('conversation-list-filter').fill('seeded conversation 1')
     await expect(list.getByTestId('conversation-row')).toHaveCount(4)
     await page.mouse.move(0, 0)

@@ -127,48 +127,28 @@ describe('ConversationList', () => {
     expect(trackFeatureEvent).toHaveBeenCalledTimes(2)
   })
 
-  test('groups the conversations by date', () => {
-    const now = Date.now()
+  test('lists the conversations without date groups or course labels', () => {
     seed([
-      meta('today', { updatedAt: now }),
-      meta('week', { updatedAt: now - 3 * DAY }),
-      meta('month', { updatedAt: now - 20 * DAY }),
-      meta('old', { updatedAt: now - 90 * DAY }),
+      meta('today'),
+      meta('old', { updatedAt: Date.now() - 90 * DAY }),
+      meta('other', { courseId: 'course-b', courseName: 'Stored name B', updatedAt: Date.now() - 100 * DAY }),
+      meta('general', { courseId: 'general', updatedAt: Date.now() - 110 * DAY }),
     ])
     renderList()
 
-    const headings = within(nav())
-      .getAllByRole('heading')
-      .map((heading) => heading.textContent)
-    expect(headings).toEqual(['Today', 'Previous 7 days', 'Previous 30 days', 'Older'])
-    expect(within(screen.getByRole('list', { name: 'Previous 30 days' })).getByRole('link').textContent).toBe('Title month')
+    expect(within(nav()).queryAllByRole('heading')).toHaveLength(0)
+    expect(links().map((link) => link.textContent)).toEqual(['Title today', 'Title old', 'Title other', 'Title general'])
   })
 
-  test('shows 50 rows per group and more on Show more', () => {
-    seed(Array.from({ length: 55 }, (_, i) => meta(`c${i}`, { updatedAt: Date.now() - i * 1000 })))
+  test('shows 10 rows and 10 more on Show more', () => {
+    seed(Array.from({ length: 25 }, (_, i) => meta(`c${i}`, { updatedAt: Date.now() - i * 1000 })))
     renderList()
-    expect(links()).toHaveLength(50)
+    expect(links()).toHaveLength(10)
     fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
-    expect(links()).toHaveLength(55)
+    expect(links()).toHaveLength(20)
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
+    expect(links()).toHaveLength(25)
     expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull()
-  })
-
-  test('shows the course of conversations from other courses: live name, then the stored name, then the id', () => {
-    seed([
-      meta('here'),
-      meta('live', { courseId: 'course-b', courseName: 'Stored name B' }),
-      meta('stored', { courseId: 'course-c', courseName: 'Stored name C' }),
-      meta('bare', { courseId: 'course-d' }),
-      meta('general', { courseId: 'general' }),
-    ])
-    renderList()
-
-    const chip = (title: string) => within(row(title)).queryByTestId('conversation-course-chip')?.textContent ?? null
-    expect(chip('Title here')).toBeNull()
-    expect(chip('Title live')).toBe('Live name B')
-    expect(chip('Title stored')).toBe('Stored name C')
-    expect(chip('Title bare')).toBe('course-d')
-    expect(chip('Title general')).toBe('General chat')
   })
 
   test('shows a spinner on the streaming conversation', () => {
@@ -189,7 +169,7 @@ describe('ConversationList', () => {
     const filter = screen.getByRole('searchbox', { name: 'Filter conversations' })
 
     fireEvent.change(filter, { target: { value: 'lab' } })
-    expect(links().map((link) => link.textContent)).toEqual(['Lab reportLive name B'])
+    expect(links().map((link) => link.textContent)).toEqual(['Lab report'])
 
     fireEvent.change(filter, { target: { value: 'live name' } })
     expect(links()).toHaveLength(1)

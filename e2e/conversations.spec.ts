@@ -360,7 +360,6 @@ studentTest('the conversations saved before the history are moved into it once, 
   const rows = page.getByTestId('conversation-list').getByTestId('conversation-row')
   await expect(rows).toHaveCount(2)
   const generalRow = rows.filter({ hasText: 'old general question' })
-  await expect(generalRow.getByTestId('conversation-course-chip')).toHaveText('General chat')
   expect(
     await page.evaluate(() => [
       localStorage.getItem('course-test-course-course-id-chat-messages'),
@@ -380,7 +379,6 @@ studentTest('the conversations saved before the history are moved into it once, 
   await expect(page).toHaveURL(/\/general\?conversation=[0-9a-f-]{36}$/)
   await expect(page.getByTestId('assistant-message')).toContainText('old general answer')
   await expect(generalRow.getByTestId('conversation-link')).toHaveAttribute('aria-current', 'page')
-  await expect(rows.filter({ hasText: 'old course question' }).getByTestId('conversation-course-chip')).toHaveCount(1)
   await useMockModel(page)
   await sendChatMessage(page, 'say continued in general')
   await closeSendPreference(page)

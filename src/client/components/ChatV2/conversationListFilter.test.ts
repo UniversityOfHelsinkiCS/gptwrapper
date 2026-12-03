@@ -1,10 +1,8 @@
 import { describe, expect, test } from 'vitest'
 import type { ConversationMeta } from '../../util/conversations/conversationStore'
-import { conversationGroupOf, filterConversations, groupConversations } from './conversationListGroups'
+import { filterConversations } from './conversationListFilter'
 
-// Wednesday 2026-11-25 15:00 local time
 const now = new Date(2026, 10, 25, 15, 0).getTime()
-const at = (month: number, day: number, hour = 12) => new Date(2026, month, day, hour).getTime()
 
 const meta = (id: string, updatedAt: number, extra: Partial<ConversationMeta> = {}): ConversationMeta => ({
   id,
@@ -17,31 +15,6 @@ const meta = (id: string, updatedAt: number, extra: Partial<ConversationMeta> = 
   attachedFolders: [],
   tier: 'hot',
   ...extra,
-})
-
-describe('conversationGroupOf', () => {
-  test('groups by local calendar day', () => {
-    expect(conversationGroupOf(at(10, 25, 0), now)).toBe('today')
-    expect(conversationGroupOf(now + 60_000, now)).toBe('today')
-    expect(conversationGroupOf(at(10, 24, 23), now)).toBe('yesterday')
-    expect(conversationGroupOf(at(10, 24, 0), now)).toBe('yesterday')
-    expect(conversationGroupOf(at(10, 23, 23), now)).toBe('previous7Days')
-    expect(conversationGroupOf(at(10, 18, 0), now)).toBe('previous7Days')
-    expect(conversationGroupOf(at(10, 17, 23), now)).toBe('previous30Days')
-    expect(conversationGroupOf(at(9, 26, 0), now)).toBe('previous30Days')
-    expect(conversationGroupOf(at(9, 25, 23), now)).toBe('older')
-  })
-})
-
-describe('groupConversations', () => {
-  test('keeps the order within a group and leaves out empty groups', () => {
-    const list = [meta('a', at(10, 25, 14)), meta('b', at(10, 25, 9)), meta('c', at(10, 20)), meta('d', at(0, 1))]
-    expect(groupConversations(list, now).map(({ key, conversations }) => [key, conversations.map(({ id }) => id)])).toEqual([
-      ['today', ['a', 'b']],
-      ['previous7Days', ['c']],
-      ['older', ['d']],
-    ])
-  })
 })
 
 describe('filterConversations', () => {
