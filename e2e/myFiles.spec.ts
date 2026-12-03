@@ -685,6 +685,8 @@ adminTest('a minimized viewer stays minimized after a reload and expands at its 
     await page.reload()
     await expect(expand).toBeVisible()
     await expect(viewer).toBeHidden()
+    // The file restored minimized needs no room, so the sidebar stays open.
+    await expect(page.getByTestId('left-panel-close')).toBeVisible()
     await expand.click()
     await expect(viewer).toBeVisible()
     await expect(viewer).toBeFocused()
