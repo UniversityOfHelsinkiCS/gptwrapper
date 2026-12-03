@@ -82,9 +82,11 @@ const FileTitleMenu = ({
   }
 
   // With the menu, the tooltip is on the button, which takes the focus; the heading is not clipped (no `noWrap`), so
-  // the button's focus outline shows in full, and the button's label truncates instead.
+  // the button's focus outline shows in full, and the button's label truncates instead. The heading, not the button,
+  // takes the negative margin that lines the text up: on the button it would make the heading 8px narrower than the
+  // button, and the button's `maxWidth: 100%` would then cut the name even with room to spare.
   const heading = hasMenu ? (
-    <Typography id={titleId} component="h2" variant="subtitle1" fontWeight={600} sx={{ minWidth: 0, display: 'flex', whiteSpace: 'nowrap' }}>
+    <Typography id={titleId} component="h2" variant="subtitle1" fontWeight={600} sx={{ minWidth: 0, display: 'flex', whiteSpace: 'nowrap', ml: -1 }}>
       <Tooltip title={path} describeChild>
         <Button
           ref={buttonRef}
@@ -94,7 +96,7 @@ const FileTitleMenu = ({
           endIcon={<ArrowDropDown />}
           onClick={() => setOpen(true)}
           data-testid="file-viewer-files-button"
-          sx={{ font: 'inherit', textTransform: 'none', color: 'inherit', maxWidth: '100%', minWidth: 0, px: 1, ml: -1 }}
+          sx={{ font: 'inherit', textTransform: 'none', color: 'inherit', maxWidth: '100%', minWidth: 0, px: 1 }}
         >
           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</span>
         </Button>
