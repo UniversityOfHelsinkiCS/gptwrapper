@@ -5,6 +5,7 @@ import {
   FileToolInputSchemas,
   isFileToolName,
   LEARNING_GRAPH_PATH,
+  MAX_ATTACHED_FILES,
   MAX_ATTACHED_FOLDERS,
   PAGE_RANGE_PATTERN,
   type FileToolInput,
@@ -54,11 +55,30 @@ export const visibleFolders = (attachedFolders: readonly string[]): string[] => 
 }
 
 /**
+ * The single attached files the agent can see: normalised paths of two or more segments, outside the reserved
+ * folders and outside `folders` (a file in a visible folder is seen anyway).
+ */
+export const visibleFiles = (attachedFiles: readonly string[], folders: readonly string[]): string[] => {
+  const files = attachedFiles.filter((file) => {
+    try {
+      const segments = splitPath(file)
+      return segments.length >= 2 && segments.join('/') === file && !isReservedPath(file) && !folders.includes(segments[0])
+    } catch {
+      return false
+    }
+  })
+  return [...new Set(files)].slice(0, MAX_ATTACHED_FILES)
+}
+
+/** True when `path` is one of `files` or a folder on the way to one (which `ls` lists with only the attached files). */
+const isOnFilePath = (path: string, files: readonly string[]) => files.some((file) => file === path || file.startsWith(`${path}/`))
+
+/**
  * Resolves a path the model sent to a normalised My files path inside one of `folders`, or '' for the root (which
  * `ls` shows as the list of visible folders). Refuses absolute paths, '..', backslashes and control characters, and
  * any path whose first folder is not exactly (case-sensitively) one of `folders`.
  */
-export const resolveAgentPath = (path: unknown, folders: readonly string[]): string => {
+export const resolveAgentPath = (path: unknown, folders: readonly string[], files: readonly string[] = []): string => {
   if (typeof path !== 'string') throw new FileToolError('The path must be a string.')
   if (/^(?:[/\\~]|[a-zA-Z]:)/.test(path)) {
     throw new FileToolError(`${quote(path)} is an absolute path. Use a path relative to My files, for example ${quote(`${folders[0]}/notes.md`)}.`)
@@ -70,10 +90,13 @@ export const resolveAgentPath = (path: unknown, folders: readonly string[]): str
     throw new FileToolError(`${quote(path)} is not a valid path: ".." and backslashes are not allowed.`)
   }
   if (segments.length === 0) return ''
-  if (!folders.includes(segments[0])) {
-    throw new FileToolError(`${quote(path)} is outside the folders you can see: ${folders.map(quote).join(', ')}.`)
+  const resolved = segments.join('/')
+  if (!folders.includes(segments[0]) && !isOnFilePath(resolved, files)) {
+    throw new FileToolError(
+      `${quote(path)} is outside the ${files.length ? 'folders and files' : 'folders'} you can see: ${[...folders, ...files].map(quote).join(', ')}.`,
+    )
   }
-  return segments.join('/')
+  return resolved
 }
 
 /** A glob pattern as a regular expression over whole paths: `*` and `?` within a name, `**` across folders, `{a,b}`. */
@@ -136,7 +159,10 @@ const excerptOf = (text: string, max: number) => {
   return flat.length > max ? `${flat.slice(0, max)}…` : flat
 }
 
-type Context = { store: MyFilesStore; folders: string[]; readPdf: PdfPagesReader }
+type Context = { store: MyFilesStore; folders: string[]; files: string[]; readPdf: PdfPagesReader }
+
+/** True when `path` is inside a visible folder, so everything under it can be seen (not only the attached files). */
+const inVisibleFolder = ({ folders }: Context, path: string) => folders.includes(path.split('/')[0])
 type ToolOutput = { content: string; artifact: FileToolSummary }
 
 const statOrThrow = async ({ store }: Context, path: string): Promise<MyFilesEntry> => {
@@ -151,15 +177,23 @@ const existingFolders = async ({ store, folders }: Context) => {
   return folders.filter((_, index) => entries[index]?.kind === 'directory')
 }
 
-/** Every file under the visible folders (or under `path`), sorted by path. */
+/** The existing attached single files (under `path`, or all of them). */
+const existingFiles = async ({ store, files }: Context, path = ''): Promise<MyFilesEntry[]> => {
+  const under = files.filter((file) => path === '' || isWithin(file, path))
+  const entries = await Promise.all(under.map((file) => store.stat(file)))
+  return entries.filter((entry): entry is MyFilesEntry => entry?.kind === 'file')
+}
+
+/** Every file the agent can see under the visible folders and attached files (or under `path`). */
 const filesUnder = async (ctx: Context, path: string): Promise<MyFilesEntry[]> => {
   if (path !== '') {
     const entry = await statOrThrow(ctx, path)
     if (entry.kind === 'file') return [entry]
+    if (!inVisibleFolder(ctx, path)) return existingFiles(ctx, path)
     return (await ctx.store.list(path, { recursive: true })).filter((e) => e.kind === 'file')
   }
   const lists = await Promise.all((await existingFolders(ctx)).map((folder) => ctx.store.list(folder, { recursive: true })))
-  return lists.flat().filter((e) => e.kind === 'file')
+  return [...lists.flat().filter((e) => e.kind === 'file'), ...(await existingFiles(ctx))]
 }
 
 /** The text of a file for reading or searching, or the reason it cannot be read as text. */
@@ -257,18 +291,23 @@ const readPdfFile = async (ctx: Context, path: string, entry: MyFilesEntry, inpu
 const entryLine = (entry: MyFilesEntry) => (entry.kind === 'directory' ? `${entry.path}/` : `${entry.path} (${entry.size} bytes)`)
 
 const ls = async (ctx: Context, input: FileToolInput<'ls'>): Promise<ToolOutput> => {
-  const path = resolveAgentPath(input.path, ctx.folders)
+  const path = resolveAgentPath(input.path, ctx.folders, ctx.files)
 
   let entries: MyFilesEntry[]
   let header: string
   if (path === '') {
     const existing = await existingFolders(ctx)
-    entries = existing.map((folder) => ({ path: folder, name: folder, kind: 'directory', size: 0, lastModified: 0 }))
-    header = `The folders you can see in My files (${entries.length}):`
+    entries = [
+      ...existing.map((folder): MyFilesEntry => ({ path: folder, name: folder, kind: 'directory', size: 0, lastModified: 0 })),
+      ...(await existingFiles(ctx)),
+    ]
+    header = `The folders and files you can see in My files (${entries.length}):`
   } else {
     const entry = await statOrThrow(ctx, path)
     if (entry.kind === 'file') throw new FileToolError(`${quote(path)} is a file. Use read_file to read it.`)
     entries = await ctx.store.list(path)
+    // A folder on the way to attached files, not attached itself: only those files (and the folders to them) are seen.
+    if (!inVisibleFolder(ctx, path)) entries = entries.filter((e) => isOnFilePath(e.path, ctx.files))
     header = entries.length === 0 ? `${quote(path)} is empty.` : `${quote(path)} contains ${entries.length} entries:`
   }
 
@@ -288,7 +327,7 @@ const ls = async (ctx: Context, input: FileToolInput<'ls'>): Promise<ToolOutput>
 }
 
 const readFile = async (ctx: Context, input: FileToolInput<'read_file'>): Promise<ToolOutput> => {
-  const path = resolveAgentPath(input.path, ctx.folders)
+  const path = resolveAgentPath(input.path, ctx.folders, ctx.files)
   if (path === '') throw new FileToolError('Give the path of a file to read, for example from ls.')
   const entry = await statOrThrow(ctx, path)
   if (entry.kind === 'directory') throw new FileToolError(`${quote(path)} is a folder. Use ls to list it.`)
@@ -358,7 +397,7 @@ const grep = async (ctx: Context, input: FileToolInput<'grep'>): Promise<ToolOut
   } catch {
     throw new FileToolError(`${quote(input.pattern)} is not a valid JavaScript regular expression.`)
   }
-  const path = input.path === undefined ? '' : resolveAgentPath(input.path, ctx.folders)
+  const path = input.path === undefined ? '' : resolveAgentPath(input.path, ctx.folders, ctx.files)
   const files = await filesUnder(ctx, path)
 
   const matches: { path: string; line: number; page?: number; text: string }[] = []
@@ -543,16 +582,16 @@ const storeErrorMessage = (error: unknown): string | null => {
 }
 
 /**
- * Runs one My files tool call from the agent against `store`, seeing only `attachedFolders`, `Outputs` and
- * `Agent notes`, and writing only in `Outputs` and `Agent notes`. Never throws: refusals and failures are error
- * results for the model. `readPdf` is the app's pdf.js reader with its OPFS cache unless given (tests).
+ * Runs one My files tool call from the agent against `store`, seeing only `attachedFolders`, `attachedFiles`,
+ * `Outputs` and `Agent notes`, and writing only in `Outputs` and `Agent notes`. Never throws: refusals and failures
+ * are error results for the model. `readPdf` is the app's pdf.js reader with its OPFS cache unless given (tests).
  */
 export const executeFileTool = async (
   store: MyFilesStore | null,
   attachedFolders: readonly string[],
   name: string,
   input: unknown,
-  { readPdf = defaultPdfPagesReader }: { readPdf?: PdfPagesReader } = {},
+  { readPdf = defaultPdfPagesReader, attachedFiles = [] }: { readPdf?: PdfPagesReader; attachedFiles?: readonly string[] } = {},
 ): Promise<ClientToolResult> => {
   if (!isFileToolName(name)) return { status: 'error', error: `Unknown tool ${quote(name)}.` }
   if (!store) return { status: 'error', error: 'This browser cannot store My files.' }
@@ -562,7 +601,8 @@ export const executeFileTool = async (
 
   try {
     const execute = executors[name] as (ctx: Context, input: unknown) => Promise<ToolOutput>
-    const { content, artifact } = await execute({ store, folders: visibleFolders(attachedFolders), readPdf }, parsed.data)
+    const folders = visibleFolders(attachedFolders)
+    const { content, artifact } = await execute({ store, folders, files: visibleFiles(attachedFiles, folders), readPdf }, parsed.data)
     return { status: 'ok', content, artifact }
   } catch (error) {
     if (error instanceof FileToolError) return { status: 'error', error: error.message }

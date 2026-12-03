@@ -256,7 +256,7 @@ const startSocketRun = async (socket: ChatSocket, { input, formData, clientTools
     input,
     fileSize: file instanceof Blob ? file.size : undefined,
     // Also an empty list: it tells the server that this browser runs the My files tools.
-    ...(clientTools ? { attachedFolders: clientTools.attachedFolders } : {}),
+    ...(clientTools ? { attachedFolders: clientTools.attachedFolders, attachedFiles: clientTools.attachedFiles } : {}),
   })
 
   let first: RunStreamMessage | undefined

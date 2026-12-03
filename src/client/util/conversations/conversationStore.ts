@@ -72,6 +72,8 @@ export type ConversationMeta = {
   promptId?: string
   promptName?: string
   attachedFolders: string[]
+  /** Single files of My files `Files` attached to the chat. Missing in conversations stored before there were any. */
+  attachedFiles?: string[]
   /** Where the messages are: `hot` in localStorage, `cold` in OPFS. */
   tier: ConversationTier
 }
@@ -87,10 +89,13 @@ export type CreateConversationInput = {
   promptId?: string
   promptName?: string
   attachedFolders?: string[]
+  attachedFiles?: string[]
 }
 
 /** What `updateMeta` can change. Setting `title` renames: the title is then never derived again. */
-export type ConversationMetaPatch = Partial<Pick<ConversationMeta, 'title' | 'model' | 'promptId' | 'promptName' | 'attachedFolders' | 'courseName'>>
+export type ConversationMetaPatch = Partial<
+  Pick<ConversationMeta, 'title' | 'model' | 'promptId' | 'promptName' | 'attachedFolders' | 'attachedFiles' | 'courseName'>
+>
 
 /**
  * - `saved`: written
@@ -174,6 +179,7 @@ const parseEntry = (value: unknown): ConversationMeta | null => {
     promptId: optionalString(raw.promptId),
     promptName: optionalString(raw.promptName),
     attachedFolders: Array.isArray(raw.attachedFolders) ? raw.attachedFolders.filter(isString) : [],
+    ...(Array.isArray(raw.attachedFiles) ? { attachedFiles: raw.attachedFiles.filter(isString) } : {}),
     tier: raw.tier === 'cold' ? 'cold' : 'hot',
   }
 }
@@ -351,6 +357,7 @@ export const createConversationStore = ({
       promptId: input.promptId,
       promptName: input.promptName,
       attachedFolders: input.attachedFolders ?? [],
+      ...(input.attachedFiles?.length ? { attachedFiles: input.attachedFiles } : {}),
       tier: 'hot',
     }
     drafts.set(meta.id, meta)

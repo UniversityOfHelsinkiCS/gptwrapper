@@ -18,6 +18,8 @@ export type ChatRun = {
 export type ClientTools = {
   /** Sent with the run (also when empty) so the server enables the tools and tells the model about the folders. */
   attachedFolders: string[]
+  /** Single attached files (paths in `Files`), sent next to the folders. */
+  attachedFiles: string[]
   /** Runs one tool call. Must check the input itself: it comes from the model through the server. */
   execute: (name: string, input: unknown) => Promise<ClientToolResult>
 }

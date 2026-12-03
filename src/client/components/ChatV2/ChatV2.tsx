@@ -58,8 +58,8 @@ import { ApiErrorView } from '../common/ApiErrorView'
 import NotificationBanner from '../common/NotificationBanner'
 import { PromptEditorState } from '../Prompt/context'
 import { usePageTitle } from '../../hooks/usePageTitle'
-import { AttachFolders, parseStoredFolders } from '../MyFiles/AttachFolders'
-import { announceFolderAttached, foldersToAttach, useAttachOpenedFolder } from '../MyFiles/attachOpenedFolder'
+import { AttachFolders, parseStoredFiles, parseStoredFolders } from '../MyFiles/AttachFolders'
+import { announceAttached, attachmentsFor, useAttachOpenedFolder, withAttachment, type ChatAttachments } from '../MyFiles/attachOpenedFolder'
 import { useMyFilesStore } from '../MyFiles/MyFilesStoreContext'
 import { activeViewerFile, FileViewerProvider, useFileViewer } from '../FileViewer/FileViewerContext'
 import type { AddQuoteOptions, PendingQuote } from '../FileViewer/selectionQuote'
@@ -230,12 +230,15 @@ const ChatV2Content = () => {
     enqueueSnackbar(t('conversations:modelUnavailable'), { variant: 'info' })
   }, [chatUsable, conversationId, conversation, isConversationOfCourse, user, defaultModel])
 
-  const attachedFolders = useMemo(() => parseStoredFolders(conversation?.attachedFolders ?? []), [conversation?.attachedFolders])
-  const setAttachedFolders = (folders: string[]) => {
-    if (conversationId) conversationStore.updateMeta(conversationId, { attachedFolders: folders })
+  const attachments = useMemo<ChatAttachments>(
+    () => ({ folders: parseStoredFolders(conversation?.attachedFolders ?? []), files: parseStoredFiles(conversation?.attachedFiles ?? []) }),
+    [conversation?.attachedFolders, conversation?.attachedFiles],
+  )
+  const setAttachments = ({ folders, files }: ChatAttachments) => {
+    if (conversationId) conversationStore.updateMeta(conversationId, { attachedFolders: folders, attachedFiles: files })
   }
-  // Opening a file in the viewer attaches its folder, so the agent can read the rest of it.
-  useAttachOpenedFolder(canAttachFolders && !readOnlyReason ? fileViewer : null, attachedFolders, setAttachedFolders)
+  // Opening a file in the viewer attaches its folder (or the file itself, in `Files`), so the agent can read it.
+  useAttachOpenedFolder(canAttachFolders && !readOnlyReason ? fileViewer : null, attachments, setAttachments)
 
   const { tokenLimitExceeded, budgetResetsAt } = useUsageLimit(userStatus, activeModel, chatUsable ? setActiveModel : ignoreModelChange)
 
@@ -428,22 +431,26 @@ const ChatV2Content = () => {
 
     // The browser runs the file tools itself and checks every path the agent asks for (`agentTools.ts`). They are on
     // without attached folders too: `Outputs/` and `Agent notes/` are in every chat.
-    // A quoted file's folder joins the chat if it is not there (a new conversation, a restored or detached file), so
-    // that the agent can read the file it is asked about.
-    const quotedFolders =
+    // A quoted file's folder (or the file itself, in `Files`) joins the chat if it is not there (a new conversation, a
+    // restored or detached file), so that the agent can read the file it is asked about.
+    const quoted =
       canAttachFolders && quotes?.length
-        ? foldersToAttach(
+        ? attachmentsFor(
             quotes.map((quote) => quote.path),
-            attachedFolders,
+            attachments,
           )
         : []
-    const folders = quotedFolders.length ? [...attachedFolders, ...quotedFolders] : attachedFolders
-    if (quotedFolders.length) {
-      setAttachedFolders(folders)
-      quotedFolders.forEach((folder) => announceFolderAttached(t, folder))
+    const attached = quoted.reduce(withAttachment, attachments)
+    if (quoted.length) {
+      setAttachments(attached)
+      quoted.forEach((attachment) => announceAttached(t, attachment))
     }
     const clientTools: ClientTools | undefined = canAttachFolders
-      ? { attachedFolders: folders, execute: (name, toolInput) => executeFileTool(myFilesStore, folders, name, toolInput) }
+      ? {
+          attachedFolders: attached.folders,
+          attachedFiles: attached.files,
+          execute: (name, toolInput) => executeFileTool(myFilesStore, attached.folders, name, toolInput, { attachedFiles: attached.files }),
+        }
       : undefined
 
     try {
@@ -1279,9 +1286,7 @@ const ChatV2Content = () => {
                 actionsRef={chatBoxRef}
                 notice={isEmbeddedMode ? undefined : <ConversationStorageWarning />}
                 folderControls={
-                  canAttachFolders && myFilesStore ? (
-                    <AttachFolders store={myFilesStore} attachedFolders={attachedFolders} onChange={setAttachedFolders} />
-                  ) : undefined
+                  canAttachFolders && myFilesStore ? <AttachFolders store={myFilesStore} attached={attachments} onChange={setAttachments} /> : undefined
                 }
               />
             </Box>
