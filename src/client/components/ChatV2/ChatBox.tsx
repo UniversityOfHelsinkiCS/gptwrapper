@@ -3,6 +3,7 @@ import { focusVisibleOutline } from '../../theme'
 import Send from '@mui/icons-material/Send'
 import StopIcon from '@mui/icons-material/Stop'
 import AttachFileIcon from '@mui/icons-material/AttachFile'
+import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined'
 import { Box, Chip, IconButton, TextField, Tooltip, Typography, Alert } from '@mui/material'
 import { visuallyHidden } from '@mui/utils'
 import { useRef } from 'react'
@@ -146,7 +147,7 @@ export const ChatBox = ({
   /** Set while an option is picked in the open quiz. The message may then be empty. */
   quizPrompt?: QuizPrompt | null
   actionsRef?: React.Ref<ChatBoxActions>
-  /** Shown next to the attach-file button: attaching My files folders (admins only). */
+  /** The attach menu (upload from the computer or attach My files), shown instead of the attach-file button. */
   folderControls?: React.ReactNode
   /** A persistent notice above the input, such as the storage full warning. */
   notice?: React.ReactNode
@@ -426,11 +427,14 @@ export const ChatBox = ({
               }}
             >
               <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
-                <Tooltip title={t('chat:attachFile')} arrow placement="top">
-                  <IconButton id="attach-file-button" onClick={() => fileInputRef.current?.click()}>
-                    <AttachFileIcon />
-                  </IconButton>
-                </Tooltip>
+                {/* With My files, the attach menu in folderControls also uploads from the computer */}
+                {folderControls ?? (
+                  <Tooltip title={t('chat:attachFile')} arrow placement="top">
+                    <IconButton id="attach-file-button" onClick={() => fileInputRef.current?.click()}>
+                      <AttachFileIcon />
+                    </IconButton>
+                  </Tooltip>
+                )}
                 <input
                   type="file"
                   accept="*"
@@ -443,13 +447,15 @@ export const ChatBox = ({
                 {fileName && (
                   <Chip
                     ref={attachmentChipRef}
-                    sx={{ borderRadius: 100 }}
+                    // Dashed: sent with the next message only, unlike the My files attachments
+                    variant="outlined"
+                    sx={{ borderRadius: 100, borderStyle: 'dashed' }}
+                    icon={<UploadFileOutlined aria-hidden />}
                     label={fileName}
                     onDelete={handleDeleteFile}
                     aria-label={[t('accessibility:attachment', { file: fileName }), t('accessibility:removeAttachment')].join(', ')}
                   />
                 )}
-                {folderControls}
               </Box>
               {!isMobile && (
                 <Typography

@@ -1286,7 +1286,14 @@ const ChatV2Content = () => {
                 actionsRef={chatBoxRef}
                 notice={isEmbeddedMode ? undefined : <ConversationStorageWarning />}
                 folderControls={
-                  canAttachFolders && myFilesStore ? <AttachFolders store={myFilesStore} attached={attachments} onChange={setAttachments} /> : undefined
+                  canAttachFolders && myFilesStore ? (
+                    <AttachFolders
+                      store={myFilesStore}
+                      attached={attachments}
+                      onChange={setAttachments}
+                      onUploadFromComputer={() => fileInputRef.current?.click()}
+                    />
+                  ) : undefined
                 }
               />
             </Box>
