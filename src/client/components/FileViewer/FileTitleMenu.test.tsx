@@ -68,11 +68,25 @@ const items = (menu: HTMLElement) => within(menu).getAllByRole('menuitemradio')
 const shownPath = () => screen.getByTestId('file-viewer').getAttribute('data-path')
 
 describe('FileViewer file menu', () => {
-  test('with one file the name is still a menu button, so the file can be closed', async () => {
+  test('with one file the name is plain heading text', async () => {
     const store = await storeWith({ 'Course/a.md': 'A' })
     await renderViewer(store, ['Course/a.md'])
     expect(screen.getByRole('heading', { level: 2, name: 'a.md' })).toBeTruthy()
-    expect(filesButton().getAttribute('aria-haspopup')).toBe('menu')
+    expect(screen.queryByTestId('file-viewer-files-button')).toBe(null)
+  })
+
+  test('with one file its remove button takes it out of the chat and closes the viewer', async () => {
+    const store = await storeWith({ 'Course/a.md': 'A' })
+    await renderViewer(store, ['Course/a.md'])
+    fireEvent.click(screen.getByRole('button', { name: 'Remove a.md from this chat' }))
+    expect(await screen.findByTestId('closed')).toBeTruthy()
+    expect(readChatFiles('course-1')).toEqual({ files: [], active: null })
+  })
+
+  test('with two files there is no separate remove button', async () => {
+    const store = await storeWith({ 'a.md': 'A', 'b.md': 'B' })
+    await renderViewer(store, ['a.md', 'b.md'])
+    expect(screen.queryByTestId('file-viewer-remove-file')).toBe(null)
   })
 
   test('lists the files with their folders, the open one checked, and switches to the picked one', async () => {
@@ -136,15 +150,16 @@ describe('FileViewer file menu', () => {
     expect(readChatFiles('course-1')).toEqual({ files: [], active: null })
   })
 
-  test('closing the menu with one file left returns the focus to its button, which stays', async () => {
+  test('closing the menu with one file left focuses the viewer, as the menu button is gone', async () => {
     const store = await storeWith({ 'a.md': 'A', 'b.md': 'B' })
     await renderViewer(store, ['a.md', 'b.md'])
     await screen.findByText('A')
     const menu = openMenu()
     fireEvent.keyDown(items(menu)[1], { key: 'Delete' })
-    expect(filesButton()).toBeTruthy()
+    expect(screen.queryByTestId('file-viewer-files-button')).toBe(null)
+    expect(screen.getByTestId('file-viewer-remove-file')).toBeTruthy()
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
-    await waitFor(() => expect(document.activeElement).toBe(filesButton()))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('file-viewer')))
   })
 
   test('closing the menu returns the focus to its button', async () => {
