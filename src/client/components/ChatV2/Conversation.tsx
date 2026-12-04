@@ -425,7 +425,7 @@ const Conversation = ({
 
         {messages.length > 0 && (
           <Typography component="h2" sx={visuallyHidden}>
-            {t('chat:conversation')}
+            {t('chat:conversationHeading')}
           </Typography>
         )}
 

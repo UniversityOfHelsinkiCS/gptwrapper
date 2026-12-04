@@ -145,6 +145,7 @@
     "message": "Kehote",
     "messagePlaceholder": "Kirjoita viestisi tähän",
     "conversation": "Keskustelu",
+    "conversationHeading": "Keskustelualue",
     "stop": "Keskeytä",
     "allowSave": "Keskustelun saa tallentaa",
     "denySave": "Keskustelua ei saa tallentaa",
