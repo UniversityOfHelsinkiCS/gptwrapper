@@ -1044,8 +1044,8 @@ const ChatV2Content = () => {
         [SHORT_VIEWPORT]: { position: 'absolute' },
       }}
     >
-      <OutlineButtonBlack onClick={() => setSideBarOpen(true)} data-testid="left-panel-open">
-        <SidebarOpenIcon titleAccess={t('sidebar:open')} />
+      <OutlineButtonBlack onClick={() => setSideBarOpen(true)} aria-label={t('sidebar:open')} data-testid="left-panel-open">
+        <SidebarOpenIcon />
       </OutlineButtonBlack>
       <OutlineButtonBlack onClick={handleNewConversation} aria-label={t('sidebar:chatNew')} data-testid="new-conversation-button">
         <MapsUgc fontSize="small" />
@@ -1059,22 +1059,20 @@ const ChatV2Content = () => {
       <Box sx={{ minHeight: '100vh', display: 'grid', gridTemplateColumns: '[sidebar] auto [chat] minmax(0, 1fr)', gridTemplateRows: 'auto 1fr' }}>
         <NotificationBanner sx={[{ gridColumn: 'chat', gridRow: 1 }, showFloatingButtons ? bannerBelowFloatingButtonsSx : {}]} />
         {sideBarColumn}
-        <Box
-          data-skip-target
-          tabIndex={-1}
-          sx={{ gridColumn: 'chat', gridRow: 2, minWidth: 0, width: '100%', maxWidth: '1000px', mx: 'auto', '&:focus-visible': { outline: 'none' } }}
-        >
-          {floatingButtons}
-          <ReadOnlyConversationView
-            reason={readOnlyReason}
-            conversation={conversation}
-            messages={messages}
-            loading={isConversationLoading}
-            courseLabel={courseLabel}
-            isMobile={isMobile}
-            onDeleted={leaveDeletedConversation}
-          />
-        </Box>
+        <PageMain sx={{ gridColumn: 'chat', gridRow: 2, minWidth: 0 }}>
+          <Box data-skip-target tabIndex={-1} sx={{ minWidth: 0, width: '100%', maxWidth: '1000px', mx: 'auto', '&:focus-visible': { outline: 'none' } }}>
+            {floatingButtons}
+            <ReadOnlyConversationView
+              reason={readOnlyReason}
+              conversation={conversation}
+              messages={messages}
+              loading={isConversationLoading}
+              courseLabel={courseLabel}
+              isMobile={isMobile}
+              onDeleted={leaveDeletedConversation}
+            />
+          </Box>
+        </PageMain>
       </Box>
     )
   }
