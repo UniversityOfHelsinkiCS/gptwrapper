@@ -552,7 +552,7 @@ describe('heading hierarchy', () => {
     renderConversation({ messages: [...userTurn, answer], completion: '', isStreaming: false })
 
     expect(headings()).toEqual([
-      ['H2', 'Conversation'],
+      ['H2', 'Conversation area'],
       ['H3', 'Your message 1'],
       ['H3', 'Response 1'],
       ['H4', 'Overview'],
