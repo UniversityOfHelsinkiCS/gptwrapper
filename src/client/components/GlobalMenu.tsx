@@ -95,7 +95,7 @@ export default function GlobalMenu({
         onClick={handleClick}
         sx={inSidebar ? { px: 'var(--sidebar-collapsed-button-padding, .8rem)' } : undefined}
       >
-        <MenuIcon sx={{ color: 'text.primary' }} fontSize={isMobile || inSidebar ? 'small' : 'medium'} />
+        <MenuIcon sx={{ color: 'inherit' }} fontSize={isMobile || inSidebar ? 'small' : 'medium'} />
       </MenuButton>
       <Menu
         id="basic-menu"

@@ -5,15 +5,13 @@ import type { ClientChatMessage } from './messages'
 import type { User } from '../../types'
 import { TextButton } from './general/Buttons'
 import MapsUgcIcon from '@mui/icons-material/MapsUgc'
-import sidebarClose from '../../assets/sidebar-close.svg'
-import sidebarOpen from '../../assets/sidebar-open.svg'
 import EmailButton from './EmailButton'
 import DownloadButton from './DownloadButton'
 import MyFilesButton from '../MyFiles/MyFilesButton'
 import { HYLogo } from './general/HYLogo'
 
 import Footer from '../Footer'
-import { CustomIcon } from './general/CustomIcon'
+import { SidebarCloseIcon, SidebarOpenIcon } from './general/SidebarIcons'
 import ChatConsole from './ChatConsole'
 import { useIsEmbedded } from '../../contexts/EmbeddedContext'
 import ConversationList, { type ConversationListProps, focusConversationList } from './ConversationList'
@@ -115,7 +113,7 @@ const SideBar = ({
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, alignItems: 'center' }}>
             <Tooltip arrow placement="right" title={t('sidebar:open')}>
               <TextButton ref={openButtonRef} onClick={toggle}>
-                <CustomIcon src={sidebarOpen} alt={t('sidebar:open')} />
+                <SidebarOpenIcon titleAccess={t('sidebar:open')} />
               </TextButton>
             </Tooltip>
             <Tooltip arrow placement="right" title={t('sidebar:chatNew')}>
@@ -154,7 +152,7 @@ const SideBar = ({
             >
               <Tooltip arrow placement="right" title={t('sidebar:close')}>
                 <TextButton ref={closeButtonRef} onClick={toggle} sx={{ mr: 1 }} data-testid="left-panel-close">
-                  <CustomIcon src={sidebarClose} alt={t('sidebar:close')} />
+                  <SidebarCloseIcon titleAccess={t('sidebar:close')} />
                 </TextButton>
               </Tooltip>
             </Box>

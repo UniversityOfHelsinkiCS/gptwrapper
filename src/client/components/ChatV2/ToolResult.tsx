@@ -10,9 +10,7 @@ import remarkGfm from 'remark-gfm'
 import { OutlineButtonBlack, TextButton } from './general/Buttons'
 import type { ToolCallResultEvent } from '../../../shared/chat'
 import type { RagChunk } from '../../../shared/rag'
-import { CustomIcon } from './general/CustomIcon'
-import sidebarOpen from '../../assets/sidebar-open.svg'
-import sidebarClose from '../../assets/sidebar-close.svg'
+import { SidebarCloseIcon, SidebarOpenIcon } from './general/SidebarIcons'
 import { darkModeLinkColors } from '../../theme'
 
 const AnnotationExpanded = ({ data, relevanceOrder }: { data: RagChunk; relevanceOrder: number }) => {
@@ -175,7 +173,7 @@ const ToolResult = ({ toolResults, open, onToggle }: { toolResults: ToolCallResu
             aria-controls={open ? 'tool-result-content' : undefined}
             onClick={onToggle}
           >
-            <CustomIcon src={open ? sidebarOpen : sidebarClose} alt="" />
+            {open ? <SidebarOpenIcon /> : <SidebarCloseIcon />}
           </TextButton>
         </Tooltip>
       </Box>

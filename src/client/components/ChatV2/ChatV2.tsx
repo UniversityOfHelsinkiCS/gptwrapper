@@ -21,7 +21,6 @@ import useRetryTimeout from '../../hooks/useRetryTimeout'
 import useUserStatus from '../../hooks/useUserStatus'
 import { invalidateUserUsage } from '../../hooks/useUserUsage'
 import { useAnalyticsDispatch } from '../../stores/analytics'
-import sidebarOpen from '../../assets/sidebar-open.svg'
 import { ChatBox, type ChatBoxActions } from './ChatBox'
 import { useUsageLimit } from './useUsageLimit'
 import { findQuiz, quizAnswerMessage, quizResultAnnouncement, type QuizSelection } from './tools/quizAnswerContext'
@@ -50,7 +49,7 @@ import TemplateModal from './TemplateModal'
 import PromptModalV2 from './PromptModalV2'
 import RagModal from '../Rag/RagModal'
 import HYLoadingSpinner from './general/HYLoadingSpinner'
-import { CustomIcon } from './general/CustomIcon'
+import { SidebarOpenIcon } from './general/SidebarIcons'
 import { parseFileContent } from '../../util/fileParsing'
 import { ChatExpiredView } from './ChatExpiredView'
 import ReadOnlyConversationView, { type ReadOnlyReason } from './ReadOnlyConversationView'
@@ -1046,7 +1045,7 @@ const ChatV2Content = () => {
       }}
     >
       <OutlineButtonBlack onClick={() => setSideBarOpen(true)} data-testid="left-panel-open">
-        <CustomIcon src={sidebarOpen} alt={t('sidebar:open')} />
+        <SidebarOpenIcon titleAccess={t('sidebar:open')} />
       </OutlineButtonBlack>
       <OutlineButtonBlack onClick={handleNewConversation} aria-label={t('sidebar:chatNew')} data-testid="new-conversation-button">
         <MapsUgc fontSize="small" />

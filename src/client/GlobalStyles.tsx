@@ -1,5 +1,9 @@
 import { GlobalStyles, useTheme } from '@mui/material'
-import { SHORT_VIEWPORT, focusIndicatorColors } from './theme'
+import { SHORT_VIEWPORT, darkSurfaceOutlineColor, focusIndicatorColors } from './theme'
+
+const floatingSurfaces = ['.MuiDialog-paper', '[role="dialog"][aria-modal="true"]', '.MuiPopover-paper', '.MuiAutocomplete-paper']
+  .map((selector) => `${selector}:not(:focus-visible)`)
+  .join(', ')
 
 export default function Styles() {
   const theme = useTheme()
@@ -63,6 +67,18 @@ export default function Styles() {
         },
         '*::-webkit-scrollbar-track': {
           backgroundColor: 'var(--sb-track-color)',
+        },
+        ...(isDark && {
+          [floatingSurfaces]: {
+            outline: `2px solid ${darkSurfaceOutlineColor}`,
+            outlineOffset: 0,
+          },
+        }),
+        '@media (forced-colors: active)': {
+          [floatingSurfaces]: {
+            outline: '3px solid CanvasText',
+            outlineOffset: 0,
+          },
         },
         '*': {
           scrollbarWidth: 'thin',

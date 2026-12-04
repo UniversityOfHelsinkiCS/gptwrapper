@@ -29,6 +29,8 @@ export const SHORT_VIEWPORT = '@media (max-height: 30rem)'
 
 export const focusIndicatorColors = { light: '#005fcc', dark: '#66b2ff' } as const
 
+export const darkSurfaceOutlineColor = '#6b6b6b'
+
 export const focusIndicator = `var(--focus-indicator, ${focusIndicatorColors.light})`
 export const focusVisibleOutline = {
   outline: `3px solid ${focusIndicator}`,
@@ -106,15 +108,18 @@ const baseOptions: Omit<ThemeOptions, 'palette'> = {
         root: {
           borderRadius: 5,
         },
-        deleteIcon: ({ theme, ownerState }) =>
-          (ownerState.color ?? 'default') === 'default'
-            ? {
-                color: theme.palette.text.secondary,
-                '&:hover': {
-                  color: theme.palette.text.primary,
-                },
-              }
-            : {},
+        deleteIcon: ({ theme, ownerState }) => ({
+          ...((ownerState.color ?? 'default') === 'default' && {
+            color: theme.palette.text.secondary,
+            '&:hover': {
+              color: theme.palette.text.primary,
+            },
+          }),
+          '@media (forced-colors: active)': {
+            color: 'ButtonText',
+            '&:hover': { color: 'Highlight' },
+          },
+        }),
       },
     },
 
@@ -207,6 +212,22 @@ const baseOptions: Omit<ThemeOptions, 'palette'> = {
           },
           '&.Mui-focused': {
             backgroundColor: 'rgba(87, 121, 162, 0.13)',
+          },
+        },
+      },
+    },
+
+    MuiLinearProgress: {
+      styleOverrides: {
+        root: {
+          '@media (forced-colors: active)': {
+            border: '1px solid CanvasText',
+          },
+        },
+        bar: {
+          '@media (forced-colors: active)': {
+            forcedColorAdjust: 'none',
+            backgroundColor: 'Highlight',
           },
         },
       },

@@ -15,6 +15,7 @@ import { consumePendingFocusTarget } from '../../util/accessibility'
 import { announceToScreenReader } from '../common/accessibility/SnackbarAnnouncer'
 import type { Prompt } from '../../types'
 import { SectionLabel } from './general/SectionLabel'
+import { darkSurfaceOutlineColor } from '../../theme'
 
 type SelectorRowProps = {
   icon: ReactNode
@@ -131,14 +132,15 @@ const ContextCard = ({
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25, px: 3, mt: 1 }}>
       <Box
-        sx={{
+        sx={(theme) => ({
           flex: 1,
           minWidth: 0,
           border: '1.5px dashed',
           borderColor: 'transparent',
           borderRadius: 2,
           backgroundColor: 'action.hover',
-        }}
+          ...theme.applyStyles('dark', { borderColor: darkSurfaceOutlineColor }),
+        })}
       >
         <Box
           data-testid={contextCardId}

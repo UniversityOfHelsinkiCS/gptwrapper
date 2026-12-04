@@ -60,8 +60,14 @@ export const UsageInfoButton = () => {
 
   return (
     <>
-      <IconButton size="small" onClick={() => setInfoOpen(true)} aria-label={[t('common:showInfo'), t('status:usageTitle')].join(', ')} aria-haspopup="dialog">
-        <HelpOutline sx={{ fontSize: 16, color: 'text.secondary' }} />
+      <IconButton
+        size="small"
+        onClick={() => setInfoOpen(true)}
+        aria-label={[t('common:showInfo'), t('status:usageTitle')].join(', ')}
+        aria-haspopup="dialog"
+        sx={{ color: 'text.secondary' }}
+      >
+        <HelpOutline sx={{ fontSize: 16, color: 'inherit' }} />
       </IconButton>
       <UsageInfoDialog open={infoOpen} onClose={() => setInfoOpen(false)} />
     </>
@@ -219,7 +225,12 @@ const TokenUsageSelector = () => {
           },
         }}
       >
-        <MenuItem aria-label={[t('status:usageTitle'), t('common:showInfo')].join(', ')} aria-haspopup="dialog" onClick={() => setInfoOpen(true)}>
+        <MenuItem
+          aria-label={[t('status:usageTitle'), t('common:showInfo')].join(', ')}
+          aria-haspopup="dialog"
+          onClick={() => setInfoOpen(true)}
+          sx={{ color: 'text.secondary' }}
+        >
           <Typography
             id="usage-selector-title"
             component="span"
@@ -228,7 +239,7 @@ const TokenUsageSelector = () => {
             {t('status:usageTitle')}
           </Typography>
 
-          <HelpOutline sx={{ fontSize: 16, color: 'text.secondary', ml: 'auto' }} />
+          <HelpOutline sx={{ fontSize: 16, color: 'inherit', ml: 'auto' }} />
         </MenuItem>
 
         {usageInfo.courses

@@ -235,7 +235,16 @@ const ModelSelector = ({
           backdrop: { onMouseMove: handleBackdropMouseMove },
         }}
       >
-        <ListSubheader sx={{ display: 'block', fontSize: '0.725rem', fontWeight: 700, letterSpacing: '0.1em', color: 'text.secondary' }}>
+        <ListSubheader
+          sx={{
+            display: 'block',
+            fontSize: '0.725rem',
+            fontWeight: 700,
+            letterSpacing: '0.1em',
+            color: 'text.secondary',
+            background: 'inherit',
+          }}
+        >
           {t('sidebar:modelTitle')}
         </ListSubheader>
 
