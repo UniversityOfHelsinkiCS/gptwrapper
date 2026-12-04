@@ -106,7 +106,7 @@ describe('ConversationList', () => {
 
     fireEvent.click(links()[0])
     expect(screen.getByTestId('location').textContent).toBe('/course-a?conversation=one')
-    expect(onPick).toHaveBeenCalled()
+    expect(onPick).toHaveBeenCalledWith({ id: 'one', title: within(links()[0]).getByText(/./).textContent })
   })
 
   test('records opening another conversation from the list with its tier and course, not the page load', () => {

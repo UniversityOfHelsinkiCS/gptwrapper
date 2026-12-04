@@ -1258,6 +1258,7 @@
     "deleteFailed": "Konversationen kunde inte raderas.",
     "loading": "Laddar konversationen",
     "openFailed": "Konversationen kunde inte öppnas. Dess meddelanden kunde inte läsas från enhetens lagring.",
+    "opened": "Konversationen öppnad: {{title}}",
     "manage": "Hantera konversationer",
     "storageFull": "Lagringsutrymmet är fullt, den här konversationen sparas inte.",
     "settings": {

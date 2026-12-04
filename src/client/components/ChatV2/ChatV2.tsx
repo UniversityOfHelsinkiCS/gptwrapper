@@ -92,6 +92,25 @@ const ignoreModelChange = () => {}
 /** Leaving a read-only conversation (New conversation, or it was deleted) goes to a new general chat conversation. */
 const GENERAL_NEW_CONVERSATION = { pathname: `/${GENERAL_COURSE_ID}`, search: conversationSearch(new URLSearchParams(), { isNew: true }) }
 
+const FOCUS_RETRY_INTERVAL = 100
+// Covers the closing drawer's transition
+const FOCUS_WAIT_LIMIT = 1_000
+
+/**
+ * Focuses the chat input once the closing drawer no longer hides it (MUI marks the rest of the page aria-hidden until
+ * the drawer's transition ends, and its focus trap would take focus back). Then calls `then`, also when there is no
+ * input to focus (e.g. a read-only conversation).
+ */
+const focusChatInputWhenVisible = (then?: () => void, waited = 0) => {
+  const input = document.getElementById('chat-input')
+  if (input?.closest('[aria-hidden="true"], [inert]') && waited < FOCUS_WAIT_LIMIT) {
+    setTimeout(() => focusChatInputWhenVisible(then, waited + FOCUS_RETRY_INTERVAL), FOCUS_RETRY_INTERVAL)
+    return
+  }
+  input?.focus()
+  then?.()
+}
+
 const ChatV2Content = () => {
   const { courseId } = useParams()
   const [searchParams] = useSearchParams()
@@ -569,6 +588,26 @@ const ChatV2Content = () => {
     scrollToLatestPending.current = true
   }, [conversationId])
   const pageLoading = statusLoading || userLoading || chatInstanceLoading
+  // A conversation picked from the list is announced once its messages have been read. On wide screens focus stays in
+  // the list, so that the user can go on browsing it. On narrow screens the drawer closes and focus moves to the chat
+  // input, to continue the conversation; the announcement tells which conversation it is. One that cannot be read is
+  // announced by its error instead.
+  const pickedConversation = useRef<{ id: string; title: string; focusInput: boolean } | null>(null)
+  const drawerFocusesChatInput = useRef(false)
+  useEffect(() => {
+    const picked = pickedConversation.current
+    if (!picked) return
+    if (picked.id !== conversationId) {
+      pickedConversation.current = null
+      if (picked.focusInput) focusChatInputWhenVisible()
+      return
+    }
+    if (!stored.ready || pageLoading) return
+    pickedConversation.current = null
+    const announce = () => announceToScreenReader(t('conversations:opened', { title: picked.title, interpolation: { escapeValue: false } }))
+    if (picked.focusInput) focusChatInputWhenVisible(announce)
+    else announce()
+  }, [conversationId, isConversationLoading, stored.ready, pageLoading])
   // Whether the chat (or a view in its place) has been shown since the page loaded.
   const chatShown = useRef(false)
   if (!pageLoading) chatShown.current = true
@@ -625,7 +664,10 @@ const ChatV2Content = () => {
         openConversationId: conversationId,
         streamingConversationId: isStreaming ? conversationId : null,
         // The drawer of narrow screens would cover the conversation.
-        onPick: () => {
+        onPick: (picked: { id: string; title: string }) => {
+          if (isMobile) drawerFocusesChatInput.current = true
+          if (picked.id !== conversationId) pickedConversation.current = { ...picked, focusInput: isMobile }
+          else if (isMobile) focusChatInputWhenVisible()
           if (isMobile) setSideBarOpen(false)
         },
         // Deleting the open conversation opens a new one in its place (Back does not return to the deleted one).
@@ -1006,6 +1048,14 @@ const ChatV2Content = () => {
             setSideBarOpen(!sideBarOpen)
           }}
           sx={{ '& .MuiDrawer-paper': { maxWidth: '100vw' } }}
+          ModalProps={{ disableRestoreFocus: drawerFocusesChatInput.current }}
+          slotProps={{
+            transition: {
+              onExited: () => {
+                drawerFocusesChatInput.current = false
+              },
+            },
+          }}
         >
           <SideBar
             open={true} // always open in drawer

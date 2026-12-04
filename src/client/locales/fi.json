@@ -1282,6 +1282,7 @@
     "deleteFailed": "Keskustelua ei voitu poistaa.",
     "loading": "Ladataan keskustelua",
     "openFailed": "Keskustelua ei voitu avata. Sen viestejä ei voitu lukea tämän laitteen tallennustilasta.",
+    "opened": "Keskustelu avattu: {{title}}",
     "manage": "Hallitse keskusteluja",
     "storageFull": "Tallennustila on täynnä, tätä keskustelua ei tallenneta.",
     "settings": {

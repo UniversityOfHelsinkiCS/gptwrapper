@@ -59,8 +59,8 @@ export type ConversationListProps = {
   openConversationId: string | null
   /** The conversation whose answer is streaming. */
   streamingConversationId: string | null
-  /** Called when a conversation is picked from the list (narrow screens close the sidebar). */
-  onPick?: () => void
+  /** Called when a conversation is picked from the list (narrow screens close the sidebar), with its shown title. */
+  onPick?: (picked: { id: string; title: string }) => void
   /** Called before the open conversation is deleted: the chat should open a new conversation. */
   onOpenConversationDeleted: () => void
   navRef?: RefObject<HTMLElement | null>
@@ -189,7 +189,7 @@ const ConversationList = ({ openConversationId, streamingConversationId, onPick,
           </Typography>
         ) : (
           <>
-            <Box component="ul" aria-labelledby={headingId} sx={{ listStyle: 'none', m: 0, p: 0 }}>
+            <Box component="ul" aria-labelledby={headingId} sx={{ listStyle: 'none', mt: 1, p: 0 }}>
               {filtered.slice(0, shown).map((conversation) => (
                 <ConversationRow
                   key={conversation.id}
@@ -209,7 +209,7 @@ const ConversationList = ({ openConversationId, streamingConversationId, onPick,
                         crossCourse: conversation.courseId !== currentCourseId,
                       })
                     }
-                    onPick?.()
+                    onPick?.({ id: conversation.id, title: titleOf(conversation) })
                   }}
                   onOpenMenu={(anchor) => setMenu({ anchor, conversation })}
                 />

@@ -1283,6 +1283,7 @@
     "deleteFailed": "The conversation could not be deleted.",
     "loading": "Loading conversation",
     "openFailed": "The conversation could not be opened. Its messages could not be read from this device's storage.",
+    "opened": "Conversation opened: {{title}}",
     "manage": "Manage conversations",
     "storageFull": "Storage is full, this conversation is not being saved.",
     "settings": {

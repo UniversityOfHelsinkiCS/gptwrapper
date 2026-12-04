@@ -199,6 +199,8 @@ export const useConversationRoute = ({ enabled, courseId, courseName, newConvers
     setMessages,
     /** The open conversation's messages are being read from OPFS; there is nothing to show or send to yet. */
     loading: status === 'loading',
+    /** The open conversation's messages have been read (false also while a conversation that could not be read is left). */
+    ready: status === 'ready',
     startNewConversation,
     leaveConversation,
   }
