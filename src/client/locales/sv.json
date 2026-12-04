@@ -1261,6 +1261,7 @@
     "opened": "Konversationen öppnad: {{title}}",
     "manage": "Hantera konversationer",
     "storageFull": "Lagringsutrymmet är fullt, den här konversationen sparas inte.",
+    "infoTip": "Du kan ladda ner eller radera konversationer i inställningarna.",
     "settings": {
       "storedInBrowser": "Konversationerna sparas endast i den här webbläsaren. De sparas inte på servern och är inte tillgängliga på andra enheter eller webbläsare.",
       "count": "Sparade konversationer: {{count}}",

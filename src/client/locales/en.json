@@ -1286,6 +1286,7 @@
     "opened": "Conversation opened: {{title}}",
     "manage": "Manage conversations",
     "storageFull": "Storage is full, this conversation is not being saved.",
+    "infoTip": "You can download or delete conversations in the settings.",
     "settings": {
       "storedInBrowser": "Conversations are stored only in this browser. They are not saved on the server and are not available on other devices or browsers.",
       "count": "Saved conversations: {{count}}",

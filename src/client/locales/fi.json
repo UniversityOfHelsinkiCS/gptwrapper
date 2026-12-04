@@ -1285,6 +1285,7 @@
     "opened": "Keskustelu avattu: {{title}}",
     "manage": "Hallitse keskusteluja",
     "storageFull": "Tallennustila on täynnä, tätä keskustelua ei tallenneta.",
+    "infoTip": "Voit ladata tai poistaa keskusteluja asetuksista.",
     "settings": {
       "storedInBrowser": "Keskustelut tallennetaan vain tähän selaimeen. Niitä ei tallenneta palvelimelle, eivätkä ne ole käytettävissä muilla laitteilla tai selaimilla.",
       "count": "Tallennettuja keskusteluja: {{count}}",

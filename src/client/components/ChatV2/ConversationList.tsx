@@ -15,6 +15,9 @@ import {
   Typography,
 } from '@mui/material'
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz'
+import HelpOutline from '@mui/icons-material/HelpOutline'
+import ComputerOutlinedIcon from '@mui/icons-material/ComputerOutlined'
+import LightbulbOutlinedIcon from '@mui/icons-material/LightbulbOutlined'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { Link, useParams } from 'react-router-dom'
@@ -28,6 +31,8 @@ import { enqueueSnackbar } from '../common/Snackbar'
 import { CONVERSATION_PAGE_SIZE, filterConversations } from './conversationListFilter'
 import { CONVERSATION_PARAM } from './useConversationRoute'
 import { SectionLabel } from './general/SectionLabel'
+import { InfoBox } from '../common/InfoBox'
+import { useOpenSettings } from '../../contexts/GlobalSettingsContext'
 
 /** The number of matches is announced once the user has stopped typing in the filter for this long. */
 export const FILTER_ANNOUNCE_DELAY_MS = 600
@@ -156,7 +161,10 @@ const ConversationList = ({ openConversationId, streamingConversationId, onPick,
     // Takes the height left in the sidebar (its content does not count, so the sidebar does not grow with the list). On
     // short screens the list keeps some height and the whole sidebar scrolls instead.
     <Box sx={{ display: 'flex', flexDirection: 'column', flex: '1 1 0', height: 0, minHeight: '12rem' }} data-testid="conversation-list-section">
-      <SectionLabel id={headingId}>{t('conversations:title')}</SectionLabel>
+      <Box sx={{ display: 'flex', alignItems: 'center', pr: 2 }}>
+        <SectionLabel id={headingId}>{t('conversations:title')}</SectionLabel>
+        <ConversationsInfoButton />
+      </Box>
       {showFilter && (
         <Box sx={{ px: 3, pt: 0.5, pb: 1 }}>
           <TextField
@@ -274,6 +282,52 @@ const ConversationList = ({ openConversationId, streamingConversationId, onPick,
         />
       )}
     </Box>
+  )
+}
+
+const ConversationsInfoButton = () => {
+  const { t } = useTranslation()
+  const openSettings = useOpenSettings()
+  const [open, setOpen] = useState(false)
+  const dialogTitleId = useId()
+
+  return (
+    <>
+      <IconButton
+        size="small"
+        onClick={() => setOpen(true)}
+        aria-label={[t('common:showInfo'), t('conversations:title')].join(', ')}
+        aria-haspopup="dialog"
+        data-testid="conversation-info-button"
+        // the heading has 24px padding on the right: pulls the icon next to the heading text
+        sx={{ color: 'text.secondary', mt: 1, ml: -2.5 }}
+      >
+        <HelpOutline sx={{ fontSize: 16, color: 'inherit' }} />
+      </IconButton>
+      <Dialog open={open} onClose={() => setOpen(false)} aria-labelledby={dialogTitleId} maxWidth="xs">
+        <DialogTitle id={dialogTitleId}>{t('conversations:title')}</DialogTitle>
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+          <InfoBox severity="info" icon={<ComputerOutlinedIcon fontSize="small" />}>
+            {t('conversations:settings.storedInBrowser')}
+          </InfoBox>
+          <InfoBox severity="success" icon={<LightbulbOutlinedIcon fontSize="small" />}>
+            {t('conversations:infoTip')}
+          </InfoBox>
+        </DialogContent>
+        <DialogActions>
+          <Button
+            variant="text"
+            onClick={() => {
+              setOpen(false)
+              openSettings('conversations')
+            }}
+          >
+            {t('conversations:manage')}
+          </Button>
+          <Button onClick={() => setOpen(false)}>{t('common:close')}</Button>
+        </DialogActions>
+      </Dialog>
+    </>
   )
 }
 
