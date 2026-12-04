@@ -1197,6 +1197,7 @@
     "filesMenu": "Filer i den här chatten",
     "filesMenuHint": "Tryck på Delete eller Backspace för att ta bort filen från den här chatten.",
     "removeFile": "Ta bort {{name}} från den här chatten",
+    "fileRemoved": "{{name}} har tagits bort från den här chatten",
     "tooLarge": "Filen är för stor för att visas.",
     "unsupported": "Den här typen av fil kan inte visas.",
     "image": "Bild (visas inte)",

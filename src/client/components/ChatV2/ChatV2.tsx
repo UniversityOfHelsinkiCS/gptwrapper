@@ -949,8 +949,9 @@ const ChatV2Content = () => {
       const last = fileViewer?.files.length === 1 && fileViewer.files[0] === path
       flushSync(() => fileViewer?.remove(path))
       if (last) document.getElementById('chat-input')?.focus()
+      announceToScreenReader(t('fileViewer:fileRemoved', { name: baseName(path), interpolation: { escapeValue: false } }))
     },
-    [fileViewer],
+    [fileViewer, t],
   )
 
   const showNarrowChat = useCallback(() => {

@@ -1222,6 +1222,7 @@
     "filesMenu": "Files in this chat",
     "filesMenuHint": "Press Delete or Backspace to remove this file from the chat.",
     "removeFile": "Remove {{name}} from this chat",
+    "fileRemoved": "{{name}} removed from this chat",
     "tooLarge": "This file is too large to display.",
     "unsupported": "This type of file cannot be displayed.",
     "image": "Image (not shown)",

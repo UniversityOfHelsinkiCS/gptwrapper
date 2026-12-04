@@ -1221,6 +1221,7 @@
     "filesMenu": "Tämän keskustelun tiedostot",
     "filesMenuHint": "Poista tiedosto tästä keskustelusta painamalla Delete tai Backspace.",
     "removeFile": "Poista {{name}} tästä keskustelusta",
+    "fileRemoved": "{{name}} poistettu tästä keskustelusta",
     "tooLarge": "Tiedosto on liian suuri näytettäväksi.",
     "unsupported": "Tämän tyyppistä tiedostoa ei voi näyttää.",
     "image": "Kuva (ei näytetä)",
