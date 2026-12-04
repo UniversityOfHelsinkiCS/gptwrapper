@@ -185,7 +185,7 @@ const ConversationList = ({ openConversationId, streamingConversationId, onPick,
         aria-labelledby={headingId}
         data-testid="conversation-list"
         className="scrollable-styled"
-        sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: 2, pb: 1, '&:focus-visible': { outline: 'none' } }}
+        sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: 3, pb: 1, '&:focus-visible': { outline: 'none' } }}
       >
         {conversations.length === 0 ? (
           <Typography sx={{ px: 1, py: 1, fontSize: '0.875rem', color: 'text.secondary' }} data-testid="conversation-list-empty">
