@@ -258,4 +258,16 @@ describe('ConversationList', () => {
     expect(conversationStore.get('one')).toBeUndefined()
     expect(screen.getByText('No conversations yet')).toBeTruthy()
   })
+
+  test('the info button opens a dialog saying conversations are stored only in this browser', async () => {
+    seed([meta('one')])
+    renderList()
+
+    fireEvent.click(screen.getByRole('button', { name: 'More information, Conversations' }))
+    const dialog = screen.getByRole('dialog', { name: 'Conversations' })
+    expect(dialog.textContent).toContain('Conversations are stored only in this browser. They are not saved on the server')
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
 })
