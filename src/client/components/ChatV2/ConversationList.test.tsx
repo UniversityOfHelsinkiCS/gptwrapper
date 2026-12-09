@@ -256,7 +256,7 @@ describe('ConversationList', () => {
 
     expect(onOpenConversationDeleted).toHaveBeenCalledTimes(1)
     expect(conversationStore.get('one')).toBeUndefined()
-    expect(screen.getByText('No conversations yet')).toBeTruthy()
+    expect(screen.getByText('No conversations')).toBeTruthy()
   })
 
   test('the info button opens a dialog saying conversations are stored only in this browser', async () => {

@@ -7,6 +7,7 @@ import type { User } from '../../types'
 import { createMemoryStore } from '../../util/myFiles/memoryStore'
 import type { MyFilesStore } from '../../util/myFiles/store'
 import { trackFeatureEvent } from '../../util/featureEvents'
+import { announceToScreenReader } from '../common/accessibility/SnackbarAnnouncer'
 import { FileViewerProvider, useFileViewer } from '../FileViewer/FileViewerContext'
 import MyFilesButton from './MyFilesButton'
 import { MyFilesStoreProvider } from './MyFilesStoreContext'
@@ -14,6 +15,7 @@ import { MyFilesStoreProvider } from './MyFilesStoreContext'
 let embedded = false
 vi.mock('../../contexts/EmbeddedContext', () => ({ useIsEmbedded: () => embedded }))
 vi.mock('../../util/featureEvents', () => ({ trackFeatureEvent: vi.fn() }))
+vi.mock('../common/accessibility/SnackbarAnnouncer', () => ({ announceToScreenReader: vi.fn() }))
 
 const i18n = i18next.createInstance()
 
@@ -23,6 +25,7 @@ beforeAll(async () => {
 beforeEach(() => {
   embedded = false
   vi.mocked(trackFeatureEvent).mockClear()
+  vi.mocked(announceToScreenReader).mockClear()
 })
 afterEach(cleanup)
 
@@ -94,7 +97,7 @@ describe('MyFilesButton', () => {
     expect(within(dialog).getByText('a.md').closest('tr')?.getAttribute('data-status')).toBeNull()
   })
 
-  test("shows the student's folders and the default folders in separate sections", async () => {
+  test("shows the student's files and the assistant's folders in separate sections", async () => {
     const store = createMemoryStore()
     await store.write('Thesis/draft.md', 'x')
     await store.write('Agent notes/profile.md', 'x')
@@ -104,16 +107,23 @@ describe('MyFilesButton', () => {
     await pick('my-files-input-files', [new File(['s'], 'single.md')])
     await waitFor(() => expect(screen.getByTestId('my-files-status').textContent).toContain('New: 1'))
 
-    const own = within(dialog).getByRole('region', { name: 'Your folders' })
-    const defaults = within(dialog).getByRole('region', { name: 'Default folders' })
+    const own = within(dialog).getByTestId('my-files-added-folders')
+    const assistant = within(dialog).getByTestId('my-files-assistant-folders')
     const folderNames = (section: HTMLElement) =>
       within(section)
         .getAllByTestId('my-files-folder')
         .map((item) => item.getAttribute('data-folder'))
-    expect(folderNames(own)).toEqual(['Thesis'])
-    expect(folderNames(defaults)).toEqual(['Files', 'Outputs', 'Agent notes'])
-    expect(within(defaults).getByText('Single files you add')).toBeTruthy()
-    expect(within(defaults).queryByRole('button', { name: /^Sync folder/ })).toBeNull()
+    expect(folderNames(own)).toEqual(['Thesis', 'Files'])
+    expect(folderNames(assistant)).toEqual(['Outputs', 'Agent notes'])
+    expect(within(own).getByRole('button', { name: /^Files.*Single files you add · 1 file/ })).toBeTruthy()
+    expect(
+      within(own)
+        .getAllByRole('button', { name: /^Sync folder/ })
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Sync folder Thesis'])
+    expect(within(assistant).queryByRole('button', { name: /^Sync folder/ })).toBeNull()
+    expect(within(assistant).getByText('No files')).toBeTruthy()
+    expect(within(assistant).getByText('1 note')).toBeTruthy()
   })
 
   test('shows subfolders as their own openable folders', async () => {
@@ -125,13 +135,13 @@ describe('MyFilesButton', () => {
     const dialog = await openDialog()
 
     const course = await within(dialog).findByRole('button', { name: /^Course/ })
-    expect(course.textContent).toContain('Files: 3')
+    expect(course.textContent).toContain('3 files')
     fireEvent.click(course)
     expect(within(dialog).getByText('syllabus.md')).toBeTruthy()
     expect(within(dialog).queryByText('lecture.md')).toBeNull()
 
     const week1 = within(dialog).getByRole('button', { name: /^week1/ })
-    expect(week1.textContent).toContain('Files: 2')
+    expect(week1.textContent).toContain('2 files')
     expect(week1.getAttribute('aria-expanded')).toBe('false')
     fireEvent.click(week1)
     expect(week1.getAttribute('aria-expanded')).toBe('true')
@@ -170,6 +180,28 @@ describe('MyFilesButton', () => {
     await waitFor(() => expect(within(dialog).queryByText('a.md')).toBeNull())
     expect(await store.stat('Course/a.md')).toBeNull()
     expect(await store.stat('Course/b.md')).not.toBeNull()
+    expect(announceToScreenReader).toHaveBeenCalledWith('File a.md deleted.')
+    expect(screen.getByTestId('my-files-notice').textContent).toBe('File a.md deleted.')
+    // Shown, but not in the live region as well: it would be read twice.
+    expect(screen.getByTestId('my-files-status').textContent).not.toContain('deleted')
+    // The next file, so that the user can go on deleting.
+    await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Delete b.md' })))
+  })
+
+  test('moves the focus to the folder when its last file is deleted', async () => {
+    const store = createMemoryStore()
+    await store.write('Course/a.md', 'a')
+    renderButton(admin, store)
+    const dialog = await openDialog()
+    fireEvent.click(await within(dialog).findByRole('button', { name: /^Course/ }))
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete a.md' }))
+    await act(async () => {
+      fireEvent.click(within(await screen.findByRole('dialog', { name: 'Delete a.md?' })).getByRole('button', { name: 'Delete' }))
+    })
+
+    // The emptied folder has nothing to open, so its row is no button: its delete button is focused instead.
+    await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Delete folder Course' })))
   })
 
   test('deletes a subfolder with its files, and offers no delete or rename for the reserved folders', async () => {
@@ -193,6 +225,8 @@ describe('MyFilesButton', () => {
 
     await waitFor(() => expect(within(dialog).queryByRole('button', { name: /^week1/ })).toBeNull())
     expect((await store.list('Course', { recursive: true })).map((entry) => entry.path)).toEqual(['Course/a.md'])
+    expect(announceToScreenReader).toHaveBeenCalledWith('Folder week1 deleted.')
+    await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: /^Course/ })))
   })
 
   test('renames a folder, refusing a name that is taken or reserved', async () => {
@@ -208,7 +242,7 @@ describe('MyFilesButton', () => {
     const rename = within(renameDialog).getByRole('button', { name: 'Rename' })
 
     fireEvent.change(input, { target: { value: 'Other' } })
-    expect(renameDialog.textContent).toContain('There is already a file or folder named Other here.')
+    expect(renameDialog.textContent).toContain('A file or folder named Other already exists.')
     expect(rename.hasAttribute('disabled')).toBe(true)
     fireEvent.change(input, { target: { value: 'outputs' } })
     expect(renameDialog.textContent).toContain('reserved')
@@ -221,6 +255,7 @@ describe('MyFilesButton', () => {
     })
 
     await waitFor(() => expect(within(dialog).getByRole('button', { name: /^Course 2024/ })).toBeTruthy())
+    await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Rename folder Course 2024' })))
     expect((await store.list('', { recursive: true })).map((entry) => entry.path)).toContain('Course 2024/a.md')
     expect(await store.stat('Course')).toBeNull()
   })
@@ -234,12 +269,17 @@ describe('MyFilesButton', () => {
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Clear my files' }))
     const confirm = await screen.findByRole('dialog', { name: 'Clear my files?' })
+    expect(confirm.textContent).toContain('1 file you added (1 B)')
+    expect(confirm.textContent).not.toContain('the files and notes the assistant has made')
     await act(async () => {
-      fireEvent.click(within(confirm).getByRole('button', { name: 'Clear my files' }))
+      fireEvent.click(within(confirm).getByRole('button', { name: 'Delete all' }))
     })
 
     await waitFor(() => expect(screen.queryByText('Course')).toBeNull())
     expect((await store.list()).map((entry) => entry.path)).toEqual(['Agent notes', 'Outputs'])
+    expect(announceToScreenReader).toHaveBeenCalledWith('My files cleared.')
+    // The clear button is disabled now.
+    await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Add files' })))
   })
 
   test('sends one upload event per picked selection, with the shared extension or mixed', async () => {
@@ -285,5 +325,6 @@ describe('MyFilesButton', () => {
     fireEvent.click(within(dialog).getByTestId('my-files-open'))
     expect(screen.getByTestId('viewer-target').textContent).toBe('Course/notes.md')
     expect(vi.mocked(trackFeatureEvent).mock.calls).toEqual([[{ feature: 'viewer', action: 'open', fileType: 'md', source: 'my_files' }]])
+    expect(announceToScreenReader).toHaveBeenCalledWith('notes.md opened in the file viewer.')
   })
 })

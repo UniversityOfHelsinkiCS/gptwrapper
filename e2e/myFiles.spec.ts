@@ -34,7 +34,9 @@ adminTest('admin adds, syncs and clears a folder in My files', async ({ page }) 
   const { root, folder } = makeFolder()
   try {
     const dialog = await openMyFiles(page)
-    await expect(dialog.locator('[data-folder="Outputs"]')).toContainText('Filled by the assistant')
+    const assistantSection = dialog.getByTestId('my-files-assistant-folders')
+    await expect(assistantSection).toContainText('Saved by the AI assistant')
+    await expect(assistantSection.locator('[data-folder="Outputs"]')).toBeVisible()
     await expect(dialog.locator('[data-folder="Agent notes"]')).toBeVisible()
 
     await dialog.getByTestId('my-files-input-folder').setInputFiles(folder)
@@ -54,7 +56,7 @@ adminTest('admin adds, syncs and clears a folder in My files', async ({ page }) 
     // The files survive closing the dialog and a reload.
     await page.reload()
     await page.getByTestId('my-files-button').click()
-    await expect(page.getByRole('dialog', { name: 'My files' }).locator('[data-folder="Course notes"]')).toContainText('Files: 2')
+    await expect(page.getByRole('dialog', { name: 'My files' }).locator('[data-folder="Course notes"]')).toContainText('2 files')
 
     await page.getByTestId('my-files-clear').click()
     await page.getByTestId('confirm-dialog-confirm').click()
@@ -77,7 +79,7 @@ adminTest('admin renames a folder and deletes a file and a folder in My files', 
     const renameDialog = page.getByRole('dialog', { name: 'Rename folder Course notes' })
     await renameDialog.getByRole('textbox', { name: 'New name' }).fill('Notes')
     await renameDialog.getByRole('button', { name: 'Rename' }).click()
-    await expect(dialog.locator('[data-folder="Notes"]')).toContainText('Files: 2')
+    await expect(dialog.locator('[data-folder="Notes"]')).toContainText('2 files')
     await expect(dialog.locator('[data-folder="Course notes"]')).toHaveCount(0)
     await page.reload()
     await page.getByTestId('my-files-button').click()
@@ -90,7 +92,7 @@ adminTest('admin renames a folder and deletes a file and a folder in My files', 
     await reloaded.getByRole('button', { name: 'Delete syllabus.md' }).click()
     await page.getByTestId('confirm-dialog-confirm').click()
     await expect(reloaded.locator('[data-path="Notes/syllabus.md"]')).toHaveCount(0)
-    await expect(reloaded.locator('[data-folder="Notes"]')).toContainText('Files: 1')
+    await expect(reloaded.locator('[data-folder="Notes"]')).toContainText('1 file')
 
     await reloaded.getByRole('button', { name: 'Delete folder Notes' }).click()
     await page.getByTestId('confirm-dialog-confirm').click()
@@ -108,7 +110,7 @@ adminTest('uploads into reserved folders are refused', async ({ page }) => {
     const dialog = await openMyFiles(page)
     await dialog.getByTestId('my-files-input-folder').setInputFiles(join(root, 'Outputs'))
     await expect(dialog.getByTestId('my-files-status')).toContainText('Not copied: 1')
-    await expect(dialog.locator('[data-folder="Outputs"]')).toContainText('Files: 0')
+    await expect(dialog.locator('[data-folder="Outputs"]')).toContainText('No files')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
@@ -582,7 +584,7 @@ adminTest('the agent writes a file into Outputs, downloaded from the chat and fr
 
   await page.getByTestId('my-files-button').click()
   const dialog = page.getByRole('dialog', { name: 'My files' })
-  await expect(dialog.locator('[data-folder="Outputs"]')).toContainText('Files: 1')
+  await expect(dialog.locator('[data-folder="Outputs"]')).toContainText('1 file')
   await dialog.getByRole('button', { name: /^Outputs/ }).click()
   const [fromDialog] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'Download study-plan.md' }).click()])
   expect(fromDialog.suggestedFilename()).toBe('study-plan.md')
@@ -674,14 +676,14 @@ adminTest('notes written in one chat are read by the agent in a new chat, and ex
     const confirm = page.getByRole('dialog', { name: 'Replace Agent notes?' })
     await expect(confirm).toContainText('the 1 files in agent-notes.zip')
     await page.getByTestId('confirm-dialog-confirm').click()
-    await expect(dialog.getByTestId('my-files-status')).toContainText('Agent notes replaced: 1 files imported.')
-    await expect(dialog.locator('[data-folder="Agent notes"]')).toContainText('Files: 1')
+    await expect(dialog.getByTestId('my-files-notice')).toContainText('Agent notes replaced: 1 files imported.')
+    await expect(dialog.locator('[data-folder="Agent notes"]')).toContainText('1 note')
 
     // A zip with a path outside Agent notes is refused
     writeFileSync(join(root, 'evil.zip'), zipSync({ 'Agent notes/ok.md': strToU8('ok'), '../evil.md': strToU8('evil') }))
     await dialog.getByTestId('my-files-input-notes-zip').setInputFiles(join(root, 'evil.zip'))
     await expect(dialog.getByTestId('my-files-status')).toContainText('the zip has a file outside Agent notes (../evil.md)')
-    await expect(dialog.locator('[data-folder="Agent notes"]')).toContainText('Files: 1')
+    await expect(dialog.locator('[data-folder="Agent notes"]')).toContainText('1 note')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
