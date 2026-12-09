@@ -28,6 +28,8 @@ import {
   TextField,
   Tooltip,
   Typography,
+  useMediaQuery,
+  useTheme,
 } from '@mui/material'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type DragEvent, type FocusEvent, type ReactNode } from 'react'
 import { visuallyHidden } from '@mui/utils'
@@ -146,6 +148,8 @@ type FileStatus = 'added' | 'updated'
 const REFOCUS_RETRY_INTERVAL = 100
 // Covers a closing confirmation's transition
 const REFOCUS_WAIT_LIMIT = 1_000
+
+const useIsNarrow = () => useMediaQuery(useTheme().breakpoints.down('sm'))
 
 const rowSx = {
   flex: 1,
@@ -304,14 +308,15 @@ const FileTable = ({
   details?: (file: MyFilesEntry) => ReactNode
 }) => {
   const { t, i18n } = useTranslation()
-  const columns = actions ? 4 : 3
+  const narrow = useIsNarrow()
+  const columns = (narrow ? 1 : 3) + (actions ? 1 : 0)
   return (
-    <Table size="small" aria-label={label} sx={{ '& thead th': { color: 'text.secondary', fontWeight: 600 } }}>
+    <Table size="small" aria-label={label} sx={{ '& thead th': { color: 'text.secondary', fontWeight: 600 }, '& th, & td': { px: { xs: 1, sm: 2 } } }}>
       <TableHead>
         <TableRow>
           <TableCell>{t('myFiles:name')}</TableCell>
-          <TableCell align="right">{t('myFiles:size')}</TableCell>
-          <TableCell>{t('myFiles:modified')}</TableCell>
+          {!narrow && <TableCell align="right">{t('myFiles:size')}</TableCell>}
+          {!narrow && <TableCell>{t('myFiles:modified')}</TableCell>}
           {actions && <TableCell align="right">{t('myFiles:actions')}</TableCell>}
         </TableRow>
       </TableHead>
@@ -319,6 +324,8 @@ const FileTable = ({
         {files.flatMap((file) => {
           const status = statuses.get(file.path)
           const detail = details?.(file)
+          const size = formatBytes(file.size, i18n.language)
+          const modified = new Date(file.lastModified).toLocaleString(i18n.language)
           return [
             <TableRow key={file.path} data-testid="my-files-file" data-path={file.path} data-status={status}>
               <TableCell component="th" scope="row" sx={{ wordBreak: 'break-word' }}>
@@ -331,12 +338,19 @@ const FileTable = ({
                     label={t(status === 'updated' ? 'myFiles:statusUpdated' : 'myFiles:statusAdded')}
                   />
                 )}
+                {narrow && (
+                  <Typography variant="body2" color="text.secondary" data-testid="my-files-file-meta">
+                    {size} · {modified}
+                  </Typography>
+                )}
               </TableCell>
-              <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                {formatBytes(file.size, i18n.language)}
-              </TableCell>
-              <TableCell sx={{ whiteSpace: 'nowrap' }}>{new Date(file.lastModified).toLocaleString(i18n.language)}</TableCell>
-              {actions && <TableCell sx={{ whiteSpace: 'nowrap' }}>{actions(file)}</TableCell>}
+              {!narrow && (
+                <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                  {size}
+                </TableCell>
+              )}
+              {!narrow && <TableCell sx={{ whiteSpace: 'nowrap' }}>{modified}</TableCell>}
+              {actions && <TableCell sx={{ whiteSpace: { sm: 'nowrap' } }}>{actions(file)}</TableCell>}
             </TableRow>,
             ...(detail
               ? [
@@ -380,7 +394,7 @@ const NoteText = ({ store, path }: { store: MyFilesStore; path: string }) => {
       sx={{
         m: 0,
         p: 1,
-        maxHeight: '20rem',
+        maxHeight: { xs: '50vh', sm: '20rem' },
         overflow: 'auto',
         whiteSpace: 'pre-wrap',
         wordBreak: 'break-word',
@@ -494,7 +508,7 @@ const FolderContents = ({
   topLevel = false,
   ...props
 }: FolderContentsProps & { folder: FolderGroup; label: string; id: string; topLevel?: boolean }) => (
-  <Box id={id} sx={topLevel ? { borderTop: '1px solid', borderColor: 'divider' } : { pl: 4, pb: 1 }}>
+  <Box id={id} sx={topLevel ? { borderTop: '1px solid', borderColor: 'divider' } : { pl: { xs: 1.5, sm: 4 }, pb: 1 }}>
     {folder.subfolders.length > 0 && (
       <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, ...(topLevel && { px: 1.5, py: 1 }) }}>
         {folder.subfolders.map((subfolder) => (
@@ -621,7 +635,7 @@ const FolderItem = ({
       data-folder={folder.name}
       sx={{ border: '1px solid', borderColor: 'divider', borderRadius: '0.625rem', overflow: 'hidden' }}
     >
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 0.5, pl: 1.5, pr: 1.5 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.5, sm: 1.5 }, py: 0.5, px: { xs: 1, sm: 1.5 } }}>
         <FolderToggle folder={folder} name={name} summary={summary} icon={icon} open={open} onToggle={() => setOpen((value) => !value)} contentId={contentId} />
         {!folder.reserved && !isDefault && (
           <IconAction
@@ -637,7 +651,7 @@ const FolderItem = ({
         <FolderActions folder={folder} name={name} disabled={disabled} onRename={onRename} onDelete={onDelete} />
       </Box>
       {isNotes && (
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, pl: nameIndent, pr: 2, pb: 1 }}>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, pl: { xs: 1.5, sm: nameIndent }, pr: { xs: 1.5, sm: 2 }, pb: 1 }}>
           {hasFiles && (
             <Button size="small" variant="outlined" onClick={onExportNotes} disabled={disabled} data-testid="my-files-export-notes">
               {t('myFiles:exportNotes')}
@@ -678,7 +692,7 @@ const fileActions = (
   const ActionsFor = (file: MyFilesEntry) => {
     const params = { name: file.name, interpolation: { escapeValue: false } }
     return (
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 0.5 }}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 0.5 }}>
         {onOpenFile && viewerFileKind(file) && (
           <Button size="small" onClick={() => onOpenFile(file.path)} aria-label={t('myFiles:openNamed', params)} data-testid="my-files-open">
             {t('myFiles:open')}
@@ -795,7 +809,7 @@ const ClearConfirmDialog = ({
         </Box>
         <Typography sx={{ fontWeight: 600 }}>{t('myFiles:clearConfirmWarning')}</Typography>
       </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2.5 }}>
+      <DialogActions sx={{ px: { xs: 2, sm: 3 }, pb: 2.5 }}>
         <Button variant="text" onClick={onCancel}>
           {t('common:cancel')}
         </Button>
@@ -1069,7 +1083,7 @@ const MyFilesContent = ({ store, onOpenFile, onClose }: { store: MyFilesStore; o
 
   return (
     <>
-      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, px: { xs: 2, sm: 3 } }}>
         <InfoBox severity="info" sx={{ borderRadius: '0.625rem' }}>
           <AlertTitle component="h3" sx={{ fontWeight: 600 }}>
             {t('myFiles:cacheNoticeTitle')}
@@ -1138,7 +1152,8 @@ const MyFilesContent = ({ store, onOpenFile, onClose }: { store: MyFilesStore; o
             <Button variant="outlined" onClick={() => pickFolder(null)} disabled={busy} data-testid="my-files-add-folder">
               {t('myFiles:addFolder')}
             </Button>
-            <Typography variant="body2" color="text.secondary">
+            {/* Files cannot be dragged here on a touch screen. */}
+            <Typography variant="body2" color="text.secondary" sx={{ '@media (pointer: coarse)': { display: 'none' } }}>
               {t('myFiles:dropHint')}
             </Typography>
           </Box>
@@ -1228,7 +1243,18 @@ const MyFilesContent = ({ store, onOpenFile, onClose }: { store: MyFilesStore; o
         {estimate?.usage !== undefined && estimate.quota !== undefined && <StorageUsage estimate={estimate} />}
       </DialogContent>
 
-      <DialogActions sx={{ px: 3, py: 1.5, gap: 2, justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid', borderColor: 'divider' }}>
+      <DialogActions
+        sx={{
+          px: { xs: 2, sm: 3 },
+          py: 1.5,
+          gap: 2,
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          borderTop: '1px solid',
+          borderColor: 'divider',
+        }}
+      >
         <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 0.5, maxWidth: '26rem' }}>
           <Button color="error" variant="outlined" onClick={() => setConfirmClear(true)} disabled={busy || !hasUserFiles} data-testid="my-files-clear">
             {t('myFiles:clear')}
@@ -1385,6 +1411,7 @@ const MyFilesDialog = ({ open, onClose }: { open: boolean; onClose: () => void }
   const introId = useId()
   const titleRef = useRef<HTMLHeadingElement>(null)
   const focusTitle = focusDialogTitle(titleRef)
+  const narrow = useIsNarrow()
   useEffect(() => {
     if (open) setOpeningFile(false)
   }, [open])
@@ -1406,12 +1433,13 @@ const MyFilesDialog = ({ open, onClose }: { open: boolean; onClose: () => void }
       onClose={onClose}
       disableRestoreFocus={openingFile}
       fullWidth
+      fullScreen={narrow}
       maxWidth="md"
       aria-labelledby={titleId}
       slotProps={{ transition: { onEntered: focusTitle } }}
       data-testid="my-files-dialog"
     >
-      <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 2, px: 3, pt: 2.5, pb: 0.5 }}>
+      <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 2, px: { xs: 2, sm: 3 }, pt: { xs: 2, sm: 2.5 }, pb: 0.5 }}>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5 }}>
             <DialogTitle id={titleId} ref={titleRef} tabIndex={-1} variant="h5" sx={{ p: 0, fontWeight: 700, outline: 'none' }}>
@@ -1440,7 +1468,7 @@ const MyFilesDialog = ({ open, onClose }: { open: boolean; onClose: () => void }
           <DialogContent>
             <InfoBox severity="warning">{t('myFiles:unsupported')}</InfoBox>
           </DialogContent>
-          <DialogActions sx={{ px: 3, py: 1.5 }}>
+          <DialogActions sx={{ px: { xs: 2, sm: 3 }, py: 1.5 }}>
             <Button onClick={onClose} data-testid="my-files-close">
               {t('myFiles:done')}
             </Button>
