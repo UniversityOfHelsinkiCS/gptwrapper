@@ -32,6 +32,17 @@ export const switchFocusIndicatorStyle: SystemStyleObject<Theme> = {
   },
 }
 
+/**
+ * MUI focuses the dialog element itself while it is still fading in, so screen readers may announce nothing.
+ * Moving the focus to the title (give it `tabIndex={-1}`) once the dialog is shown makes them read the dialog's name.
+ * Pass the returned callback as `slotProps.transition.onEntered`.
+ */
+export const focusDialogTitle = (title: { current: HTMLElement | null }) => (dialog: HTMLElement) => {
+  // Only while the focus is still on the dialog element: it may already have moved on, e.g. into a nested dialog.
+  const active = document.activeElement
+  if (active && dialog.contains(active) && active.getAttribute('role') === 'dialog') title.current?.focus()
+}
+
 export const ariaSort = (active: boolean, direction: 'asc' | 'desc') => (active ? (direction === 'asc' ? 'ascending' : 'descending') : undefined)
 
 export const selectedTabStyle: SystemStyleObject<Theme> = {

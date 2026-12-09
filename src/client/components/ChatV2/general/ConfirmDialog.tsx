@@ -1,5 +1,7 @@
 import { Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, type ButtonProps } from '@mui/material'
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { focusDialogTitle } from '../../../util/accessibility'
 
 const ConfirmDialog = ({
   open,
@@ -19,10 +21,13 @@ const ConfirmDialog = ({
   confirmColor?: ButtonProps['color']
 }) => {
   const { t } = useTranslation()
+  const titleRef = useRef<HTMLHeadingElement>(null)
 
   return (
-    <Dialog open={open} onClose={onCancel}>
-      <DialogTitle>{title}</DialogTitle>
+    <Dialog open={open} onClose={onCancel} slotProps={{ transition: { onEntered: focusDialogTitle(titleRef) } }}>
+      <DialogTitle ref={titleRef} tabIndex={-1} sx={{ outline: 'none' }}>
+        {title}
+      </DialogTitle>
       <DialogContent>
         <DialogContentText>{message}</DialogContentText>
       </DialogContent>
