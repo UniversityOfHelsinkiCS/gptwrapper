@@ -8,7 +8,9 @@ export const acceptDisclaimer = async (page: Page) => {
 
   const submitButton = page.getByTestId('submit-accept-disclaimer')
   await expect(submitButton).toBeEnabled({ timeout: 10000 })
+  const accepted = page.waitForResponse((response) => response.url().endsWith('/users/accept-terms') && response.request().method() === 'POST')
   await submitButton.click()
+  await accepted
 }
 
 export const closeSendPreference = async (page: Page) => {
