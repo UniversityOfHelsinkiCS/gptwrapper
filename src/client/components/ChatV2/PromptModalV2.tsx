@@ -28,12 +28,13 @@ import { BlueButton, OutlineButtonBlue } from './general/Buttons.tsx'
 import ConfirmDialog from './general/ConfirmDialog'
 import { usePromptEditorState } from '../Prompt/context.tsx'
 import AddIcon from '@mui/icons-material/Add'
-import { isPromptDraft } from '@shared/prompt'
+import { isPromptDraft, isPromptScheduled } from '@shared/prompt'
 import PersonIcon from '@mui/icons-material/Person'
 import FilterListIcon from '@mui/icons-material/FilterList'
 import CloseIcon from '@mui/icons-material/Close'
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline'
 import EditNoteOutlinedIcon from '@mui/icons-material/EditNoteOutlined'
+import ScheduleIcon from '@mui/icons-material/Schedule'
 import PromptPreview from './PromptPreview.tsx'
 import CoursePrompts from './CoursePrompts.tsx'
 import CoursePreview from './CoursePreview.tsx'
@@ -41,7 +42,7 @@ import ChevronRight from '@mui/icons-material/ChevronRight'
 import ExpandMore from '@mui/icons-material/ExpandMore'
 import useUserCourses, { type CoursesViewCourse } from '../../hooks/useUserCourses'
 import useLocalStorageState from '../../hooks/useLocalStorageState'
-import { canManageCourse, getGroupedCourses, isCustomChatInstance } from './util'
+import { canManageCourse, formatPublishAt, getGroupedCourses, isCustomChatInstance } from './util'
 import AccountBalanceIcon from '@mui/icons-material/AccountBalance'
 import UniversityPromptGallery from './UniversityPromptGallery.tsx'
 import { focusIndicatorStyle, switchFocusIndicatorStyle } from '../../util/accessibility'
@@ -83,6 +84,8 @@ export const PromptListItem = ({
   const { t } = useTranslation()
   const theme = useTheme()
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'))
+  const scheduledLabel = isPromptScheduled(prompt) && prompt.publishAt ? t('prompt:scheduledAt', { date: formatPublishAt(prompt.publishAt) }) : null
+  const draftLabel = scheduledLabel ?? t('uniPrompts:draft')
   return (
     <Box
       component="li"
@@ -125,7 +128,7 @@ export const PromptListItem = ({
         aria-label={[
           t('common:prompt'),
           prompt.name,
-          isPromptDraft(prompt) && t('uniPrompts:draft'),
+          isPromptDraft(prompt) && draftLabel,
           prompt.id === activePromptId && t('common:selected'),
           t('common:preview'),
         ]
@@ -143,11 +146,21 @@ export const PromptListItem = ({
         }}
         data-testid={`prompt-row-${prompt.name}`}
       >
-        {isPromptDraft(prompt) && (
-          <Tooltip title={t('uniPrompts:draft')}>
-            <EditNoteOutlinedIcon fontSize="small" aria-hidden sx={{ mr: 1, flexShrink: 0, color: 'error.main' }} data-testid={`prompt-draft-${prompt.name}`} />
-          </Tooltip>
-        )}
+        {isPromptDraft(prompt) &&
+          (scheduledLabel ? (
+            <Tooltip title={scheduledLabel}>
+              <ScheduleIcon fontSize="small" aria-hidden sx={{ mr: 1, flexShrink: 0, color: 'info.main' }} data-testid={`prompt-scheduled-${prompt.name}`} />
+            </Tooltip>
+          ) : (
+            <Tooltip title={t('uniPrompts:draft')}>
+              <EditNoteOutlinedIcon
+                fontSize="small"
+                aria-hidden
+                sx={{ mr: 1, flexShrink: 0, color: 'error.main' }}
+                data-testid={`prompt-draft-${prompt.name}`}
+              />
+            </Tooltip>
+          ))}
         <ListItemText className="prompt-list-item__text" primary={prompt.name} slotProps={{ primary: { noWrap: true } }} sx={{ minWidth: 0 }} />
         {prompt.id === activePromptId && (
           <Tooltip title={activeLabel ?? ''}>
@@ -324,7 +337,7 @@ const PromptModalV2 = () => {
   }
 
   const handlePublishedChange = (promptId: string, published: boolean) => {
-    setPreviewPrompt((prev) => (prev?.id === promptId ? { ...prev, published } : prev))
+    setPreviewPrompt((prev) => (prev?.id === promptId ? { ...prev, published, publishAt: null } : prev))
   }
 
   const handleEdit = (courseId?: string) => {

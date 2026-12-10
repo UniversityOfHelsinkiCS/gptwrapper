@@ -1,8 +1,12 @@
-import { Box, CircularProgress, DialogActions, FormControlLabel, Switch, Typography } from '@mui/material'
+import { Box, CircularProgress, DialogActions, Divider, FormControlLabel, Switch, Typography } from '@mui/material'
+import PublishIcon from '@mui/icons-material/Publish'
 import type { Message } from '@shared/chat'
-import { isPromptDraft, isPromptTextTooLong, PROMPT_TEXT_MAX_LENGTH } from '@shared/prompt'
+import { isPromptDraft, isPromptScheduled, isPromptTextTooLong, PROMPT_TEXT_MAX_LENGTH } from '@shared/prompt'
+import { DateTimePicker } from '@mui/x-date-pickers/DateTimePicker'
+import { isValid } from 'date-fns'
 import { enqueueSnackbar } from '../common/Snackbar'
 import { FormError, focusFirstInvalidField, useFormError } from '../common/accessibility/FormError'
+import { announceToScreenReader } from '../common/accessibility/SnackbarAnnouncer'
 import { useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -17,6 +21,8 @@ import { PromptEditorForm } from './PromptEditorForm'
 import { Prompt, PromptEditorFormContextValue, PromptEditorFormState } from 'src/client/types'
 import { switchFocusIndicatorStyle } from 'src/client/util/accessibility'
 import safeLocalStorage from '../../util/safeLocalStorage'
+
+const isInPast = (date: Date) => date.getTime() <= Date.now()
 
 export const PromptEditorV2 = ({
   personal,
@@ -40,6 +46,8 @@ export const PromptEditorV2 = ({
   const [rejectedNames, setRejectedNames] = useState<string[]>([])
   const formRef = useRef<HTMLFormElement>(null)
   const publishedLabelId = useId()
+  const publishingHeadingId = useId()
+  const [publishAtInPast, setPublishAtInPast] = useState(false)
   const { createPromptMutation, editPromptMutation, myPrompts } = usePromptState()
 
   const ragMessages = [t('prompt:defaultRagMessage'), t('prompt:enforceRagMessage'), t('prompt:unknownRagMessage')]
@@ -80,6 +88,7 @@ export const PromptEditorV2 = ({
     ragIndexId: previewPrompt?.ragIndexId ?? null,
     userId: previewPrompt?.userId ?? null,
     published: previewPrompt ? !isPromptDraft(previewPrompt) : false,
+    publishAt: previewPrompt && isPromptScheduled(previewPrompt) ? previewPrompt.publishAt : null,
     tools: previewPrompt?.tools ?? [],
   }
 
@@ -128,9 +137,19 @@ export const PromptEditorV2 = ({
       return
     }
 
+    if (type === 'CHAT_INSTANCE' && !form.published && form.publishAt && isInPast(new Date(form.publishAt))) {
+      const formElement = event.currentTarget
+      flushSync(() => setPublishAtInPast(true))
+      // The date field reads out its selected section on focus instead of its description, so announce the error too
+      announceToScreenReader(t('prompt:publishAtInPast'), { assertive: true })
+      if (!focusFirstInvalidField(formElement)) setError(t('prompt:publishAtInPast'), { announce: false })
+      return
+    }
+
     setLoading(true)
 
     const { name, userInstructions, systemMessage, ragSystemMessages, hidden, ragHidden, ragIndexId, published, tools = [] } = form
+    const publishAt = published ? null : form.publishAt ?? null
     const ragSystemMessage = ragSystemMessages.join(' ')
 
     const messages: Message[] = ragIndexId && ragSystemMessage.length > 0 ? [{ role: 'system', content: ragSystemMessage }] : []
@@ -147,7 +166,7 @@ export const PromptEditorV2 = ({
           ragHidden,
           ragIndexId,
           tools,
-          ...(type === 'CHAT_INSTANCE' ? { published } : {}),
+          ...(type === 'CHAT_INSTANCE' ? { published, publishAt } : {}),
         })
         enqueueSnackbar(t('prompt:updatedPrompt', { name }), { variant: 'success' })
         clearCachedForm()
@@ -165,7 +184,7 @@ export const PromptEditorV2 = ({
           ragHidden,
           ragIndexId,
           tools,
-          ...(type === 'CHAT_INSTANCE' ? { published } : {}),
+          ...(type === 'CHAT_INSTANCE' ? { published, publishAt } : {}),
         })
         enqueueSnackbar(t('prompt:createdPrompt', { name }), { variant: 'success' })
         clearCachedForm()
@@ -204,28 +223,76 @@ export const PromptEditorV2 = ({
             <PromptEditorForm />
           </Box>
 
+          {type === 'CHAT_INSTANCE' && (
+            <Box role="group" aria-labelledby={publishingHeadingId}>
+              <Box display="flex" alignItems="center" gap={1} mb={1}>
+                <PublishIcon color="secondary" />
+                <Typography id={publishingHeadingId} variant="subtitle1" component="h4" fontWeight="bold" color="text.primary">
+                  {t('prompt:publishingHeading')}
+                </Typography>
+              </Box>
+
+              <Typography variant="overline" component="h5" fontWeight="bold" display="block" my={1}>
+                {t('prompt:manualPublishing')}
+              </Typography>
+              <Typography id={`${publishedLabelId}-help`} variant="body2" color="text.secondary" mb={1}>
+                {t('prompt:publishedHelp')}
+              </Typography>
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={!!form.published}
+                    onChange={(e) => {
+                      const published = e.target.checked
+                      setForm((prev) => ({ ...prev, published, publishAt: published ? null : prev.publishAt }))
+                      setPublishAtInPast(false)
+                    }}
+                    slotProps={{ input: { 'aria-labelledby': publishedLabelId, 'aria-describedby': `${publishedLabelId}-help` } }}
+                    sx={{ ml: 1, ...switchFocusIndicatorStyle }}
+                    data-testid="prompt-published-switch"
+                  />
+                }
+                label={<span id={publishedLabelId}>{t('uniPrompts:published')}</span>}
+              />
+
+              {!form.published && (
+                <>
+                  <Typography variant="overline" component="h5" fontWeight="bold" display="block" mt={2} mb={1}>
+                    {t('prompt:automaticPublishing')}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary" mb={1}>
+                    {t('prompt:publishAtHelp')}
+                  </Typography>
+                  <DateTimePicker
+                    label={t('prompt:publishAt')}
+                    enableAccessibleFieldDOMStructure={false}
+                    value={form.publishAt ? new Date(form.publishAt) : null}
+                    onChange={(date) => {
+                      const validDate = date && isValid(date) ? date : null
+                      setForm((prev) => ({ ...prev, publishAt: validDate ? validDate.toISOString() : null }))
+                      setPublishAtInPast(!!validDate && isInPast(validDate))
+                    }}
+                    disablePast
+                    slotProps={{
+                      textField: {
+                        size: 'small',
+                        sx: { mt: 1, maxWidth: 320 },
+                        fullWidth: true,
+                        error: publishAtInPast,
+                        helperText: publishAtInPast ? t('prompt:publishAtInPast') : undefined,
+                      },
+                      actionBar: { actions: ['clear', 'accept'] },
+                    }}
+                  />
+                </>
+              )}
+              <Divider sx={{ mt: 3 }} />
+            </Box>
+          )}
+
           <FormError error={error} sx={{ mt: 2 }} />
 
           <DialogActions sx={{ flexWrap: 'wrap', gap: 2 }}>
-            {type === 'CHAT_INSTANCE' && (
-              <Box sx={{ mr: 'auto', mt: 2 }}>
-                <FormControlLabel
-                  control={
-                    <Switch
-                      checked={!!form.published}
-                      onChange={(e) => setForm((prev) => ({ ...prev, published: e.target.checked }))}
-                      slotProps={{ input: { 'aria-labelledby': publishedLabelId, 'aria-describedby': `${publishedLabelId}-help` } }}
-                      sx={{ ...switchFocusIndicatorStyle }}
-                      data-testid="prompt-published-switch"
-                    />
-                  }
-                  label={<span id={publishedLabelId}>{t('uniPrompts:published')}</span>}
-                />
-                <Typography id={`${publishedLabelId}-help`} variant="body2" color="text.secondary">
-                  {t('prompt:publishedHelp')}
-                </Typography>
-              </Box>
-            )}
             <Box sx={{ display: 'flex', alignItems: 'center', mt: 2, ml: 'auto' }}>
               {loading && <CircularProgress color="secondary" aria-label={t('accessibility:loading')} />}
               <OutlineButtonBlue

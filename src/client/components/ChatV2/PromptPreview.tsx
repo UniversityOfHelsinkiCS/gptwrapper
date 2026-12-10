@@ -24,12 +24,12 @@ import useCourse from '../../hooks/useCourse'
 import { InfoBox } from '../common/InfoBox'
 import useCurrentUser from '../../hooks/useCurrentUser'
 import type { Prompt, Course } from '../../types'
-import { canManageCourse } from './util'
+import { canManageCourse, formatPublishAt } from './util'
 import { usePromptState } from './PromptState'
 import PsychologyIcon from '@mui/icons-material/Psychology'
 import { useMediaQuery, useTheme } from '@mui/material'
 import { alpha } from '@mui/material/styles'
-import { monospaceStyle } from '../../theme'
+import { accessibleTextColor, monospaceStyle } from '../../theme'
 import BookmarksIcon from '@mui/icons-material/Bookmarks'
 import { useRagIndexDetails } from '../Rag/api.ts'
 import { orderBy } from 'lodash'
@@ -37,7 +37,7 @@ import { useId, useState } from 'react'
 import CopyPromptMenu from './CopyPromptMenu.tsx'
 import type { CoursesViewCourse } from '../../hooks/useUserCourses'
 import { canCopyPrompt } from '@shared/promptPermissions'
-import { isPromptDraft } from '@shared/prompt'
+import { isPromptDraft, isPromptScheduled } from '@shared/prompt'
 import { getApiErrorMessage } from '../../util/apiClient'
 import { switchFocusIndicatorStyle } from '../../util/accessibility'
 import CodeIcon from '@mui/icons-material/Code'
@@ -101,6 +101,7 @@ const PromptPreview = ({
   const canEditPrompt = !viewAsStudent && !!user && (prompt.userId === user.id || user.isAdmin)
   const isCoursePrompt = prompt.type === 'CHAT_INSTANCE'
   const isDraft = isPromptDraft(prompt)
+  const isScheduled = isPromptScheduled(prompt)
   const canPublish = isCoursePrompt && !viewAsStudent && !!user && (prompt.userId === user.id || user.isAdmin)
   const showCopyPrompt = !viewAsStudent && !!user && canCopyPrompt({ isAdmin: user.isAdmin, isOwner: prompt.userId === user.id, isResponsible: hasFullAccess })
   const shouldFetchRagDetails = canManagePrompt || isPersonalPrompt || (!!user && prompt.userId === user.id)
@@ -243,7 +244,19 @@ const PromptPreview = ({
             <Typography variant="h4" component="h3" fontWeight="bold" data-testid={`prompt-preview-title-for-${prompt.name}`} sx={{ wordBreak: 'break-word' }}>
               {prompt.name}
             </Typography>
-            {isDraft && (canPublish || canManage) && <Chip label={t('uniPrompts:draft')} size="small" variant="outlined" color="error" />}
+            {isDraft &&
+              (canPublish || canManage) &&
+              (isScheduled && prompt.publishAt ? (
+                <Chip
+                  label={t('prompt:scheduledAt', { date: formatPublishAt(prompt.publishAt) })}
+                  size="small"
+                  variant="outlined"
+                  sx={(theme) => ({ color: accessibleTextColor(theme, 'info'), borderColor: accessibleTextColor(theme, 'info') })}
+                  data-testid={`prompt-scheduled-${prompt.name}`}
+                />
+              ) : (
+                <Chip label={t('uniPrompts:draft')} size="small" variant="outlined" color="error" />
+              ))}
           </Box>
         </Box>
         {canPublish ? (

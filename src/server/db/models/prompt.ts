@@ -32,7 +32,14 @@ class Prompt extends Model<InferAttributes<Prompt>, InferCreationAttributes<Prom
 
   declare ragHidden: CreationOptional<boolean>
 
+  /**
+   * false is a draft. A draft whose `publishAt` has passed stays false here until the prompt is saved again,
+   * so use `isPromptDraft` (in SQL: published IS NOT FALSE OR publish_at <= now()).
+   */
   declare published?: CreationOptional<boolean | null>
+
+  /** When a draft is published automatically, see `published`. */
+  declare publishAt?: CreationOptional<Date | null>
 
   declare ragIndex?: NonAttribute<RagIndex>
 
@@ -102,6 +109,10 @@ Prompt.init(
     },
     published: {
       type: DataTypes.BOOLEAN,
+      allowNull: true,
+    },
+    publishAt: {
+      type: DataTypes.DATE,
       allowNull: true,
     },
     userInstructions: {

@@ -102,7 +102,7 @@ describe('POST /prompts/:id/copy', () => {
     const response = await copy('source-1', { target: { type: 'CHAT_INSTANCE', chatInstanceId: 'course-1' } })
 
     expect(response.status).toBe(201)
-    expect(await response.json()).toMatchObject({ type: 'CHAT_INSTANCE', chatInstanceId: 'course-1', published: false })
+    expect(await response.json()).toMatchObject({ type: 'CHAT_INSTANCE', chatInstanceId: 'course-1', published: false, publishAt: null })
   })
 
   test('refuses to copy a UNIVERSITY prompt, even for an admin', async () => {
@@ -259,12 +259,150 @@ describe('published state of course prompts', () => {
     expect(response.status).toBe(200)
   })
 
+  test('GET /prompts/:id hides a draft scheduled for later from a student', async () => {
+    vi.mocked(Prompt.findByPk).mockResolvedValue(
+      sourcePrompt({ type: 'CHAT_INSTANCE', chatInstanceId: 'course-1', published: false, publishAt: new Date(Date.now() + 60_000) }),
+    )
+    vi.mocked(ChatInstance.findByPk).mockResolvedValue({ id: 'course-1' } as any)
+    setMembership({ enrolled: true })
+
+    const response = await api.fetch('/prompts/source-1')
+
+    expect(response.status).toBe(404)
+  })
+
+  test('GET /prompts/:id shows a student a draft whose publish time has come', async () => {
+    vi.mocked(Prompt.findByPk).mockResolvedValue(
+      sourcePrompt({ type: 'CHAT_INSTANCE', chatInstanceId: 'course-1', published: false, publishAt: new Date(Date.now() - 60_000) }),
+    )
+    setMembership({ enrolled: true })
+
+    const response = await api.fetch('/prompts/source-1')
+
+    expect(response.status).toBe(200)
+  })
+
   test('GET /prompts/:id treats a legacy course prompt as published', async () => {
     vi.mocked(Prompt.findByPk).mockResolvedValue(sourcePrompt({ type: 'CHAT_INSTANCE', chatInstanceId: 'course-1', published: null }))
 
     const response = await api.fetch('/prompts/source-1')
 
     expect(response.status).toBe(200)
+  })
+})
+
+describe('scheduled publishing of course prompts', () => {
+  const inAnHour = () => new Date(Date.now() + 60 * 60_000).toISOString()
+  const anHourAgo = () => new Date(Date.now() - 60 * 60_000).toISOString()
+
+  const createCoursePrompt = (body: Record<string, unknown>) =>
+    api.fetch('/prompts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'CHAT_INSTANCE', chatInstanceId: 'course-1', name: 'New', userInstructions: '', systemMessage: 'x', ...body }),
+    })
+
+  const update = (body: Record<string, unknown>) =>
+    api.fetch('/prompts/source-1', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Essay helper', userInstructions: '', systemMessage: 'x', ...body }),
+    })
+
+  const ownCoursePrompt = (overrides: Record<string, unknown>) => {
+    const prompt = sourcePrompt({ type: 'CHAT_INSTANCE', chatInstanceId: 'course-1', userId: 'teacher-1', ...overrides })
+    prompt.save = vi.fn()
+    vi.mocked(Prompt.findByPk).mockResolvedValue(prompt)
+    return prompt
+  }
+
+  beforeEach(() => {
+    currentUser = { id: 'teacher-1', isAdmin: false }
+    vi.mocked(ChatInstance.findByPk).mockResolvedValue({ id: 'course-1' } as any)
+    setMembership({ responsible: true })
+  })
+
+  test('a new draft keeps its publish time', async () => {
+    const publishAt = inAnHour()
+
+    const response = await createCoursePrompt({ published: false, publishAt })
+
+    expect(response.status).toBe(201)
+    expect(vi.mocked(Prompt.create).mock.calls[0][0]).toMatchObject({ published: false, publishAt: new Date(publishAt) })
+  })
+
+  test('a publish time that has passed publishes the new prompt now', async () => {
+    const response = await createCoursePrompt({ published: false, publishAt: anHourAgo() })
+
+    expect(response.status).toBe(201)
+    expect(vi.mocked(Prompt.create).mock.calls[0][0]).toMatchObject({ published: true, publishAt: null })
+  })
+
+  test('a personal prompt gets no publish time', async () => {
+    const response = await api.fetch('/prompts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'PERSONAL', name: 'Mine', userInstructions: '', systemMessage: 'x', publishAt: inAnHour() }),
+    })
+
+    expect(response.status).toBe(201)
+    expect(vi.mocked(Prompt.create).mock.calls[0][0]).toMatchObject({ published: null, publishAt: null })
+  })
+
+  test('editing a draft sets its publish time', async () => {
+    const prompt = ownCoursePrompt({ published: false, publishAt: null })
+    const publishAt = inAnHour()
+
+    const response = await update({ published: false, publishAt })
+
+    expect(response.status).toBe(200)
+    expect(prompt.published).toBe(false)
+    expect(prompt.publishAt).toEqual(new Date(publishAt))
+  })
+
+  test('publishing in the editor clears the publish time', async () => {
+    const prompt = ownCoursePrompt({ published: false, publishAt: new Date(inAnHour()) })
+
+    const response = await update({ published: true, publishAt: inAnHour() })
+
+    expect(response.status).toBe(200)
+    expect(prompt.published).toBe(true)
+    expect(prompt.publishAt).toBeNull()
+  })
+
+  test('an edit that leaves the publish time out keeps the schedule', async () => {
+    const publishAt = new Date(inAnHour())
+    const prompt = ownCoursePrompt({ published: false, publishAt })
+
+    const response = await update({ published: false })
+
+    expect(response.status).toBe(200)
+    expect(prompt.publishAt).toEqual(publishAt)
+  })
+
+  test('publishing or unpublishing by hand clears the schedule', async () => {
+    const prompt = ownCoursePrompt({ published: false, publishAt: new Date(inAnHour()) })
+
+    const response = await api.fetch('/prompts/source-1/published', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ published: false }),
+    })
+
+    expect(response.status).toBe(200)
+    expect(prompt.published).toBe(false)
+    expect(prompt.publishAt).toBeNull()
+  })
+
+  test('someone else cannot schedule a course prompt', async () => {
+    currentUser = { id: 'student-1', isAdmin: false }
+    setMembership({ enrolled: true })
+    const prompt = ownCoursePrompt({ published: false, publishAt: null })
+
+    const response = await update({ published: false, publishAt: inAnHour() })
+
+    expect(response.status).toBe(403)
+    expect(prompt.save).not.toHaveBeenCalled()
   })
 })
 

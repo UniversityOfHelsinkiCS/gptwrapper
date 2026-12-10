@@ -53,6 +53,7 @@ export type Prompt = {
   hidden: boolean
   ragHidden: boolean
   published?: boolean | null
+  publishAt?: string | null
   type: PromptType
   createdAt: string
   ragIndexId?: number | null
@@ -77,6 +78,7 @@ export type PromptEditorFormState = Pick<Prompt, 'name' | 'systemMessage' | 'hid
   customMessage: string
   ragIndexId?: number | null
   published?: boolean
+  publishAt?: string | null
   /** Optional: the university prompt editor has no tools, and forms cached before tools existed lack them. */
   tools?: PromptTool[]
 }

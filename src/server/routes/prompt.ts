@@ -108,6 +108,17 @@ const authorizePromptCreation = async (user: User, promptParams: z.output<typeof
   }
 }
 
+/**
+ * A published prompt has no schedule, and a draft scheduled for a time that has already passed is published now,
+ * so the stored state stays simple.
+ */
+const resolvePublishState = (published: boolean, publishAt: Date | null) => {
+  if (published || (publishAt && publishAt.getTime() <= Date.now())) {
+    return { published: true, publishAt: null }
+  }
+  return { published: false, publishAt }
+}
+
 promptRouter.post('/', async (req, res) => {
   const { user } = req as RequestWithUser
   const input = req.body
@@ -123,10 +134,15 @@ promptRouter.post('/', async (req, res) => {
 
   const tools = validatePromptTools(user, promptParams.tools ?? [])
 
+  const publishState =
+    promptParams.type === 'CHAT_INSTANCE'
+      ? resolvePublishState(promptParams.published ?? false, promptParams.publishAt ?? null)
+      : { published: null, publishAt: null }
+
   const newPrompt = await Prompt.create({
     ...promptParams,
     tools,
-    published: promptParams.type === 'CHAT_INSTANCE' ? promptParams.published ?? false : null,
+    ...publishState,
   })
 
   const chatInstanceID = input.chatInstanceId
@@ -196,7 +212,7 @@ promptRouter.post('/:id/copy', async (req, res) => {
 
   const copyParams =
     target.type === 'CHAT_INSTANCE'
-      ? { ...base, type: 'CHAT_INSTANCE' as const, chatInstanceId: target.chatInstanceId, published: false }
+      ? { ...base, type: 'CHAT_INSTANCE' as const, chatInstanceId: target.chatInstanceId, published: false, publishAt: null }
       : { ...base, type: 'PERSONAL' as const }
 
   await authorizePromptCreation(user, copyParams)
@@ -284,7 +300,7 @@ promptRouter.put('/:id', async (req, res) => {
     throw ApplicationError.Conflict('Prompt name already exists')
   }
 
-  const { published, tools, ...rest } = updates
+  const { published, publishAt, tools, ...rest } = updates
 
   Object.assign(prompt, rest)
 
@@ -292,8 +308,13 @@ promptRouter.put('/:id', async (req, res) => {
     prompt.tools = validatePromptTools(user, tools, prompt.tools ?? [])
   }
 
-  if (prompt.type === 'CHAT_INSTANCE' && published !== undefined) {
-    prompt.published = published
+  if (prompt.type === 'CHAT_INSTANCE') {
+    if (published !== undefined) {
+      // Left out, the schedule of a draft stays as it is.
+      Object.assign(prompt, resolvePublishState(published, publishAt !== undefined ? publishAt : prompt.publishAt ?? null))
+    } else if (publishAt !== undefined && prompt.published === false) {
+      Object.assign(prompt, resolvePublishState(false, publishAt))
+    }
   }
 
   await prompt.save()
@@ -318,7 +339,9 @@ promptRouter.patch('/:id/published', async (req, res) => {
 
   await authorizePromptUpdate(user, prompt)
 
+  // Publishing or unpublishing by hand replaces any schedule.
   prompt.published = published
+  prompt.publishAt = null
 
   await prompt.save()
 

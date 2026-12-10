@@ -21,6 +21,7 @@ export const PromptUpdateableParamsSchema = z.object({
   hidden: z.boolean().default(false),
   ragHidden: z.boolean().default(false),
   published: z.boolean().optional(),
+  publishAt: z.coerce.date().nullable().optional(),
   ragIndexId: z.number().min(1).optional().nullable(),
   /** Left out, the tools of an edited prompt stay as they are. */
   tools: PromptToolsSchema.optional(),
@@ -46,7 +47,21 @@ export const PromptPublishParamsSchema = z.object({
   published: z.boolean(),
 })
 
-export const isPromptDraft = (prompt: { type: string; published?: boolean | null }) => prompt.type === 'CHAT_INSTANCE' && prompt.published === false
+type PromptPublishState = { type: string; published?: boolean | null; publishAt?: Date | string | null }
+
+const hasPublishTimePassed = (publishAt: Date | string | null | undefined, now: Date) =>
+  publishAt !== null && publishAt !== undefined && new Date(publishAt).getTime() <= now.getTime()
+
+/**
+ * A course prompt is a draft while `published` is false and its scheduled publish time, if any, has not come.
+ * The database keeps `published = false` after the scheduled time has passed, so always check drafts with this.
+ */
+export const isPromptDraft = (prompt: PromptPublishState, now = new Date()) =>
+  prompt.type === 'CHAT_INSTANCE' && prompt.published === false && !hasPublishTimePassed(prompt.publishAt, now)
+
+/** A draft that will be published automatically at `publishAt`. */
+export const isPromptScheduled = (prompt: PromptPublishState, now = new Date()) =>
+  isPromptDraft(prompt, now) && prompt.publishAt !== null && prompt.publishAt !== undefined
 
 export const PromptCopyParamsSchema = z.object({
   name: z.string().min(1).max(255).optional(),

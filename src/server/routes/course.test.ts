@@ -162,6 +162,8 @@ describe('courses/:id', () => {
       { id: 'legacy', type: 'CHAT_INSTANCE', published: null, systemMessage: 'legacy' },
       { id: 'published', type: 'CHAT_INSTANCE', published: true, systemMessage: 'published' },
       { id: 'draft', type: 'CHAT_INSTANCE', published: false, systemMessage: 'very secret draft' },
+      { id: 'scheduled-later', type: 'CHAT_INSTANCE', published: false, publishAt: new Date(Date.now() + 60 * 60_000), systemMessage: 'secret scheduled' },
+      { id: 'scheduled-passed', type: 'CHAT_INSTANCE', published: false, publishAt: new Date(Date.now() - 60 * 60_000), systemMessage: 'now public' },
     ]
 
     test('are hidden from an enrolled student', async () => {
@@ -170,8 +172,9 @@ describe('courses/:id', () => {
       const response = await getCourse('course-1')
       const body = await response.json()
       expect(response.status).toBe(200)
-      expect(body.prompts.map((p: { id: string }) => p.id)).toEqual(['legacy', 'published'])
+      expect(body.prompts.map((p: { id: string }) => p.id)).toEqual(['legacy', 'published', 'scheduled-passed'])
       expect(JSON.stringify(body)).not.toContain('very secret draft')
+      expect(JSON.stringify(body)).not.toContain('secret scheduled')
     })
 
     test('are shown to a responsible teacher', async () => {
@@ -181,7 +184,7 @@ describe('courses/:id', () => {
       const response = await getCourse('course-1')
       const body = await response.json()
       expect(response.status).toBe(200)
-      expect(body.prompts).toHaveLength(3)
+      expect(body.prompts).toHaveLength(5)
     })
   })
 
