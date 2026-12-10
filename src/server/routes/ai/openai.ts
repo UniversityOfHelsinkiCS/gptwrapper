@@ -200,7 +200,7 @@ api.post('/v1/chat/completions',
             }
         }
         else if (UNLIMITED_MODELS.has(model)) {
-            if (!checkUsage(user, user.usage ?? 0, await getUserTokenLimit(user) + 1000000)) {
+            if (!checkUsage(user, user.usage ?? 0, await getUserTokenLimit(user) + 3000000)) {
                 logger.info(`RATELIMIT: ${user.id}, ${user.usage}, ${model} limited for "unlimited" model`)
                 res.status(429).send({
                     error: {
