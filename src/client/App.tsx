@@ -3,6 +3,7 @@ import { visuallyHidden } from '@mui/utils'
 import { ThemeProvider } from '@mui/material/styles'
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns'
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider'
+import { enUS, fiFI, svSE } from '@mui/x-date-pickers/locales'
 import { fi } from 'date-fns/locale'
 import { SnackbarProvider } from 'notistack'
 import React, { useEffect } from 'react'
@@ -122,9 +123,18 @@ const App = () => (
   </DarkModeProvider>
 )
 
+// Texts of the date pickers, such as the calendar button's label, in the UI language
+const datePickerLocaleTexts = {
+  fi: fiFI.components.MuiLocalizationProvider.defaultProps.localeText,
+  sv: svSE.components.MuiLocalizationProvider.defaultProps.localeText,
+  en: enUS.components.MuiLocalizationProvider.defaultProps.localeText,
+}
+
 const ThemedApp = () => {
   useUpdateUrlLang()
   const theme = useTheme()
+  const { i18n } = useTranslation()
+  const datePickerLocaleText = datePickerLocaleTexts[i18n.language as keyof typeof datePickerLocaleTexts] ?? datePickerLocaleTexts.en
   const [snackbarRoot, setSnackbarRoot] = React.useState<HTMLElement | null>(null)
 
   useEffect(() => {
@@ -135,7 +145,7 @@ const ThemedApp = () => {
     <ThemeProvider theme={theme}>
       <CssBaseline />
       <Styles />
-      <LocalizationProvider dateAdapter={AdapterDateFns} adapterLocale={fi}>
+      <LocalizationProvider dateAdapter={AdapterDateFns} adapterLocale={fi} localeText={datePickerLocaleText}>
         <AppSnackbarProvider snackbarRoot={snackbarRoot}>
           <EmbeddedProvider>
             <AnalyticsProvider>
