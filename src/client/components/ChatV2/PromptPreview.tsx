@@ -34,6 +34,7 @@ import BookmarksIcon from '@mui/icons-material/Bookmarks'
 import { useRagIndexDetails } from '../Rag/api.ts'
 import { orderBy } from 'lodash'
 import { useId, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import CopyPromptMenu from './CopyPromptMenu.tsx'
 import type { CoursesViewCourse } from '../../hooks/useUserCourses'
 import { canCopyPrompt } from '@shared/promptPermissions'
@@ -83,6 +84,8 @@ const PromptPreview = ({
   const [publishing, setPublishing] = useState(false)
   const { t } = useTranslation()
   const { user } = useCurrentUser()
+  const navigate = useNavigate()
+  const { courseId: routeCourseId } = useParams()
   const [copyAnchor, setCopyAnchor] = useState<HTMLElement | null>(null)
   const courseId = courses.find((course) => course.id === prompt?.chatInstanceId)?.courseId ?? 'general'
   const { data: chatInstance } = useCourse(courseId)
@@ -347,9 +350,24 @@ const PromptPreview = ({
                     <Typography variant="subtitle1" component="h5" fontWeight="bold" color="text.primary">
                       {ragDetails.metadata.name}
                     </Typography>
-                    <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>
-                      {t('rag:fileCountLabel', { count: ragFiles.length })}
-                    </Typography>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                      <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>
+                        {t('rag:fileCountLabel', { count: ragFiles.length })}
+                      </Typography>
+                      {(ragDetails.userId === user.id || user.isAdmin) && (
+                        <Tooltip arrow placement="bottom" title={t('common:edit')} describeChild>
+                          <IconButton
+                            size="small"
+                            color="primary"
+                            onClick={() => navigate(`/${routeCourseId ?? 'general'}/userrags?ragIndexId=${ragDetails.id}`)}
+                            aria-label={t('accessibility:editSourceMaterial', { name: ragDetails.metadata.name })}
+                            data-testid="edit-prompt-source-material"
+                          >
+                            <EditOutlined fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      )}
+                    </Box>
                   </Box>
 
                   <Divider sx={{ mx: 2, mb: 1 }} />

@@ -7,6 +7,7 @@ import { ArrowBack } from '@mui/icons-material'
 import { RagFileV2 } from './RagFileV2'
 import { RagIndexV2 } from './RagIndexV2'
 import { OutlineButtonBlue } from '../ChatV2/general/Buttons'
+import { useSearchParams } from 'react-router-dom'
 
 interface RagDetailsProps {
   selectedIndexId: number | null
@@ -74,18 +75,16 @@ const RagModal: React.FC<{ rag?: number; onDeleted?: () => void }> = ({ rag, onD
 
   const { ragIndices } = useRagIndices()
 
-  const [selectedIndexId, setSelectedIndexId] = useState<number | null>(rag ?? null)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const selectedIndexId = rag ?? (Number(searchParams.get('ragIndexId')) || null)
   const [selectedFileId, setSelectedFileId] = useState<number | null>(null)
 
-  const handleSelectIndex = (indexId: number) => {
-    setSelectedIndexId(indexId)
+  const handleSelectIndex = (indexId: number | null) => {
+    setSearchParams(indexId ? { ragIndexId: String(indexId) } : {}, { replace: true })
     setSelectedFileId(null)
   }
 
-  const handleBack = () => {
-    setSelectedIndexId(null)
-    setSelectedFileId(null)
-  }
+  const handleBack = () => handleSelectIndex(null)
 
   const sortedRagIndices = ragIndices?.sort((a, b) => a.metadata?.name.localeCompare(b.metadata?.name, 'fi', { sensitivity: 'base', numeric: true }))
 
