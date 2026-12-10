@@ -889,3 +889,57 @@ adminTest.describe('axe wcag scan for agent outputs and notes', () => {
     await scan(page, testInfo.title)
   })
 })
+
+adminTest.describe('axe wcag scan for Azure pricing', () => {
+  adminTest.afterAll(writeAxeReport)
+
+  const meter = (price: number) => ({ price, source: 'GPT-5.1 Data Zone' })
+  const prices = {
+    fetchedAt: '2026-11-27T06:00:00.000Z',
+    eurPerUsd: 0.8977,
+    models: [
+      {
+        modelName: 'gpt-5.1',
+        displayName: 'GPT-5.1',
+        enabled: true,
+        meteredFields: ['input', 'cachedInput', 'output'],
+        azurePrice: { input: meter(1.5), output: meter(11) },
+        baseline: { input: meter(1.375), output: meter(11) },
+        missingMeters: ['GPT-5.1 Data Zones'],
+      },
+    ],
+  }
+  const alerts = [
+    {
+      id: 'axe-alert',
+      displayName: 'GPT-5.1',
+      priceField: 'input',
+      baselinePrice: 1.375,
+      azurePrice: 1.5,
+      eurPerUsd: 0.8977,
+    },
+  ]
+
+  adminTest.beforeEach(async ({ page }) => {
+    await page.route(/\/api\/admin\/azure-prices$/, (route) => route.fulfill({ json: prices }))
+    await page.route(/\/api\/admin\/azure-price-alerts$/, (route) => route.fulfill({ json: alerts }))
+  })
+
+  adminTest('scan the Azure pricing page with all prices shown', async ({ page }, testInfo) => {
+    await page.goto('/admin/azure-pricing')
+    await acceptDisclaimer(page)
+    await expect(page.getByRole('table', { name: 'Changed prices' })).toBeVisible()
+    await page.getByLabel('Show all prices').check()
+    await expect(page.getByRole('table', { name: 'Azure model prices' })).toBeVisible()
+    await page.mouse.move(0, 0)
+    await scan(page, testInfo.title)
+  })
+
+  adminTest('scan a price alert in the notification banner', async ({ page }, testInfo) => {
+    await page.goto('/general')
+    await acceptDisclaimer(page)
+    await expect(page.getByRole('button', { name: /GPT-5\.1/ })).toBeVisible()
+    await page.mouse.move(0, 0)
+    await scan(page, testInfo.title)
+  })
+})

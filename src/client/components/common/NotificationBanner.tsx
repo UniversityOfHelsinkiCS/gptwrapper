@@ -11,6 +11,9 @@ import remarkGfm from 'remark-gfm'
 import { useNotifications } from '../../hooks/useNotifications'
 import useLocalStorageState from '../../hooks/useLocalStorageState'
 import { useIsEmbedded } from '../../contexts/EmbeddedContext'
+import useCurrentUser from '../../hooks/useCurrentUser'
+import { useAzurePriceAlerts } from '../../hooks/useAzurePricing'
+import AzurePriceAlerts from '../Admin/AzurePricing/AzurePriceAlerts'
 
 // Same icons that MUI's Alert uses by default, rendered next to the centered text instead of at the left edge
 const severityIcons = {
@@ -28,6 +31,8 @@ const NotificationBanner = ({ sx }: { sx?: SxProps<Theme> }) => {
   const theme = useTheme()
   const isEmbedded = useIsEmbedded()
   const { notifications, isLoading } = useNotifications()
+  const { user } = useCurrentUser()
+  const { alerts: priceAlerts } = useAzurePriceAlerts(!!user?.isAdmin && !isEmbedded)
   const [dismissedIds, setDismissedIds] = useLocalStorageState<string[]>('dismissed-notifications', [])
   const [previouslyAnnouncedIds] = useState(() => new Set(announcedIds))
 
@@ -39,7 +44,7 @@ const NotificationBanner = ({ sx }: { sx?: SxProps<Theme> }) => {
 
   const activeNotifications = notifications.filter((n) => !dismissedIds.includes(n.id))
 
-  if (activeNotifications.length === 0) return null
+  if (activeNotifications.length === 0 && priceAlerts.length === 0) return null
 
   const handleDismiss = (id: string) => {
     setDismissedIds([...dismissedIds, id])
@@ -58,6 +63,7 @@ const NotificationBanner = ({ sx }: { sx?: SxProps<Theme> }) => {
       sx={[{ position: 'relative', width: '100%', pr: isEmbedded ? 1.5 : '80px', pl: 2, pt: 1 }, ...(Array.isArray(sx) ? sx : [sx])]}
     >
       <Stack spacing={2} sx={{ mb: 2 }}>
+        <AzurePriceAlerts alerts={priceAlerts} />
         {activeNotifications.map((notification) => {
           const severity = getSeverity(notification.priority)
           let severityLabel: string | null = null

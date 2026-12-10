@@ -19,6 +19,7 @@ import Testing from './Testing'
 import NotificationManagement from './NotificationManagement'
 import UniversityPromptManagement from './UniversityPromptManagement'
 import { usePageTitle } from '../../hooks/usePageTitle'
+import AzurePricing from './AzurePricing'
 
 /**
  * React-router compatible lazy loaded component for Admin page
@@ -36,6 +37,7 @@ export function Component() {
     { path: 'uniprompts', label: t('admin:uniPrompts') },
     { path: 'feedbacks', label: t('admin:feedbacks') },
     { path: 'apiusers', label: t('admin:apiUsers') },
+    { path: 'azure-pricing', label: t('admin:azurePricing') },
     ...(user?.iamGroups.includes('grp-toska') ? [{ path: 'updater', label: t('admin:updater') }] : []),
     { path: 'testing', label: t('admin:testing') },
   ]
@@ -90,6 +92,7 @@ export function Component() {
         <Route path="/chatinstancesearch" element={<ChatInstanceSearch />} />
         <Route path="/feedbacks" element={<Feedbacks />} />
         <Route path="/apiusers" element={<ApiUsers />} />
+        <Route path="/azure-pricing" element={<AzurePricing />} />
         <Route path="/notifications" element={<NotificationManagement />} />
         <Route path="/uniprompts" element={<UniversityPromptManagement />} />
         <Route path="/testing" element={<Testing />} />

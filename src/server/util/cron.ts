@@ -8,6 +8,17 @@ import { inDevelopment } from '../../config'
 import { UPDATER_CRON_ENABLED } from './config'
 import type { ResetAllUsageResponse } from '../../shared/usage'
 import { USAGE_RESET_CRON } from './usageReset'
+import { checkAzurePrices } from '../services/azurePricing/checkAzurePrices'
+
+export const AZURE_PRICE_CHECK_CRON = '0 6 * * *'
+
+export const runAzurePriceCheck = async () => {
+  try {
+    await checkAzurePrices()
+  } catch (error) {
+    logger.error('Azure price check failed', { error })
+  }
+}
 
 /** Resets this week's usage of all users (general and course chat). Totals are kept. Returns how many rows had usage. */
 export const resetUsage = async (): Promise<ResetAllUsageResponse> => {
@@ -60,6 +71,8 @@ const setupCron = async () => {
   logger.info('Starting cron jobs')
 
   cron.schedule(USAGE_RESET_CRON, resetUsage) // Reset usage every Monday 00:01
+
+  cron.schedule(AZURE_PRICE_CHECK_CRON, runAzurePriceCheck)
 
   if (inDevelopment) {
     await runUpdater()

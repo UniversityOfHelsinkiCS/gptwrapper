@@ -4,6 +4,8 @@ import { startTestServer } from '../tests/testServer'
 
 vi.mock('../db/models', () => ({
   ApiKey: { findAll: vi.fn() },
+  AzureModelPrice: { findAll: vi.fn(), findOne: vi.fn() },
+  AzurePriceAlert: { findAll: vi.fn() },
   ChatInstance: { findAndCountAll: vi.fn(), findOne: vi.fn() },
   UserChatInstanceUsage: { findAll: vi.fn(), update: vi.fn(), count: vi.fn() },
   User: { findAll: vi.fn(), findByPk: vi.fn(), update: vi.fn(), count: vi.fn() },
@@ -19,6 +21,7 @@ vi.mock('../db/connection', () => ({
 
 vi.mock('../util/importer', () => ({ getCourse: vi.fn() }))
 vi.mock('../updater', () => ({ run: vi.fn() }))
+vi.mock('../services/azurePricing/checkAzurePrices', () => ({ checkAzurePrices: vi.fn(), acknowledgePriceAlert: vi.fn() }))
 
 vi.mock('../util/logger', () => ({
   default: { info: vi.fn(), error: vi.fn(), warn: vi.fn() },
@@ -28,8 +31,11 @@ vi.mock('@sentry/node', () => ({
   captureException: vi.fn(),
 }))
 
-import { DEFAULT_TOKEN_LIMIT, getModelPrice, WEEKLY_BUDGET } from '@config'
-import { ApiKey, ChatInstance, UserChatInstanceUsage, User, Enrolment, Responsibility } from '../db/models'
+import { DEFAULT_TOKEN_LIMIT, getModelPrice, models, ModelProvider, WEEKLY_BUDGET } from '@config'
+import { ApiKey, AzureModelPrice, AzurePriceAlert, ChatInstance, UserChatInstanceUsage, User, Enrolment, Responsibility } from '../db/models'
+import { acknowledgePriceAlert, checkAzurePrices } from '../services/azurePricing/checkAzurePrices'
+import type { AzurePricesResponse } from '../../shared/azurePricing'
+import { ApplicationError } from '../util/ApplicationError'
 import { COURSE_TOKEN_BONUS } from '../services/chatInstances/usage'
 import { PRICE_BASELINE_MODEL } from '../../shared/usage'
 import type { UsageComparisonResponse } from '../../shared/usage'
@@ -439,5 +445,136 @@ describe('GET /admin/usage-comparison', () => {
 
     expect(res.status).toBe(403)
     expect(User.findAll).not.toHaveBeenCalled()
+  })
+})
+
+describe('Azure prices', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    currentUser = { id: 'admin-1', isAdmin: true }
+  })
+
+  test.each([
+    ['GET', '/admin/azure-prices'],
+    ['POST', '/admin/azure-prices/refresh'],
+    ['GET', '/admin/azure-price-alerts'],
+    ['POST', '/admin/azure-price-alerts/alert-1/acknowledge'],
+  ])('%s %s is forbidden for non-admins', async (method, path) => {
+    currentUser = { id: 'teacher-1', isAdmin: false }
+
+    const res = await api.fetch(path, { method })
+
+    expect(res.status).toBe(403)
+    expect(checkAzurePrices).not.toHaveBeenCalled()
+  })
+
+  test('lists every Azure model with its last fetched Azure price and its baseline', async () => {
+    const fetchedAt = new Date('2026-11-27T04:00:00Z')
+    vi.mocked(AzureModelPrice.findAll).mockResolvedValue([
+      {
+        modelName: 'gpt-5.1',
+        prices: { input: { price: 1.5, source: 'GPT-5.1 Data Zone' }, output: { price: 11, source: 'GPT-5.1 Data Zone' } },
+        baseline: { input: { price: 1.2343, source: 'GPT-5.1 Data Zone' } },
+        eurPerUsd: 0.8977,
+        missingMeters: [],
+        fetchedAt,
+      },
+    ] as any)
+
+    const res = await api.fetch('/admin/azure-prices')
+    const body: AzurePricesResponse = await res.json()
+
+    expect(res.status).toBe(200)
+    expect(body).toMatchObject({ fetchedAt: fetchedAt.toISOString(), eurPerUsd: 0.8977 })
+    expect(body.models.map((m) => m.modelName)).toEqual(
+      models.filter((m) => m.provider === ModelProvider.Azure).flatMap((m) => (m.AzurePricePageLongContextRow ? [m.name, `${m.name}:long`] : [m.name])),
+    )
+    expect(body.models.find((m) => m.modelName === 'gpt-6-luna:long')).toMatchObject({ displayName: 'GPT-6 Luna', longContext: true })
+    const gpt51 = body.models.find((m) => m.modelName === 'gpt-5.1')
+    expect(gpt51).toMatchObject({
+      azurePrice: { input: { price: 1.5 } },
+      baseline: { input: { price: 1.2343 } },
+    })
+    expect(gpt51?.meteredFields).toEqual(['input', 'output'])
+    expect(body.models.find((m) => m.modelName === 'gpt-4.1')).toMatchObject({
+      azurePrice: null,
+      baseline: null,
+      meteredFields: [],
+    })
+  })
+
+  test('has no check time or rate before the first check', async () => {
+    vi.mocked(AzureModelPrice.findAll).mockResolvedValue([])
+
+    const body: AzurePricesResponse = await (await api.fetch('/admin/azure-prices')).json()
+
+    expect(body).toMatchObject({ fetchedAt: null, eurPerUsd: null, stale: false })
+  })
+
+  test.each([
+    [12, false],
+    [48, true],
+  ])('a check %i hours ago is stale: %s', async (hours, stale) => {
+    vi.mocked(AzureModelPrice.findAll).mockResolvedValue([
+      { modelName: 'gpt-5.1', prices: {}, baseline: {}, eurPerUsd: null, missingMeters: [], fetchedAt: new Date(Date.now() - hours * 60 * 60 * 1000) },
+    ] as any)
+
+    const body: AzurePricesResponse = await (await api.fetch('/admin/azure-prices')).json()
+
+    expect(body.stale).toBe(stale)
+  })
+
+  test('refresh runs the price check', async () => {
+    const res = await api.fetch('/admin/azure-prices/refresh', { method: 'POST' })
+
+    expect(res.status).toBe(204)
+    expect(checkAzurePrices).toHaveBeenCalledOnce()
+  })
+
+  test('lists the open alerts with the model display name', async () => {
+    vi.mocked(AzurePriceAlert.findAll).mockResolvedValue([
+      { id: 'alert-1', modelName: 'gpt-5.1', priceField: 'output', baselinePrice: 9.8748, azurePrice: 11.5, detectedAt: new Date('2026-11-27T04:00:00Z') },
+    ] as any)
+    vi.mocked(AzureModelPrice.findOne).mockResolvedValue({ eurPerUsd: 0.8977 } as any)
+
+    const res = await api.fetch('/admin/azure-price-alerts')
+
+    expect(await res.json()).toEqual([
+      {
+        id: 'alert-1',
+        displayName: 'GPT-5.1',
+        longContext: false,
+        priceField: 'output',
+        baselinePrice: 9.8748,
+        azurePrice: 11.5,
+        eurPerUsd: 0.8977,
+      },
+    ])
+  })
+
+  test('marks an alert of a long context price', async () => {
+    vi.mocked(AzurePriceAlert.findAll).mockResolvedValue([
+      { id: 'alert-2', modelName: 'gpt-6-luna:long', priceField: 'input', baselinePrice: 0.24, azurePrice: 0.3, detectedAt: new Date('2026-11-27T04:00:00Z') },
+    ] as any)
+    vi.mocked(AzureModelPrice.findOne).mockResolvedValue(null)
+
+    const [alert] = await (await api.fetch('/admin/azure-price-alerts')).json()
+
+    expect(alert).toMatchObject({ displayName: 'GPT-6 Luna', longContext: true })
+  })
+
+  test('acknowledging accepts the new price as the admin', async () => {
+    const res = await api.fetch('/admin/azure-price-alerts/alert-1/acknowledge', { method: 'POST' })
+
+    expect(res.status).toBe(204)
+    expect(acknowledgePriceAlert).toHaveBeenCalledWith('alert-1', 'admin-1')
+  })
+
+  test('acknowledging an unknown alert is a 404', async () => {
+    vi.mocked(acknowledgePriceAlert).mockRejectedValueOnce(ApplicationError.NotFound('Price alert not found'))
+
+    const res = await api.fetch('/admin/azure-price-alerts/missing/acknowledge', { method: 'POST' })
+
+    expect(res.status).toBe(404)
   })
 })

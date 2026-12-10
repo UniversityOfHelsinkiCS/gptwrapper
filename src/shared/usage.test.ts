@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 
-import { assertModelPrices, getModelPrice, type ModelConfig, ModelProvider, models, parseUsageEnforcement, validModels } from '@config'
+import { assertAzurePriceSources, assertModelPrices, getModelPrice, type ModelConfig, ModelProvider, models, parseUsageEnforcement, validModels } from '@config'
 import {
   blendedPrice,
   mergeUsage,
@@ -133,6 +133,34 @@ describe('model config', () => {
   it('validates long-context rates', () => {
     const base = { input: 1, cachedInput: 0, output: 1 }
     expect(() => assertModelPrices([model({ ...base, longContext: { threshold: 10, input: 2, cachedInput: -1, output: 2 } })])).toThrow('invalid price')
+  })
+
+  describe('assertAzurePriceSources', () => {
+    const base = { input: 1, cachedInput: 0, output: 1 }
+    const azure = (overrides: Partial<ModelConfig>): ModelConfig => ({ ...model(base), ...overrides })
+
+    it('accepts the configured models', () => {
+      expect(() => assertAzurePriceSources(models)).not.toThrow()
+    })
+
+    it('rejects an Azure model, enabled or not, without a pricing page row or meters', () => {
+      expect(() => assertAzurePriceSources([azure({})])).toThrow('some-model needs AzurePricePageRow')
+      expect(() => assertAzurePriceSources([azure({ enabled: false })])).toThrow('some-model needs AzurePricePageRow')
+      expect(() => assertAzurePriceSources([azure({ AzurePriceTags: {} })])).toThrow('some-model needs AzurePricePageRow')
+      expect(() => assertAzurePriceSources([azure({ AzurePricePageRow: 'Row' })])).not.toThrow()
+      expect(() => assertAzurePriceSources([azure({ AzurePriceTags: { input: 'meter' } })])).not.toThrow()
+    })
+
+    it('skips internal and non-Azure models', () => {
+      expect(() => assertAzurePriceSources([azure({ tags: ['internal'] })])).not.toThrow()
+      expect(() => assertAzurePriceSources([azure({ provider: ModelProvider.Toska })])).not.toThrow()
+    })
+
+    it('rejects long-context rates without a long-context row', () => {
+      const longContext = { ...base, longContext: { threshold: 10, input: 2, cachedInput: 0, output: 2 } }
+      expect(() => assertAzurePriceSources([azure({ price: longContext, AzurePricePageRow: 'Row' })])).toThrow('no AzurePricePageLongContextRow')
+      expect(() => assertAzurePriceSources([azure({ price: longContext, AzurePricePageRow: 'Row', AzurePricePageLongContextRow: 'Long row' })])).not.toThrow()
+    })
   })
 
   it('hides internal models from selection but keeps them valid', () => {

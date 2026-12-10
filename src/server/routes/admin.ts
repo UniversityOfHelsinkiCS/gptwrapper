@@ -2,6 +2,8 @@ import express from 'express'
 import { Op, WhereOptions } from 'sequelize'
 
 import { ApiKey, ChatInstance, UserChatInstanceUsage, User, Enrolment, Responsibility } from '../db/models'
+import { acknowledgePriceAlert, checkAzurePrices } from '../services/azurePricing/checkAzurePrices'
+import { getAzurePrices, getOpenPriceAlerts } from '../services/azurePricing/azurePricesResponse'
 import { sequelize } from '../db/connection'
 import { run as runUpdater } from '../updater'
 import { ApplicationError } from '../util/ApplicationError'
@@ -347,6 +349,25 @@ adminRouter.delete('/courses/:courseId/usage', async (req, res) => {
 
   await UserChatInstanceUsage.update({ usageCount: 0, weeklyModelUsage: {} }, { where: { chatInstanceId: chatInstance.id } })
 
+  res.status(204).send()
+})
+
+adminRouter.get('/azure-prices', async (_req, res) => {
+  res.send(await getAzurePrices())
+})
+
+adminRouter.post('/azure-prices/refresh', async (_req, res) => {
+  await checkAzurePrices()
+  res.status(204).send()
+})
+
+adminRouter.get('/azure-price-alerts', async (_req, res) => {
+  res.send(await getOpenPriceAlerts())
+})
+
+adminRouter.post('/azure-price-alerts/:id/acknowledge', async (req, res) => {
+  const { user } = req as RequestWithUser<{ id: string }>
+  await acknowledgePriceAlert(req.params.id, user.id)
   res.status(204).send()
 })
 

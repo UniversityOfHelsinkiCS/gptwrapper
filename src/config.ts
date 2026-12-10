@@ -45,6 +45,9 @@ export type ModelRates = {
   output: number
 }
 
+// Only for models missing from the Azure OpenAI pricing page (use AzurePricePageRow), see documentation/azure-pricing.md
+export type AzurePriceTags = { [K in keyof ModelPrice]?: string }
+
 /**
  * `longContext`: rates for a whole call whose input (uncached, cached and cache writes together) exceeds `threshold`
  * tokens. Such calls are recorded under `<model>:long` (see `callUsage` in `shared/usage.ts`).
@@ -74,6 +77,11 @@ export type ModelConfig = {
   /** Total context window (input + output) as documented by the provider. */
   context: number
   provider: ModelProvider
+  /** Row label copied from https://azure.microsoft.com/en-us/pricing/details/azure-openai/, e.g. 'GPT-6.2 Sol (short context) Data Zone'. */
+  AzurePricePageRow?: string
+  /** The model's long-context row on the same page, checked as `<model>:long` (see `price.longContext`). */
+  AzurePricePageLongContextRow?: string
+  AzurePriceTags?: AzurePriceTags
   /** Max output tokens, reasoning included. Reserved from the context window; also sent to opencode. */
   outputLimit: number
   timeoutOverride?: number
@@ -116,6 +124,8 @@ export const models: ModelConfig[] = [
     outputLimit: 128_000,
     descriptionKey: 'chat:modelDescriptions.fastAndCheap',
     provider: ModelProvider.Azure,
+    AzurePricePageRow: 'GPT-6 Luna (short context) Data Zone',
+    AzurePricePageLongContextRow: 'GPT-6 Luna (long context) Data Zone',
     tags: ['free'],
     // medium is the deployment's default effort (Azure echoes it when no effort is sent); the config only adds the reasoning summary.
     reasoning: { effort: 'medium', showSummary: true },
@@ -129,6 +139,7 @@ export const models: ModelConfig[] = [
     outputLimit: 128_000,
     descriptionKey: 'chat:modelDescriptions.fastAndCheap',
     provider: ModelProvider.Azure,
+    AzurePricePageRow: 'GPT-5-mini Data Zone',
     tags: ['free', 'more'],
     // medium is the model's default effort; the config only adds the reasoning summary.
     reasoning: { effort: 'medium', showSummary: true },
@@ -157,6 +168,7 @@ export const models: ModelConfig[] = [
     outputLimit: 16_384,
     descriptionKey: 'chat:modelDescriptions.fastAndCheap',
     provider: ModelProvider.Azure,
+    AzurePricePageRow: 'GPT-4o-mini-0718 US/EU – Data Zones',
     tags: ['free', 'more'],
   },
   {
@@ -168,6 +180,7 @@ export const models: ModelConfig[] = [
     outputLimit: 16_384,
     descriptionKey: 'chat:modelDescriptions.fastAndCheap',
     provider: ModelProvider.Azure,
+    AzurePricePageRow: 'GPT-4o-2024-1120 US/EU – Data Zones',
     tags: ['more'],
   },
   {
@@ -179,6 +192,7 @@ export const models: ModelConfig[] = [
     outputLimit: 128_000,
     descriptionKey: 'chat:modelDescriptions.fastAndCheap',
     provider: ModelProvider.Azure,
+    AzurePricePageRow: 'GPT-5.1 Data Zone',
     tags: ['more'],
     reasoning: { effort: 'medium', showSummary: true },
   },
@@ -191,6 +205,7 @@ export const models: ModelConfig[] = [
     outputLimit: 32_768,
     descriptionKey: 'chat:modelDescriptions.fastAndCheap',
     provider: ModelProvider.Azure,
+    AzurePricePageRow: 'GPT-4.1-2025-04-14 Data Zone',
     tags: ['more'],
   },
   {
@@ -209,6 +224,8 @@ export const models: ModelConfig[] = [
     outputLimit: 128_000,
     instructions: formatInstructions,
     provider: ModelProvider.Azure,
+    AzurePricePageRow: 'GPT-6.1 Sol (short context) Data Zone',
+    AzurePricePageLongContextRow: 'GPT-6.1 Sol (long context) Data Zone',
     descriptionKey: 'chat:modelDescriptions.premium',
     tags: ['more'],
     // medium is the deployment's default effort (Azure echoes it when no effort is sent); the config only adds the reasoning summary.
@@ -230,6 +247,8 @@ export const models: ModelConfig[] = [
     outputLimit: 128_000,
     instructions: formatInstructions,
     provider: ModelProvider.Azure,
+    AzurePricePageRow: 'GPT-6.2 Sol (short context) Data Zone',
+    AzurePricePageLongContextRow: 'GPT-6.2 Sol (long context) Data Zone',
     descriptionKey: 'chat:modelDescriptions.premium',
     tags: [],
     // medium is the deployment's default effort (Azure echoes it when no effort is sent); the config only adds the reasoning summary.
@@ -251,6 +270,8 @@ export const models: ModelConfig[] = [
     outputLimit: 128_000,
     instructions: formatInstructions,
     provider: ModelProvider.Azure,
+    AzurePricePageRow: 'GPT-6.1 Terra Short Context Data Zone',
+    AzurePricePageLongContextRow: 'GPT-6.1 Terra Long Context Data Zone',
     descriptionKey: 'chat:modelDescriptions.balanced',
     tags: [],
     // medium is the deployment's default effort (Azure echoes it when no effort is sent); the config only adds the reasoning summary.
@@ -268,13 +289,17 @@ export const models: ModelConfig[] = [
   {
     name: 'Mistral-Large-3-1',
     enabled: true,
-    // TODO: not in Azure's price list; Terra's price as an overestimate.
+    // Terra's price as an overestimate. Azure lists input and output (no cached input) well below it.
     price: { input: 1.08, cachedInput: 0.06, output: 5.39 },
     displayName: 'Mistral Large 3',
     context: 128_000,
     outputLimit: 4_096,
     instructions: formatInstructions,
     provider: ModelProvider.Azure,
+    AzurePriceTags: {
+      input: 'Large 3 Inp Dzone Tokens',
+      output: 'Large 3 Outp Dzone Tokens',
+    },
     descriptionKey: 'chat:modelDescriptions.balanced',
     tags: [],
   },
@@ -338,6 +363,24 @@ export const assertModelPrices = (configs: ModelConfig[]): void => {
 }
 
 assertModelPrices(models)
+
+/**
+ * Throws when an Azure model that is not internal has no `AzurePricePageRow` or `AzurePriceTags`, or has long-context
+ * rates and a pricing page row but no `AzurePricePageLongContextRow`, so its Azure prices would go unchecked.
+ */
+export const assertAzurePriceSources = (configs: ModelConfig[]): void => {
+  for (const model of configs) {
+    if (model.provider !== ModelProvider.Azure || model.tags.includes('internal')) continue
+    if (!model.AzurePricePageRow && Object.keys(model.AzurePriceTags ?? {}).length === 0) {
+      throw new Error(`Azure model ${model.name} needs AzurePricePageRow or AzurePriceTags, see documentation/azure-pricing.md`)
+    }
+    if (model.price.longContext && model.AzurePricePageRow && !model.AzurePricePageLongContextRow) {
+      throw new Error(`Azure model ${model.name} has long-context rates but no AzurePricePageLongContextRow, see documentation/azure-pricing.md`)
+    }
+  }
+}
+
+assertAzurePriceSources(models)
 
 /** Price of any model, enabled or not. */
 export const getModelPrice = (modelName: string): ModelPrice | undefined => models.find((model) => model.name === modelName)?.price

@@ -15,7 +15,7 @@ export type ModelUsage = Record<string, TokenUsage>
 /** Response of the admin reset of all weekly usage: how many users and course usage rows had usage this week. */
 export type ResetAllUsageResponse = { users: number; courseUsages: number }
 
-const TOKEN_TYPES = ['input', 'cachedInput', 'cacheWrite', 'output'] as const
+export const TOKEN_TYPES = ['input', 'cachedInput', 'cacheWrite', 'output'] as const
 
 export const emptyTokenUsage = (): TokenUsage => ({ input: 0, cachedInput: 0, cacheWrite: 0, output: 0 })
 
@@ -33,7 +33,7 @@ export const mergeUsage = (a: ModelUsage, b: ModelUsage): ModelUsage => {
 }
 
 /** Usage key suffix of a model's long-context calls, which are priced with `price.longContext`. */
-const LONG_CONTEXT_SUFFIX = ':long'
+export const LONG_CONTEXT_SUFFIX = ':long'
 
 /**
  * The usage of one model call, under `<model>:long` when the model has long-context rates and the call's input
@@ -58,11 +58,15 @@ const highestPrice = (): Required<ModelRates> => {
   }
 }
 
+/** The model name of a usage key and whether it is the model's long-context key. */
+export const parseUsageKey = (key: string): { model: string; longContext: boolean } =>
+  key.endsWith(LONG_CONTEXT_SUFFIX) ? { model: key.slice(0, -LONG_CONTEXT_SUFFIX.length), longContext: true } : { model: key, longContext: false }
+
 /** The rates of a usage key: the long-context rates for a `:long` key, the model's normal rates otherwise. */
 const ratesOf = (key: string): ModelRates => {
-  const isLong = key.endsWith(LONG_CONTEXT_SUFFIX)
-  const price = getModelPrice(isLong ? key.slice(0, -LONG_CONTEXT_SUFFIX.length) : key)
-  return (isLong ? price?.longContext : undefined) ?? price ?? highestPrice()
+  const { model, longContext } = parseUsageKey(key)
+  const price = getModelPrice(model)
+  return (longContext ? price?.longContext : undefined) ?? price ?? highestPrice()
 }
 
 /** Cost of a usage in €, with the config prices (per 1M tokens). Cache writes cost the input price unless priced separately. */

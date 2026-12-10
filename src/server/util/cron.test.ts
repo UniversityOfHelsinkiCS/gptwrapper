@@ -8,9 +8,32 @@ vi.mock('../db/models', () => ({
 }))
 vi.mock('../updater', () => ({ run: vi.fn() }))
 vi.mock('./logger', () => ({ default: { info: vi.fn(), error: vi.fn(), warn: vi.fn() } }))
+vi.mock('../services/azurePricing/checkAzurePrices', () => ({ checkAzurePrices: vi.fn() }))
 
+import cron from 'node-cron'
 import { User, UserChatInstanceUsage } from '../db/models'
-import { resetUsage } from './cron'
+import { checkAzurePrices } from '../services/azurePricing/checkAzurePrices'
+import logger from './logger'
+import setupCron, { AZURE_PRICE_CHECK_CRON, resetUsage, runAzurePriceCheck } from './cron'
+
+describe('Azure price check', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  test('is scheduled daily', async () => {
+    await setupCron()
+
+    expect(cron.schedule).toHaveBeenCalledWith(AZURE_PRICE_CHECK_CRON, runAzurePriceCheck)
+  })
+
+  test('logs a failed check instead of throwing', async () => {
+    vi.mocked(checkAzurePrices).mockRejectedValue(new Error('down'))
+
+    await expect(runAzurePriceCheck()).resolves.toBeUndefined()
+    expect(logger.error).toHaveBeenCalled()
+  })
+})
 
 const updatedValues = (update: unknown) => vi.mocked(update as typeof User.update).mock.calls.map(([values]) => values)
 

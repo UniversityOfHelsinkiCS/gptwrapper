@@ -14,6 +14,8 @@ import PromptUsage from './promptUsage'
 import PromptChatInstance from './promptChatInstance'
 import UniversityPrompt from './universityPrompt'
 import ApiKey from './apiKey'
+import AzureModelPrice from './azureModelPrice'
+import AzurePriceAlert from './azurePriceAlert'
 
 /**
  * Foreign keys are always named explicitly. Without `foreignKey`, `hasMany` and
@@ -136,4 +138,6 @@ export {
   PromptChatInstance,
   UniversityPrompt,
   ApiKey,
+  AzureModelPrice,
+  AzurePriceAlert,
 }
