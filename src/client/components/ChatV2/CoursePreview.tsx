@@ -598,9 +598,10 @@ const CoursePreview = ({ course, refetchCourses, titleId }: { course: Course; re
         </Box>
 
         {/* Students (managers) */}
-        <Divider sx={{ mb: 2 }} />
+
         {canManage && (
           <Box>
+            <Divider sx={{ mb: 2 }} />
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5, flexWrap: 'wrap' }}>
               <GroupsIcon sx={{ color: 'text.secondary' }} />
               <Typography id="students-header" variant="subtitle1" component="h4" fontWeight="bold">
