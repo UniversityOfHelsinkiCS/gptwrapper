@@ -41,7 +41,7 @@ import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined'
 import type { Course, Enrolment, Responsibility, User } from '../../types'
 import useCourse, { useCourseEnrolments, useCoursePromptUsages, useCourseStatistics } from '../../hooks/useCourse'
 import useCurrentUser from '../../hooks/useCurrentUser'
-import useUserStatus from '../../hooks/useUserStatus'
+import { useTokensEnforced } from '../../hooks/useUsageEnforcement'
 import useUserUsages from '../../hooks/useUserUsage'
 import { useResetChatInstanceUsageMutation } from '../../hooks/useChatInstanceUsageMutation'
 import apiClient from '../../util/apiClient'
@@ -122,8 +122,7 @@ const CoursePreview = ({ course, refetchCourses, titleId }: { course: Course; re
   const { stats, refetch: refetchStats } = useCourseStatistics(canManage ? course.courseId : undefined)
   const { data: promptUsages } = useCoursePromptUsages(canManage ? course.courseId : undefined)
   const { usageInfo } = useUserUsages()
-  const { userStatus } = useUserStatus('general')
-  const tokensEnforced = userStatus?.mode === 'tokens'
+  const tokensEnforced = useTokensEnforced()
 
   const resetUsageMutation = useResetChatInstanceUsageMutation()
 
@@ -711,7 +710,7 @@ const CoursePreview = ({ course, refetchCourses, titleId }: { course: Course; re
                             <Box sx={{ minWidth: 40, textAlign: 'center' }}>{s.total}</Box>
 
                             <Box sx={{ width: 40, ml: 1 }}>
-                              {isAdmin && s.usageId && s.weekly > 0 && (
+                              {isAdmin && tokensEnforced && s.usageId && s.weekly > 0 && (
                                 <Tooltip title={t('course:resetWeeklyUsage')}>
                                   <IconButton
                                     size="small"

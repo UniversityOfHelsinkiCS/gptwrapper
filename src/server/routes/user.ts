@@ -47,6 +47,7 @@ userRouter.get('/login', async (req, res) => {
     tokenLimit,
     lastRestart,
     serverVersion: process.env.VERSION,
+    usageEnforcement: getUsageEnforcement(),
     termsAcceptedAt: dbUser.termsAcceptedAt,
   })
   return

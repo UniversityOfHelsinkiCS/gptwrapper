@@ -4,6 +4,7 @@ import { AccessLevel, ChatStatus, Locales, Statistic, Term } from '@shared/types
 import type { PromptTool } from '@shared/promptTools'
 import type { UserPreferences } from '@shared/user'
 import type { UserStatusResponse } from '@shared/usage'
+import type { UsageEnforcement } from '@config'
 
 /*
  * Important: This file contains types used in the client, but we should consider moving them to shared.
@@ -31,6 +32,8 @@ export interface User {
   isPowerUser: boolean
   isEmployee: boolean
   usage: number
+  /** The server's `USAGE_ENFORCEMENT`, sent with the logged-in user */
+  usageEnforcement?: UsageEnforcement
   isCourseCreator: boolean
   lastRestart: string
   isStatsViewer: boolean

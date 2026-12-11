@@ -24,6 +24,7 @@ import type { Locales } from '../../../shared/types'
 import useCourseParticipants from '../../hooks/useCourseParticipants'
 import { useResetChatInstanceUsageMutation, useResetCourseUsageMutation } from '../../hooks/useChatInstanceUsageMutation'
 import useResetUsageMutation from '../../hooks/useResetUsageMutation'
+import { useTokensEnforced } from '../../hooks/useUsageEnforcement'
 import { enqueueSnackbar } from '../common/Snackbar'
 import ApiKeyCount from './ApiKeyCount'
 
@@ -37,6 +38,7 @@ const CourseParticipants = () => {
   const resetCourseUsage = useResetChatInstanceUsageMutation()
   const resetUsage = useResetUsageMutation()
   const resetAllCourseUsage = useResetCourseUsageMutation()
+  const tokensEnforced = useTokensEnforced()
 
   const [confirmOpen, setConfirmOpen] = useState(false)
 
@@ -73,12 +75,15 @@ const CourseParticipants = () => {
         {course.name[language] || course.name.en}
       </Typography>
       <Typography variant="body1" sx={{ mb: 2 }}>
-        {course.courseId} · {t('admin:usageLimit')}: {course.usageLimit}
+        {course.courseId}
+        {tokensEnforced && ` · ${t('admin:usageLimit')}: ${course.usageLimit}`}
       </Typography>
 
-      <Button variant="outlined" color="error" sx={{ mb: 2 }} onClick={() => setConfirmOpen(true)}>
-        {t('admin:resetAllCourseUsage')}
-      </Button>
+      {tokensEnforced && (
+        <Button variant="outlined" color="error" sx={{ mb: 2 }} onClick={() => setConfirmOpen(true)}>
+          {t('admin:resetAllCourseUsage')}
+        </Button>
+      )}
 
       <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)}>
         <DialogTitle>{t('admin:resetAllCourseUsage')}</DialogTitle>
@@ -105,7 +110,7 @@ const CourseParticipants = () => {
               <TableCell align="right">{t('admin:courseTotalUsage')}</TableCell>
               <TableCell align="right">{t('admin:generalUsage')}</TableCell>
               <TableCell align="right">{t('apiKeys:title')}</TableCell>
-              <TableCell>{t('admin:actions')}</TableCell>
+              {tokensEnforced && <TableCell>{t('admin:actions')}</TableCell>}
             </TableRow>
           </TableHead>
           <TableBody>
@@ -126,26 +131,28 @@ const CourseParticipants = () => {
                 <TableCell align="right">
                   <ApiKeyCount names={participant.apiKeyNames} />
                 </TableCell>
-                <TableCell>
-                  <Box sx={{ display: 'flex', gap: 1 }}>
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      disabled={!participant.courseUsageId || participant.courseUsage === 0}
-                      onClick={() => resetCourseUsage.mutate(participant.courseUsageId as string, mutationCallbacks(t('admin:courseUsageResetDone')))}
-                    >
-                      {t('admin:resetCourseUsage')}
-                    </Button>
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      disabled={participant.usage === 0}
-                      onClick={() => resetUsage.mutate(participant.id, mutationCallbacks(t('admin:generalUsageResetDone')))}
-                    >
-                      {t('admin:resetGeneralUsage')}
-                    </Button>
-                  </Box>
-                </TableCell>
+                {tokensEnforced && (
+                  <TableCell>
+                    <Box sx={{ display: 'flex', gap: 1 }}>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        disabled={!participant.courseUsageId || participant.courseUsage === 0}
+                        onClick={() => resetCourseUsage.mutate(participant.courseUsageId as string, mutationCallbacks(t('admin:courseUsageResetDone')))}
+                      >
+                        {t('admin:resetCourseUsage')}
+                      </Button>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        disabled={participant.usage === 0}
+                        onClick={() => resetUsage.mutate(participant.id, mutationCallbacks(t('admin:generalUsageResetDone')))}
+                      >
+                        {t('admin:resetGeneralUsage')}
+                      </Button>
+                    </Box>
+                  </TableCell>
+                )}
               </TableRow>
             ))}
           </TableBody>

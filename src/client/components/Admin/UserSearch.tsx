@@ -3,6 +3,7 @@ import { enqueueSnackbar } from '../common/Snackbar'
 import { useEffect, useRef, useState, type InputHTMLAttributes } from 'react'
 import { useTranslation } from 'react-i18next'
 import useResetUsageMutation from '../../hooks/useResetUsageMutation'
+import useUsageEnforcement from '../../hooks/useUsageEnforcement'
 import useUserSearch from '../../hooks/useUserSearch'
 
 import type { User } from '../../types'
@@ -19,6 +20,7 @@ const handleLoginAs = (user: User) => () => {
 
 const UserTable = ({ users }: { users: User[] }) => {
   const resetUsage = useResetUsageMutation()
+  const enforcement = useUsageEnforcement()
 
   const onResetUsage = (userId: string) => {
     try {
@@ -113,7 +115,7 @@ const UserTable = ({ users }: { users: User[] }) => {
                   <Button variant="outlined" onClick={handleLoginAs(user)}>
                     {t('admin:loginAsButton')}
                   </Button>
-                  {user.usage > 0 && (
+                  {enforcement === 'tokens' && user.usage > 0 && (
                     <Button variant="outlined" onClick={() => onResetUsage(user.id)}>
                       {t('admin:resetTokens')}
                     </Button>

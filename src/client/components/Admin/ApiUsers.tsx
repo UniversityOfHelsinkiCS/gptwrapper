@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import useApiUsers from '../../hooks/useApiUsers'
 import useResetUsageMutation from '../../hooks/useResetUsageMutation'
+import { useTokensEnforced } from '../../hooks/useUsageEnforcement'
 import { enqueueSnackbar } from '../common/Snackbar'
 import ApiKeyCount from './ApiKeyCount'
 
@@ -11,6 +12,7 @@ const ApiUsers = () => {
 
   const { data: apiUsers, isLoading, error, refetch } = useApiUsers()
   const resetUsage = useResetUsageMutation()
+  const tokensEnforced = useTokensEnforced()
 
   const onResetUsage = (userId: string) =>
     resetUsage.mutate(userId, {
@@ -48,7 +50,7 @@ const ApiUsers = () => {
               <TableCell>{t('admin:studentNumber')}</TableCell>
               <TableCell align="right">{t('apiKeys:title')}</TableCell>
               <TableCell align="right">{t('admin:generalUsage')}</TableCell>
-              <TableCell>{t('admin:actions')}</TableCell>
+              {tokensEnforced && <TableCell>{t('admin:actions')}</TableCell>}
             </TableRow>
           </TableHead>
           <TableBody>
@@ -63,11 +65,13 @@ const ApiUsers = () => {
                   <ApiKeyCount names={apiUser.apiKeyNames} />
                 </TableCell>
                 <TableCell align="right">{apiUser.usage}</TableCell>
-                <TableCell>
-                  <Button size="small" variant="outlined" disabled={apiUser.usage === 0} onClick={() => onResetUsage(apiUser.id)}>
-                    {t('admin:resetTokens')}
-                  </Button>
-                </TableCell>
+                {tokensEnforced && (
+                  <TableCell>
+                    <Button size="small" variant="outlined" disabled={apiUser.usage === 0} onClick={() => onResetUsage(apiUser.id)}>
+                      {t('admin:resetTokens')}
+                    </Button>
+                  </TableCell>
+                )}
               </TableRow>
             ))}
           </TableBody>
