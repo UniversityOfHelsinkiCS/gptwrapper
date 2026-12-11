@@ -197,6 +197,8 @@ describe('GET /admin/api-users', () => {
       { userId: 'user-2', name: 'b' },
       { userId: 'user-2', name: 'c' },
     ] as any)
+    vi.mocked(Enrolment.findAll).mockResolvedValue([])
+    vi.mocked(Responsibility.findAll).mockResolvedValue([])
     vi.mocked(User.findAll).mockResolvedValue(
       ['user-1', 'user-2'].map((id) => ({ id, username: id, firstNames: 'F', lastName: 'L', studentNumber: null, usage: 3 })) as any,
     )
@@ -212,6 +214,17 @@ describe('GET /admin/api-users', () => {
       ['user-1', ['a'], 3],
     ])
     expect(vi.mocked(User.findAll).mock.calls[0][0]?.where).toEqual({ id: ['user-1', 'user-2'] })
+  })
+
+  test('includes the weekly cost and budget with the user bonus', async () => {
+    vi.mocked(User.findAll).mockResolvedValue([{ id: 'user-1', username: 'user-1', usage: 0, weeklyModelUsage: {}, budgetBonusPercent: 100 }] as any)
+
+    const res = await api.fetch('/admin/api-users')
+    const [user] = await res.json()
+
+    expect(user.cost).toBe(0)
+    expect(user.budget.limit).toBe(user.budget.base * 2)
+    expect(user.budget.userBonusPercent).toBe(100)
   })
 
   test('rejects non-admins', async () => {

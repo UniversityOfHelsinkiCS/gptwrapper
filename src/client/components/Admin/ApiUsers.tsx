@@ -8,7 +8,7 @@ import { enqueueSnackbar } from '../common/Snackbar'
 import ApiKeyCount from './ApiKeyCount'
 
 const ApiUsers = () => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
 
   const { data: apiUsers, isLoading, error, refetch } = useApiUsers()
   const resetUsage = useResetUsageMutation()
@@ -33,7 +33,12 @@ const ApiUsers = () => {
     )
   }
 
-  const sortedApiUsers = [...apiUsers].sort((a, b) => b.usage - a.usage || b.apiKeyNames.length - a.apiKeyNames.length)
+  const sortedApiUsers = [...apiUsers].sort((a, b) =>
+    tokensEnforced ? b.usage - a.usage || b.apiKeyNames.length - a.apiKeyNames.length : b.cost - a.cost || b.apiKeyNames.length - a.apiKeyNames.length,
+  )
+
+  const euros = (amount: number) => new Intl.NumberFormat(i18n.language, { style: 'currency', currency: 'EUR', maximumFractionDigits: 2 }).format(amount)
+  const percent = (cost: number, limit: number) => `${Math.round(limit > 0 ? (cost / limit) * 100 : 0)} %`
 
   return (
     <Box my={2}>
@@ -49,7 +54,15 @@ const ApiUsers = () => {
               <TableCell>{t('admin:username')}</TableCell>
               <TableCell>{t('admin:studentNumber')}</TableCell>
               <TableCell align="right">{t('apiKeys:title')}</TableCell>
-              <TableCell align="right">{t('admin:generalUsage')}</TableCell>
+              {tokensEnforced ? (
+                <TableCell align="right">{t('admin:generalUsage')}</TableCell>
+              ) : (
+                <>
+                  <TableCell align="right">{t('admin:weeklyCost')}</TableCell>
+                  <TableCell align="right">{t('admin:costPercent')}</TableCell>
+                  <TableCell>{t('admin:budgetComposition')}</TableCell>
+                </>
+              )}
               {tokensEnforced && <TableCell>{t('admin:actions')}</TableCell>}
             </TableRow>
           </TableHead>
@@ -64,7 +77,31 @@ const ApiUsers = () => {
                 <TableCell align="right">
                   <ApiKeyCount names={apiUser.apiKeyNames} />
                 </TableCell>
-                <TableCell align="right">{apiUser.usage}</TableCell>
+                {tokensEnforced ? (
+                  <TableCell align="right">{apiUser.usage}</TableCell>
+                ) : (
+                  <>
+                    <TableCell align="right">
+                      {euros(apiUser.cost)} / {euros(apiUser.budget.limit)}
+                    </TableCell>
+                    <TableCell align="right">{percent(apiUser.cost, apiUser.budget.limit)}</TableCell>
+                    <TableCell>
+                      <Typography variant="body2" component="span" sx={{ display: 'block' }}>
+                        {t('admin:budgetBase', { amount: euros(apiUser.budget.base) })}
+                      </Typography>
+                      {apiUser.budget.bonuses.map((bonus) => (
+                        <Typography key={bonus.courseId} variant="body2" component="span" sx={{ display: 'block' }}>
+                          {t('admin:budgetBonus', { percent: bonus.percent, course: bonus.name[i18n.language] || bonus.name.en || bonus.courseId })}
+                        </Typography>
+                      ))}
+                      {apiUser.budget.userBonusPercent != null && (
+                        <Typography variant="body2" component="span" sx={{ display: 'block' }}>
+                          {t('admin:budgetUserBonus', { percent: apiUser.budget.userBonusPercent })}
+                        </Typography>
+                      )}
+                    </TableCell>
+                  </>
+                )}
                 {tokensEnforced && (
                   <TableCell>
                     <Button size="small" variant="outlined" disabled={apiUser.usage === 0} onClick={() => onResetUsage(apiUser.id)}>

@@ -16,7 +16,8 @@ import { getUsageComparison } from '../services/chatInstances/usageComparison'
 import logger from '../util/logger'
 import { expireChangelogCache } from './changelog'
 import type { RequestWithUser } from '../types'
-import { USAGE_COMPARISON_SORT_KEYS, type UsageComparisonResponse, type UsageComparisonSortKey } from '../../shared/usage'
+import { budgetOfCourses, getActiveCourseMembershipsByUser } from '../services/chatInstances/usage'
+import { USAGE_COMPARISON_SORT_KEYS, usageCost, type UsageComparisonResponse, type UsageComparisonSortKey } from '../../shared/usage'
 import type { ApiUser, ChatInstanceSearchResponse, ChatInstanceSearchResult, CourseParticipant, CourseParticipantsResponse } from '../../shared/types'
 
 const adminRouter = express.Router()
@@ -352,8 +353,10 @@ adminRouter.get('/api-users', async (_req, res) => {
 
   const users = await User.findAll({
     where: { id: [...apiKeyNamesByUser.keys()] },
-    attributes: ['id', 'username', 'firstNames', 'lastName', 'studentNumber', 'usage'],
+    attributes: ['id', 'username', 'firstNames', 'lastName', 'studentNumber', 'usage', 'weeklyModelUsage', 'budgetBonusPercent'],
   })
+
+  const coursesByUser = await getActiveCourseMembershipsByUser(users.map((user) => user.id))
 
   const apiUsers: ApiUser[] = users
     .map((user) => ({
@@ -363,6 +366,8 @@ adminRouter.get('/api-users', async (_req, res) => {
       lastName: user.lastName,
       studentNumber: user.studentNumber ?? null,
       usage: user.usage ?? 0,
+      cost: usageCost(user.weeklyModelUsage ?? {}),
+      budget: budgetOfCourses(coursesByUser.get(user.id) ?? [], user.budgetBonusPercent ?? null),
       apiKeyNames: apiKeyNamesByUser.get(user.id) ?? [],
     }))
     .sort((a, b) => b.apiKeyNames.length - a.apiKeyNames.length || b.usage - a.usage)

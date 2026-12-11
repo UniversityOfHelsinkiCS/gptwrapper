@@ -1,5 +1,6 @@
 import type { IngestionPipelineStageKey } from './ingestion'
 import type { MessageContent, MessageGenerationInfo } from './chat'
+import type { UserBudget } from './usage'
 
 export type Locales = {
   fi: string
@@ -154,6 +155,10 @@ export interface ApiUser {
   studentNumber: string | null
   /** current general usage (User.usage), gets reset */
   usage: number
+  /** This week's cost in € (`USAGE_ENFORCEMENT=cost`), from the weekly usage by model */
+  cost: number
+  /** The user's weekly budget in €, with the course bonuses and the user's own bonus */
+  budget: UserBudget
   /** names of the API keys the user has created */
   apiKeyNames: string[]
 }
