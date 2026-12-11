@@ -30,7 +30,7 @@ const renderEditor = (budgetBonusPercent: number | null) => {
     </I18nextProvider>,
   )
   return {
-    input: screen.getByLabelText(en.course.budgetBonusLabel) as HTMLInputElement,
+    input: screen.getByLabelText('Bonus to the weekly budget (max 300%)') as HTMLInputElement,
     save: screen.getByRole('button', { name: en.common.save }) as HTMLButtonElement,
   }
 }
@@ -89,10 +89,10 @@ describe('CourseBudgetBonusEditor', () => {
 
   test('ignores input over the maximum', () => {
     const { input } = renderEditor(null)
-    fireEvent.change(input, { target: { value: '10000' } })
-    fireEvent.change(input, { target: { value: '100000' } })
+    fireEvent.change(input, { target: { value: '300' } })
+    fireEvent.change(input, { target: { value: '301' } })
 
-    expect(input.value).toBe('10000')
+    expect(input.value).toBe('300')
   })
 
   test('shows the error when saving fails', async () => {

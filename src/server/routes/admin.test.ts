@@ -328,8 +328,16 @@ describe('PUT /admin/users/:userId/budget-bonus', () => {
     expect(user.budgetBonusPercent).toBeNull()
   })
 
-  test('rejects a negative, fractional or missing percent', async () => {
-    for (const body of [{ budgetBonusPercent: -10 }, { budgetBonusPercent: 1.5 }, {}]) {
+  test('accepts the maximum of 300%', async () => {
+    const user = { id: 'user-1', budgetBonusPercent: null as number | null, save: vi.fn() }
+    vi.mocked(User.findByPk).mockResolvedValue(user as any)
+
+    expect((await put({ budgetBonusPercent: 300 })).status).toBe(200)
+    expect(user.budgetBonusPercent).toBe(300)
+  })
+
+  test('rejects a negative, fractional, over 300% or missing percent', async () => {
+    for (const body of [{ budgetBonusPercent: -10 }, { budgetBonusPercent: 1.5 }, { budgetBonusPercent: 301 }, {}]) {
       expect((await put(body)).status).toBe(400)
     }
     expect(User.findByPk).not.toHaveBeenCalled()

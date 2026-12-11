@@ -113,15 +113,17 @@ const UserTable = ({ users }: { users: User[] }) => {
                   </Typography>
                 </TableCell>
                 <TableCell>
-                  <Button variant="outlined" onClick={handleLoginAs(user)}>
-                    {t('admin:loginAsButton')}
-                  </Button>
-                  {enforcement === 'tokens' && user.usage > 0 && (
-                    <Button variant="outlined" onClick={() => onResetUsage(user.id)}>
-                      {t('admin:resetTokens')}
+                  <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
+                    <Button variant="outlined" onClick={handleLoginAs(user)}>
+                      {t('admin:loginAsButton')}
                     </Button>
-                  )}
-                  {enforcement === 'cost' && <UserBudgetBonusEditor user={user} />}
+                    {enforcement === 'tokens' && user.usage > 0 && (
+                      <Button variant="outlined" onClick={() => onResetUsage(user.id)}>
+                        {t('admin:resetTokens')}
+                      </Button>
+                    )}
+                    {enforcement === 'cost' && <UserBudgetBonusEditor user={user} />}
+                  </Box>
                 </TableCell>
               </TableRow>
             ))}

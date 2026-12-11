@@ -1,6 +1,7 @@
 import { Box, Button, InputAdornment, TextField, Typography } from '@mui/material'
 import { useTranslation } from 'react-i18next'
 
+import { MAX_BUDGET_BONUS_PERCENT } from '@shared/course'
 import type { Course } from '../../../types'
 import { useBudgetBonusInput } from '../../../hooks/useBudgetBonusInput'
 import { useEditCourseMutation } from '../../../hooks/useCourseMutation'
@@ -44,7 +45,7 @@ export const CourseBudgetBonusEditor = ({ course }: { course: Course }) => {
       <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, flexWrap: 'wrap' }}>
         <TextField
           size="small"
-          label={t('course:budgetBonusLabel')}
+          label={t('course:budgetBonusLabel', { max: MAX_BUDGET_BONUS_PERCENT })}
           value={value}
           onChange={handleChange}
           helperText={t('course:budgetBonusHelp')}
