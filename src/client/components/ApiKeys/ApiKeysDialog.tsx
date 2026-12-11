@@ -27,6 +27,7 @@ import { Add, Check, Close, Code, ContentCopy, DeleteOutline, Download, ExpandMo
 import { FREE_MODELS, PUBLIC_URL } from '@config'
 import { type FormEvent, type ReactNode, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
+import { useTokensEnforced } from '../../hooks/useUsageEnforcement'
 import { API_KEY_NAME_MAX_LENGTH, MAX_API_KEYS, type ApiKey } from '../../../shared/apiKey'
 import { BlueButton, OutlineButtonBlack, OutlineButtonBlue, RedButton, TextButton } from '../ChatV2/general/Buttons'
 import { enqueueSnackbar } from '../common/Snackbar'
@@ -123,6 +124,7 @@ const OpencodeGuide = () => {
 
 const IntegrationGuide = () => {
   const { t } = useTranslation()
+  const tokensEnforced = useTokensEnforced()
   const baseUrl = `${window.location.origin}${PUBLIC_URL}/api/external/v1`
   const authHeader = `Authorization: Bearer ${API_KEY_PLACEHOLDER}`
   const curlExample = `curl ${baseUrl}/chat/completions \\
@@ -182,13 +184,15 @@ const IntegrationGuide = () => {
 
       <Alert severity="info" variant="outlined">
         <Typography variant="body2">{t('apiKeys:usageNote')}</Typography>
-        <Typography variant="body2" sx={{ mt: 0.75 }}>
-          <Trans
-            i18nKey="apiKeys:freeModelNote"
-            values={{ models: FREE_MODELS.join(', ') }}
-            components={{ b: <Box component="strong" sx={{ fontWeight: 600 }} /> }}
-          />
-        </Typography>
+        {tokensEnforced && (
+          <Typography variant="body2" sx={{ mt: 0.75 }}>
+            <Trans
+              i18nKey="apiKeys:freeModelNote"
+              values={{ models: FREE_MODELS.join(', ') }}
+              components={{ b: <Box component="strong" sx={{ fontWeight: 600 }} /> }}
+            />
+          </Typography>
+        )}
       </Alert>
     </GuideAccordion>
   )

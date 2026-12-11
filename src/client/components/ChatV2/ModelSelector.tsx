@@ -9,6 +9,7 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import PsychologyIcon from '@mui/icons-material/Psychology'
 import { usePromptState } from './PromptState'
 import useCurrentUser from '../../hooks/useCurrentUser'
+import { useTokensEnforced } from '../../hooks/useUsageEnforcement'
 import { visuallyHidden } from '@mui/utils'
 import { useIsEmbedded } from '../../contexts/EmbeddedContext'
 import { focusIndicatorStyle } from '../../util/accessibility'
@@ -69,6 +70,7 @@ const ModelSelector = ({
   const menuPaperRef = React.useRef<HTMLDivElement>(null)
   const open = Boolean(anchorEl)
   const { user } = useCurrentUser()
+  const tokensEnforced = useTokensEnforced()
   const { activePrompt } = usePromptState()
   const isEmbedded = useIsEmbedded()
   const sideBySide = !isMobile && !isEmbedded
@@ -107,14 +109,14 @@ const ModelSelector = ({
 
   const disabled = availableModels.length === 1
 
-  const isCurrentFree = isFreeModel(currentModel)
+  const isCurrentFree = tokensEnforced && isFreeModel(currentModel)
 
   const renderOption = (model: ModelConfig, nested = false) => {
     const { name, displayName, descriptionKey, tags } = model
     const active = name === currentModel
     const description = descriptionKey && t(descriptionKey)
     const selfHostedLabel = tags.includes('local') && t('chat:selfHostedModel')
-    const freeLabel = isFreeModel(name) && t('chat:freeModel')
+    const freeLabel = tokensEnforced && isFreeModel(name) && t('chat:freeModel')
     const priceIndicator = modelPriceIndicator(name)
     const multiplier = priceIndicator?.multiplier.toLocaleString(i18n.language)
     const baselineName = getModelDisplayName(PRICE_BASELINE_MODEL)

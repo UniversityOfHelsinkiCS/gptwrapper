@@ -14,6 +14,7 @@ vi.mock('../common/Snackbar', () => ({ enqueueSnackbar: vi.fn() }))
 vi.mock('../common/accessibility/SnackbarAnnouncer', () => ({ announceToScreenReader: vi.fn() }))
 vi.mock('../../util/apiClient', () => ({ default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() } }))
 vi.mock('./opencodeConfig', async (importOriginal) => ({ ...(await importOriginal<typeof import('./opencodeConfig')>()), downloadOpencodeConfig: vi.fn() }))
+vi.mock('../../hooks/useUsageEnforcement', () => ({ useTokensEnforced: vi.fn(() => false) }))
 
 import en from '../../locales/en.json'
 import apiClient from '../../util/apiClient'
@@ -21,6 +22,7 @@ import queryClient from '../../util/queryClient'
 import { enqueueSnackbar } from '../common/Snackbar'
 import { ApiKeysDialog } from './ApiKeysDialog'
 import { downloadOpencodeConfig } from './opencodeConfig'
+import { useTokensEnforced } from '../../hooks/useUsageEnforcement'
 
 const i18n = i18next.createInstance()
 
@@ -57,6 +59,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.mocked(enqueueSnackbar).mockClear()
+  vi.mocked(useTokensEnforced).mockReturnValue(false)
 })
 
 const renderDialog = async () => {
@@ -165,11 +168,18 @@ describe('ApiKeysDialog', () => {
     const baseUrl = `${window.location.origin}/chat/api/external/v1`
     expect(within(dialog).getByText(baseUrl)).toBeTruthy()
     expect(within(dialog).getByTestId('api-curl-example').textContent).toContain(`curl ${baseUrl}/chat/completions`)
-    expect(within(dialog).getByText(/gpt-5-mini, gpt-6-luna\. These get 1 million extra tokens a week/)).toBeTruthy()
+    expect(within(dialog).queryByText(/1 million extra tokens a week/)).toBeNull()
 
     const writeText = vi.fn(() => Promise.resolve())
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     fireEvent.click(within(dialog).getByRole('button', { name: `Copy ${en.apiKeys.baseUrl} to clipboard` }))
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(baseUrl))
+  })
+
+  test('shows the free models note under token enforcement', async () => {
+    vi.mocked(useTokensEnforced).mockReturnValue(true)
+    const dialog = await renderDialog()
+    fireEvent.click(within(dialog).getByRole('button', { name: en.apiKeys.howToUse }))
+    expect(within(dialog).getByText(/gpt-5-mini, gpt-6-luna\. These get 1 million extra tokens a week/)).toBeTruthy()
   })
 })
