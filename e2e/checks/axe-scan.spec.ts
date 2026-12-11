@@ -250,7 +250,7 @@ test.describe('axe wcag scan for chat', () => {
     const pill = page.getByRole('button', { name: 'Usage 40% of your weekly budget used' })
     await pill.click()
     const popover = page.getByRole('dialog', { name: 'Your weekly budget' })
-    await expect(popover).toContainText('Biology (+100%)')
+    await expect(popover).toContainText('Biology +100%')
     await expect(popover).not.toContainText('€')
 
     // An open popover is reported as content outside landmarks, so scan with it closed
