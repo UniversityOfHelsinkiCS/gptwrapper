@@ -23,7 +23,12 @@ const row = (userId: string, tokenPercent: number, costPercent: number): UsageCo
 })
 
 // The server sorts and pages, so the mock returns the rows as they are and records the requested params.
-const comparison = { rows: [row('over', 20, 130), row('bonus', 50, 100), row('mid', 5, 60), row('low', 90, 10)], count: 120, isLoading: false }
+const comparison = {
+  rows: [row('over', 20, 130), row('bonus', 50, 100), row('mid', 5, 60), row('low', 90, 10)],
+  count: 120,
+  summary: { totalCost: 123.456, medianCostPercent: 42.4 },
+  isLoading: false,
+}
 const useUsageComparison = vi.fn((_params: unknown) => comparison)
 vi.mock('../../../hooks/useUsageComparison', () => ({ default: (params: unknown) => useUsageComparison(params) }))
 
@@ -59,6 +64,15 @@ describe('UsageComparisonTable', () => {
     expect(lastParams()).toEqual({ orderBy: 'costPercent', order: 'desc', limit: 50, offset: 0 })
     expect(usernames()).toEqual(['over', 'bonus', 'mid', 'low'])
     expect(screen.getByRole('columnheader', { name: en.admin.costPercent }).getAttribute('aria-sort')).toBe('descending')
+  })
+
+  test("shows this week's total cost in euros, the median budget % and the number of users", () => {
+    renderTable()
+
+    const total = screen.getByTestId('usage-week-total')
+    expect(total.textContent).toContain(`${en.admin.weekTotalCost}€123.46`)
+    expect(total.textContent).toContain(`${en.admin.weekUsers}120`)
+    expect(total.textContent).toContain(`${en.admin.weekMedianCostPercent}42 %`)
   })
 
   test('toggles the budget % order and sorts by the token %', () => {

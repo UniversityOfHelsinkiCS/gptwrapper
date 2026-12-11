@@ -58,17 +58,28 @@ const SortableHeadCell = ({
   </TableCell>
 )
 
+const Stat = ({ label, value }: { label: string; value: string }) => (
+  <Box>
+    <Typography variant="body2" color="text.secondary">
+      {label}
+    </Typography>
+    <Typography variant="h5" component="p" fontWeight="bold">
+      {value}
+    </Typography>
+  </Box>
+)
+
 const UsageComparisonTable = () => {
   const [orderBy, setOrderBy] = useState<SortKey>('costPercent')
   const [order, setOrder] = useState<Order>('desc')
   const [page, setPage] = useState(0)
   const [rowsPerPage, setRowsPerPage] = useState(50)
-  const { rows, count, isLoading } = useUsageComparison({ orderBy, order, limit: rowsPerPage, offset: page * rowsPerPage })
+  const { rows, count, summary, isLoading } = useUsageComparison({ orderBy, order, limit: rowsPerPage, offset: page * rowsPerPage })
 
   const { t, i18n } = useTranslation()
   const { language } = i18n
 
-  if (isLoading || !rows) return null
+  if (isLoading || !rows || !summary) return null
 
   const euros = (amount: number) => new Intl.NumberFormat(language, { style: 'currency', currency: 'EUR', maximumFractionDigits: 2 }).format(amount)
   const tokens = (amount: number) => new Intl.NumberFormat(language).format(amount)
@@ -86,7 +97,11 @@ const UsageComparisonTable = () => {
 
   return (
     <Box my={2}>
-      <Typography sx={{ mb: 2 }}>{t('admin:usageComparisonInfo')}</Typography>
+      <Paper variant="outlined" sx={{ display: 'inline-flex', flexWrap: 'wrap', gap: 4, px: 2, py: 1.5, mb: 2 }} data-testid="usage-week-total">
+        <Stat label={t('admin:weekTotalCost')} value={euros(summary.totalCost)} />
+        <Stat label={t('admin:weekMedianCostPercent')} value={percent(summary.medianCostPercent)} />
+        <Stat label={t('admin:weekUsers')} value={String(count ?? 0)} />
+      </Paper>
       {count === 0 ? (
         <Typography>{t('admin:usageComparisonEmpty')}</Typography>
       ) : (

@@ -1,3 +1,4 @@
+import _ from 'lodash'
 import { Op, literal } from 'sequelize'
 
 import { User } from '../../db/models'
@@ -5,6 +6,13 @@ import { usageCost, type SortOrder, type UsageComparisonResponse, type UsageComp
 import { budgetOfCourses, getActiveCourseMembershipsByUser, tokenLimitOfCourses } from './usage'
 
 const percent = (used: number, limit: number) => (limit > 0 ? (used / limit) * 100 : 0)
+
+const median = (values: number[]) => {
+  if (values.length === 0) return 0
+  const sorted = [...values].sort((a, b) => a - b)
+  const middle = Math.floor(sorted.length / 2)
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
+}
 
 export type UsageComparisonQuery = {
   orderBy: UsageComparisonSortKey
@@ -50,5 +58,9 @@ export const getUsageComparison = async ({ orderBy, order, limit, offset }: Usag
   const sign = order === 'asc' ? 1 : -1
   rows.sort((a, b) => sign * (a[orderBy] - b[orderBy]))
 
-  return { results: rows.slice(offset, offset + limit), count: rows.length }
+  return {
+    results: rows.slice(offset, offset + limit),
+    count: rows.length,
+    summary: { totalCost: _.sumBy(rows, 'cost'), medianCostPercent: median(rows.map((row) => row.costPercent)) },
+  }
 }

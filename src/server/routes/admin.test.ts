@@ -437,10 +437,12 @@ describe('GET /admin/usage-comparison', () => {
 
   test('compares the old token % with the new cost % per user, highest cost % first', async () => {
     const res = await api.fetch('/admin/usage-comparison')
-    const { results, count }: UsageComparisonResponse = await res.json()
+    const { results, count, summary }: UsageComparisonResponse = await res.json()
 
     expect(res.status).toBe(200)
     expect(count).toBe(3)
+    expect(summary.totalCost).toBeCloseTo(WEEKLY_BUDGET * (1 / 4 + 1.5 + 1.2))
+    expect(summary.medianCostPercent).toBeCloseTo(75)
     expect(results.map((row) => row.userId)).toEqual(['over', 'bonus', 'cheap'])
 
     const [over, bonus, cheap] = results
@@ -477,7 +479,7 @@ describe('GET /admin/usage-comparison', () => {
 
     const res = await api.fetch('/admin/usage-comparison')
 
-    expect(await res.json()).toEqual({ results: [], count: 0 })
+    expect(await res.json()).toEqual({ results: [], count: 0, summary: { totalCost: 0, medianCostPercent: 0 } })
     expect(Enrolment.findAll).not.toHaveBeenCalled()
   })
 
@@ -495,6 +497,8 @@ describe('GET /admin/usage-comparison', () => {
   test('returns the requested page and the count of all rows', async () => {
     expect(await userIds('limit=2')).toEqual({ ids: ['over', 'bonus'], count: 3 })
     expect(await userIds('limit=2&offset=2')).toEqual({ ids: ['cheap'], count: 3 })
+    const { summary }: UsageComparisonResponse = await (await api.fetch('/admin/usage-comparison?limit=1')).json()
+    expect(summary.totalCost).toBeCloseTo(WEEKLY_BUDGET * (1 / 4 + 1.5 + 1.2))
   })
 
   test('falls back to the defaults on invalid params', async () => {

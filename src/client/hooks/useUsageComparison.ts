@@ -22,7 +22,7 @@ const useUsageComparison = (params: UsageComparisonParams) => {
 
   const { data, ...rest } = useQuery({ queryKey: [...queryKey, params], queryFn, placeholderData: keepPreviousData })
 
-  return { rows: data?.results, count: data?.count, ...rest }
+  return { rows: data?.results, count: data?.count, summary: data?.summary, ...rest }
 }
 
 export default useUsageComparison

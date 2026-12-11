@@ -175,6 +175,13 @@ export type SortOrder = 'asc' | 'desc'
 export type UsageComparisonResponse = {
   results: UsageComparisonRow[]
   count: number
+  /** Figures over all users with usage this week, not only the page */
+  summary: {
+    /** This week's cost in € */
+    totalCost: number
+    /** Median of the users' cost % of their budget; 0 without any users */
+    medianCostPercent: number
+  }
 }
 
 /** User status under `USAGE_ENFORCEMENT=tokens`: weekly tokens of the general chat or of the requested course. */
