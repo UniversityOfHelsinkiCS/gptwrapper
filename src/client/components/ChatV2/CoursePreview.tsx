@@ -41,6 +41,7 @@ import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined'
 import type { Course, Enrolment, Responsibility, User } from '../../types'
 import useCourse, { useCourseEnrolments, useCoursePromptUsages, useCourseStatistics } from '../../hooks/useCourse'
 import useCurrentUser from '../../hooks/useCurrentUser'
+import useUserStatus from '../../hooks/useUserStatus'
 import useUserUsages from '../../hooks/useUserUsage'
 import { useResetChatInstanceUsageMutation } from '../../hooks/useChatInstanceUsageMutation'
 import apiClient from '../../util/apiClient'
@@ -121,6 +122,8 @@ const CoursePreview = ({ course, refetchCourses, titleId }: { course: Course; re
   const { stats, refetch: refetchStats } = useCourseStatistics(canManage ? course.courseId : undefined)
   const { data: promptUsages } = useCoursePromptUsages(canManage ? course.courseId : undefined)
   const { usageInfo } = useUserUsages()
+  const { userStatus } = useUserStatus('general')
+  const tokensEnforced = userStatus?.mode === 'tokens'
 
   const resetUsageMutation = useResetChatInstanceUsageMutation()
 
@@ -464,7 +467,7 @@ const CoursePreview = ({ course, refetchCourses, titleId }: { course: Course; re
         {isAdmin && <ResearchCourseToggle course={activeCourse} />}
 
         {/* Token limit (admins) */}
-        {isAdmin && <CourseTokenLimitEditor key={`${activeCourse.courseId}:${activeCourse.usageLimit}`} course={activeCourse} />}
+        {isAdmin && tokensEnforced && <CourseTokenLimitEditor key={`${activeCourse.courseId}:${activeCourse.usageLimit}`} course={activeCourse} />}
 
         {/* Budget bonus (admins) */}
         {isAdmin && <CourseBudgetBonusEditor key={`${activeCourse.courseId}:${activeCourse.budgetBonusPercent}`} course={activeCourse} />}

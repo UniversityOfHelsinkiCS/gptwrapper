@@ -346,9 +346,8 @@
     "budgetTitle": "Din veckovisa användning",
     "budgetPillSuffix": "av din veckovisa användning använt",
     "budgetUsedPercent": "{{percent}}% använt",
-    "budgetComposition": "Din gräns består av",
-    "budgetBase": "Grundgräns",
-    "budgetBonus": "{{name}} (+{{percent}}%)",
+    "budgetComposition": "Din gräns har höjts med en kursbonus:",
+    "budgetBonus": "{{name}} +{{percent}} %",
     "budgetResets": "Återställs {{resetsAt}}"
   },
   "error": {

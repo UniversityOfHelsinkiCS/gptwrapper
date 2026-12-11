@@ -348,19 +348,20 @@ export const CostUsageSelector = ({ status }: { status: CostUserStatus }) => {
           </Box>
         </Box>
 
-        <Typography component="h3" sx={{ fontSize: '0.75rem', fontWeight: 600, color: 'text.secondary', mt: 2 }}>
-          {t('status:budgetComposition')}
-        </Typography>
-        <Box component="ul" data-testid="usage-budget-composition" sx={{ listStyle: 'none', p: 0, m: 0, mt: 0.5 }}>
-          <Typography component="li" sx={lineSx}>
-            {t('status:budgetBase')}
-          </Typography>
-          {bonuses.map((bonus) => (
-            <Typography component="li" key={bonus.courseId} sx={lineSx}>
-              {t('status:budgetBonus', { name: getLanguageValue(bonus.name, i18n.language), percent: bonus.percent })}
+        {bonuses.length > 0 && (
+          <>
+            <Typography component="h3" sx={{ fontSize: '0.75rem', fontWeight: 600, color: 'text.secondary', mt: 2 }}>
+              {t('status:budgetComposition')}
             </Typography>
-          ))}
-        </Box>
+            <Box component="ul" data-testid="usage-budget-composition" sx={{ listStyle: 'none', p: 0, m: 0, mt: 0.5 }}>
+              {bonuses.map((bonus) => (
+                <Typography component="li" key={bonus.courseId} sx={lineSx}>
+                  {t('status:budgetBonus', { name: getLanguageValue(bonus.name, i18n.language), percent: bonus.percent })}
+                </Typography>
+              ))}
+            </Box>
+          </>
+        )}
 
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 2, color: 'text.secondary' }}>
           <EventRepeatIcon fontSize="small" aria-hidden />

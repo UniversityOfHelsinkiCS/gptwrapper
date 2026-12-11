@@ -55,6 +55,7 @@ const complete = (model: string) =>
 describe('POST /external/v1/chat/completions usage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.stubEnv('USAGE_ENFORCEMENT', 'tokens')
     vi.mocked(ApiKey.findOne).mockResolvedValue({ userId: user.id, name: 'key' } as any)
     vi.mocked(User.findByPk).mockResolvedValue({ toJSON: () => user } as any)
   })

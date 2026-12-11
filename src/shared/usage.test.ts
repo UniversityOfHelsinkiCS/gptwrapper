@@ -2,17 +2,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { assertAzurePriceSources, assertModelPrices, getModelPrice, type ModelConfig, ModelProvider, models, parseUsageEnforcement, validModels } from '@config'
-import {
-  blendedPrice,
-  mergeUsage,
-  modelPriceIndicator,
-  priceDots,
-  priceMultiplier,
-  roundPriceMultiplier,
-  tokenUsageFromMetadata,
-  usageCost,
-  callUsage,
-} from './usage'
+import { blendedPrice, mergeUsage, modelPriceIndicator, priceMultiplier, roundPriceMultiplier, tokenUsageFromMetadata, usageCost, callUsage } from './usage'
 
 const tokens = (input: number, cachedInput: number, cacheWrite: number, output: number) => ({ input, cachedInput, cacheWrite, output })
 
@@ -193,12 +183,12 @@ describe('price indicator', () => {
   })
 
   it('compares configured models with GPT-6 Luna', () => {
-    expect(modelPriceIndicator('gpt-6-luna')).toEqual({ multiplier: 1, dots: 1 })
-    expect(modelPriceIndicator('gpt-5-mini')).toEqual({ multiplier: 3, dots: 2 })
-    expect(modelPriceIndicator('gpt-6.1-terra')).toEqual({ multiplier: 10, dots: 2 })
-    expect(modelPriceIndicator('gpt-5.1')).toEqual({ multiplier: 17, dots: 3 })
-    expect(modelPriceIndicator('gpt-6.1-sol')).toEqual({ multiplier: 20, dots: 3 })
-    expect(modelPriceIndicator('gemma-4-26B-A4B')).toEqual({ multiplier: 0.5, dots: 1 })
+    expect(modelPriceIndicator('gpt-6-luna')).toEqual({ multiplier: 1 })
+    expect(modelPriceIndicator('gpt-5-mini')).toEqual({ multiplier: 3 })
+    expect(modelPriceIndicator('gpt-6.1-terra')).toEqual({ multiplier: 10 })
+    expect(modelPriceIndicator('gpt-5.1')).toEqual({ multiplier: 17 })
+    expect(modelPriceIndicator('gpt-6.1-sol')).toEqual({ multiplier: 20 })
+    expect(modelPriceIndicator('gemma-4-26B-A4B')).toEqual({ multiplier: 0.5 })
   })
 
   it('shows nothing for the mock or an unknown model', () => {
@@ -213,21 +203,15 @@ describe('price indicator', () => {
     expect(roundPriceMultiplier(0.44)).toBe(0.4)
   })
 
-  it('buckets the multiplier into dots: 1 up to 2×, 2 up to 10×, 3 up to 25×, 4 above', () => {
-    expect([0.4, 2, 3, 10, 11, 25, 26].map(priceDots)).toEqual([1, 1, 2, 2, 3, 3, 4])
-  })
-
-  it('reaches four dots with a price far above Luna', () => {
-    const multiplier = priceMultiplier({ input: 5, cachedInput: 0.5, output: 25 })
-    expect(multiplier).toBe(46)
-    expect(priceDots(multiplier)).toBe(4)
+  it('compares a price far above Luna', () => {
+    expect(priceMultiplier({ input: 5, cachedInput: 0.5, output: 25 })).toBe(46)
   })
 })
 
 describe('parseUsageEnforcement', () => {
-  it('defaults to tokens', () => {
-    expect(parseUsageEnforcement(undefined)).toBe('tokens')
-    expect(parseUsageEnforcement('')).toBe('tokens')
+  it('defaults to cost', () => {
+    expect(parseUsageEnforcement(undefined)).toBe('cost')
+    expect(parseUsageEnforcement('')).toBe('cost')
   })
 
   it('accepts tokens and cost', () => {

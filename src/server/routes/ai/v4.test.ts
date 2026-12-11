@@ -67,6 +67,7 @@ const api = startTestServer('/ai/v4', v4Router, () => currentUser)
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.stubEnv('USAGE_ENFORCEMENT', 'tokens')
   currentUser = { id: 'user-1', isAdmin: false }
   vi.mocked(getUsage).mockResolvedValue(0)
   vi.mocked(getUserTokenLimit).mockResolvedValue(100_000)

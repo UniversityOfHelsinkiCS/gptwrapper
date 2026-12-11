@@ -394,14 +394,14 @@ export const USAGE_ENFORCEMENT_MODES = ['tokens', 'cost'] as const
 export type UsageEnforcement = (typeof USAGE_ENFORCEMENT_MODES)[number]
 
 export const parseUsageEnforcement = (value: string | undefined): UsageEnforcement => {
-  if (value === undefined || value === '') return 'tokens'
+  if (value === undefined || value === '') return 'cost'
   const mode = USAGE_ENFORCEMENT_MODES.find((m) => m === value)
   if (!mode) throw new Error(`Invalid USAGE_ENFORCEMENT ${value}, expected one of ${USAGE_ENFORCEMENT_MODES.join(', ')}`)
   return mode
 }
 
 /**
- * The enforcing usage system, from `USAGE_ENFORCEMENT` (default `tokens`). Server only: the client learns it from the
+ * The enforcing usage system, from `USAGE_ENFORCEMENT` (default `cost`). Server only: the client learns it from the
  * user status response. Read at call time so tests can switch it with `vi.stubEnv`.
  */
 export const getUsageEnforcement = (): UsageEnforcement => parseUsageEnforcement(process.env.USAGE_ENFORCEMENT)

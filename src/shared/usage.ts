@@ -139,20 +139,11 @@ export const priceMultiplier = (price: ModelPrice): number => {
   return roundPriceMultiplier(blendedPrice(price) / blendedPrice(baseline))
 }
 
-/** Number of dots (1–4) for a rounded price multiplier: 1 up to 2×, 2 up to 10×, 3 up to 25×, 4 above. */
-export const priceDots = (multiplier: number): number => {
-  if (multiplier <= 2) return 1
-  if (multiplier <= 10) return 2
-  if (multiplier <= 25) return 3
-  return 4
-}
-
 /** Price indicator of a configured model, or undefined for an unknown model or the mock. */
-export const modelPriceIndicator = (modelName: string): { multiplier: number; dots: number } | undefined => {
+export const modelPriceIndicator = (modelName: string): { multiplier: number } | undefined => {
   const price = getModelPrice(modelName)
   if (!price || modelName === 'mock') return undefined
-  const multiplier = priceMultiplier(price)
-  return { multiplier, dots: priceDots(multiplier) }
+  return { multiplier: priceMultiplier(price) }
 }
 
 /** One user's weekly usage under the old token system next to the cost system (admin shadow comparison). */

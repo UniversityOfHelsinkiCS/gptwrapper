@@ -367,9 +367,8 @@
     "budgetTitle": "Your weekly budget",
     "budgetPillSuffix": "of your weekly budget used",
     "budgetUsedPercent": "{{percent}}% used",
-    "budgetComposition": "Your budget consists of",
-    "budgetBase": "Base budget",
-    "budgetBonus": "{{name}} (+{{percent}}%)",
+    "budgetComposition": "Your limit has been raised by a course bonus:",
+    "budgetBonus": "{{name}} +{{percent}}%",
     "budgetResets": "Resets {{resetsAt}}"
   },
   "error": {

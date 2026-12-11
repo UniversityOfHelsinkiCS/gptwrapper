@@ -115,8 +115,7 @@ const ModelSelector = ({
     const description = descriptionKey && t(descriptionKey)
     const selfHostedLabel = tags.includes('local') && t('chat:selfHostedModel')
     const freeLabel = isFreeModel(name) && t('chat:freeModel')
-    // Admin-only for now
-    const priceIndicator = user?.isAdmin ? modelPriceIndicator(name) : undefined
+    const priceIndicator = modelPriceIndicator(name)
     const multiplier = priceIndicator?.multiplier.toLocaleString(i18n.language)
     const baselineName = getModelDisplayName(PRICE_BASELINE_MODEL)
     const costLabel =
@@ -148,13 +147,7 @@ const ModelSelector = ({
           {priceIndicator && (
             // Drawn with ::after so the text is not part of the option's visible text, which axe's label-in-name check
             // compares with the aria-label. The cost is in the aria-label as a sentence instead.
-            <Box
-              component="span"
-              aria-hidden
-              data-testid={`${name}-price`}
-              data-price={`${'●'.repeat(priceIndicator.dots)} ×${multiplier}`}
-              sx={priceIndicatorSx}
-            />
+            <Box component="span" aria-hidden data-testid={`${name}-price`} data-price={`×${multiplier}`} sx={priceIndicatorSx} />
           )}
         </Box>
       </MenuItem>

@@ -79,6 +79,7 @@ describe('GET /users/status', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.stubEnv('USAGE_ENFORCEMENT', 'tokens')
     currentUser = { id: 'student-1', isAdmin: false }
     hijackedBy = undefined
     vi.mocked(getUsage).mockResolvedValue(1_000)

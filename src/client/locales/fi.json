@@ -376,9 +376,8 @@
     "budgetTitle": "Viikoittainen käyttösi",
     "budgetPillSuffix": "viikoittaisesta käytöstäsi käytetty",
     "budgetUsedPercent": "{{percent}}% käytetty",
-    "budgetComposition": "Käyttörajasi koostuu",
-    "budgetBase": "Perusraja",
-    "budgetBonus": "{{name}} (+{{percent}}%)",
+    "budgetComposition": "Käyttörajaasi on korotettu kurssibonuksella:",
+    "budgetBonus": "{{name}} +{{percent}} %",
     "budgetResets": "Nollautuu {{resetsAt}}"
   },
   "error": {

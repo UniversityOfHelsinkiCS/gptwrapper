@@ -84,17 +84,25 @@ describe('UsageSelector under cost enforcement', () => {
     expect(pill().textContent).toContain('130%')
   })
 
-  test('lists the base budget and the bonus courses with their percent and the reset time', () => {
+  test('lists the bonus courses with their percent and the reset time', () => {
     renderSelector(costStatus(2))
     fireEvent.click(pill())
 
     const dialog = screen.getByRole('dialog', { name: 'Your weekly budget' })
     const items = Array.from(screen.getByTestId('usage-budget-composition').querySelectorAll('li')).map((li) => li.textContent)
-    expect(items).toEqual(['Base budget', 'Biology (+100%)'])
+    expect(items).toEqual(['Biology +100%'])
     expect(dialog.textContent).toContain('40% used')
 
     const resetsAt = new Date('2026-11-23T00:01:00.000Z').toLocaleString('en', { dateStyle: 'full', timeStyle: 'short' })
     expect(screen.getByTestId('usage-budget-resets').textContent).toBe(`Resets ${resetsAt}`)
+  })
+
+  test('leaves out the budget composition without course bonuses', () => {
+    renderSelector(costStatus(2, { budget: { limit: 2.5, base: 2.5, bonuses: [] } }))
+    fireEvent.click(pill())
+
+    expect(screen.getByRole('dialog', { name: 'Your weekly budget' })).toBeTruthy()
+    expect(screen.queryByTestId('usage-budget-composition')).toBeNull()
   })
 
   test('shows course names in the UI language', async () => {
@@ -102,7 +110,7 @@ describe('UsageSelector under cost enforcement', () => {
     renderSelector(costStatus(2))
     fireEvent.click(pill())
 
-    expect(screen.getByTestId('usage-budget-composition').textContent).toContain('Biologia (+100%)')
+    expect(screen.getByTestId('usage-budget-composition').textContent).toContain('Biologia +100 %')
   })
 
   test('shows one gauge and no euros', () => {

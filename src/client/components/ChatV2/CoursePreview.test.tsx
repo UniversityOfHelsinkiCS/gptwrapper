@@ -24,6 +24,7 @@ vi.mock('../../hooks/useCourse', () => {
 })
 vi.mock('../../hooks/useCurrentUser', () => ({ default: () => ({ user: { id: 'admin-1', isAdmin: true } }) }))
 vi.mock('../../hooks/useUserUsage', () => ({ default: () => ({ usageInfo: undefined }) }))
+vi.mock('../../hooks/useUserStatus', () => ({ default: () => ({ userStatus: undefined }) }))
 vi.mock('../../hooks/useChatInstanceUsageMutation', () => ({ useResetChatInstanceUsageMutation: () => ({ mutateAsync: vi.fn() }) }))
 vi.mock('../../util/apiClient', () => ({ default: { post: vi.fn() } }))
 vi.mock('../common/Snackbar', () => ({ enqueueSnackbar: vi.fn() }))

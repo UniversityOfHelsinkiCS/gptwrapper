@@ -82,6 +82,7 @@ afterAll(() => close(server))
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.stubEnv('USAGE_ENFORCEMENT', 'tokens')
   vi.mocked(getUsage).mockResolvedValue(0)
   vi.mocked(getUserTokenLimit).mockResolvedValue(100_000)
 })
