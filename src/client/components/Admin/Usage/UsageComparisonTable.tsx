@@ -142,6 +142,11 @@ const UsageComparisonTable = () => {
                             {t('admin:budgetBonus', { percent: bonus.percent, course: bonus.name[language] || bonus.name.en || bonus.courseId })}
                           </Typography>
                         ))}
+                        {row.budget.userBonusPercent != null && (
+                          <Typography variant="body2" component="span" sx={{ display: 'block' }}>
+                            {t('admin:budgetUserBonus', { percent: row.budget.userBonusPercent })}
+                          </Typography>
+                        )}
                       </TableCell>
                     </TableRow>
                   )

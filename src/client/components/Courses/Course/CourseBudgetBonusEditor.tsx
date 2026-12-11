@@ -1,9 +1,8 @@
-import { useState } from 'react'
 import { Box, Button, InputAdornment, TextField, Typography } from '@mui/material'
 import { useTranslation } from 'react-i18next'
 
-import { BudgetBonusPercentSchema, MAX_BUDGET_BONUS_PERCENT } from '@shared/course'
 import type { Course } from '../../../types'
+import { useBudgetBonusInput } from '../../../hooks/useBudgetBonusInput'
 import { useEditCourseMutation } from '../../../hooks/useCourseMutation'
 import { enqueueSnackbar } from '../../common/Snackbar'
 import { FormError, useFormError } from '../../common/accessibility/FormError'
@@ -15,17 +14,8 @@ export const CourseBudgetBonusEditor = ({ course }: { course: Course }) => {
   const [error, setError] = useFormError()
   const current = course.budgetBonusPercent ?? null
   // An empty field clears the bonus
-  const [percent, setPercent] = useState<number | null>(current)
-
-  const parsed = BudgetBonusPercentSchema.safeParse(percent)
+  const { percent, value, parsed, handleChange } = useBudgetBonusInput(current)
   const unchanged = percent === current
-
-  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const digits = event.target.value.replace(/\D/g, '')
-    const next = digits ? Number(digits) : null
-    if (next !== null && next > MAX_BUDGET_BONUS_PERCENT) return
-    setPercent(next)
-  }
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -55,7 +45,7 @@ export const CourseBudgetBonusEditor = ({ course }: { course: Course }) => {
         <TextField
           size="small"
           label={t('course:budgetBonusLabel')}
-          value={percent === null ? '' : String(percent)}
+          value={value}
           onChange={handleChange}
           helperText={t('course:budgetBonusHelp')}
           slotProps={{

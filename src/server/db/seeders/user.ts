@@ -14,6 +14,7 @@ const users: InferCreationAttributes<User>[] = [
     totalUsage: BigInt(0),
     usage: 0,
     weeklyModelUsage: {},
+    budgetBonusPercent: null,
     totalModelUsage: {},
     primaryEmail: 'test@example.com',
     studentNumber: '123456',

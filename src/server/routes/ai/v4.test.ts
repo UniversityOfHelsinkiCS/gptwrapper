@@ -864,7 +864,7 @@ describe('POST /ai/v4/stream with the mock quiz', () => {
 })
 
 describe('POST /ai/v4/stream under USAGE_ENFORCEMENT=cost', () => {
-  const budget = { limit: 2.5, base: 2.5, bonuses: [] }
+  const budget = { limit: 2.5, base: 2.5, bonuses: [], userBonusPercent: null }
 
   beforeEach(() => {
     vi.stubEnv('USAGE_ENFORCEMENT', 'cost')

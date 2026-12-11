@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type InputHTMLAttributes } from 'react'
 import { useTranslation } from 'react-i18next'
 import useResetUsageMutation from '../../hooks/useResetUsageMutation'
 import useUsageEnforcement from '../../hooks/useUsageEnforcement'
+import { UserBudgetBonusEditor } from './UserBudgetBonusEditor'
 import useUserSearch from '../../hooks/useUserSearch'
 
 import type { User } from '../../types'
@@ -120,6 +121,7 @@ const UserTable = ({ users }: { users: User[] }) => {
                       {t('admin:resetTokens')}
                     </Button>
                   )}
+                  {enforcement === 'cost' && <UserBudgetBonusEditor user={user} />}
                 </TableCell>
               </TableRow>
             ))}

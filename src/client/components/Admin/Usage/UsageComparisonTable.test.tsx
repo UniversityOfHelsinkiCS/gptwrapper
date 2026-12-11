@@ -13,7 +13,12 @@ const row = (userId: string, tokenPercent: number, costPercent: number): UsageCo
   tokenLimit: 100_000,
   tokenPercent,
   cost: costPercent / 40,
-  budget: { limit: 2.5, base: 2.5, bonuses: userId === 'bonus' ? [{ courseId: 'cur-1', name: { fi: 'Intro', en: 'Intro', sv: 'Intro' }, percent: 100 }] : [] },
+  budget: {
+    limit: 2.5,
+    base: 2.5,
+    bonuses: userId === 'bonus' ? [{ courseId: 'cur-1', name: { fi: 'Intro', en: 'Intro', sv: 'Intro' }, percent: 100 }] : [],
+    userBonusPercent: null,
+  },
   costPercent,
 })
 

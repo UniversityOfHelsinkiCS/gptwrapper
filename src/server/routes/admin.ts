@@ -10,6 +10,7 @@ import { ApplicationError } from '../util/ApplicationError'
 import { adminMiddleware } from '../middleware/adminMiddleware'
 import { generateTerms, getTermsOf } from '../util/util'
 import { LANGUAGES } from '../../shared/lang'
+import { BudgetBonusPercentSchema } from '../../shared/course'
 import { resetUsage } from '../util/cron'
 import { getUsageComparison } from '../services/chatInstances/usageComparison'
 import logger from '../util/logger'
@@ -130,6 +131,30 @@ adminRouter.delete('/usage/:userId', async (req, res) => {
   await user.save()
 
   res.status(204).send()
+})
+
+adminRouter.put('/users/:userId/budget-bonus', async (req, res) => {
+  const { userId } = req.params
+  const budgetBonusPercent = BudgetBonusPercentSchema.parse(req.body?.budgetBonusPercent)
+
+  const target = await User.findByPk(userId)
+  if (!target) {
+    throw ApplicationError.NotFound('Invalid user id')
+  }
+
+  const { user, hijackedBy } = req as unknown as RequestWithUser
+  logger.info('Admin sets the budget bonus of a user', {
+    adminId: user.id,
+    adminUsername: user.username,
+    loggedInAsBy: hijackedBy?.username,
+    userId,
+    budgetBonusPercent,
+  })
+
+  target.budgetBonusPercent = budgetBonusPercent
+  await target.save()
+
+  res.send({ id: target.id, budgetBonusPercent })
 })
 
 adminRouter.get('/user-search', async (req, res) => {

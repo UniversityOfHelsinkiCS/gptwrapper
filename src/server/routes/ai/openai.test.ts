@@ -119,7 +119,7 @@ describe('POST /external/v1/chat/completions usage', () => {
 })
 
 describe('POST /external/v1/chat/completions under USAGE_ENFORCEMENT=cost', () => {
-  const budget = { limit: 2.5, base: 2.5, bonuses: [] }
+  const budget = { limit: 2.5, base: 2.5, bonuses: [], userBonusPercent: null }
 
   beforeEach(() => {
     vi.clearAllMocks()

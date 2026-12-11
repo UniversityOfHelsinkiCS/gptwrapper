@@ -26,6 +26,9 @@ class User extends Model<InferAttributes<User>, InferCreationAttributes<User>> {
   /** Tokens by model, never reset. */
   declare totalModelUsage: CreationOptional<ModelUsage>
 
+  /** Admin-given bonus to the weekly budget, in percent of the base budget. */
+  declare budgetBonusPercent: CreationOptional<number | null>
+
   declare lastName: CreationOptional<string>
 
   declare firstNames: CreationOptional<string>
@@ -79,6 +82,11 @@ User.init(
       type: DataTypes.JSONB,
       allowNull: false,
       defaultValue: {},
+    },
+    budgetBonusPercent: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      defaultValue: null,
     },
     totalModelUsage: {
       type: DataTypes.JSONB,

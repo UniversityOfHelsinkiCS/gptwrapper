@@ -5,19 +5,14 @@ import { ApplicationError } from '../../util/ApplicationError'
 import { nextUsageReset } from '../../util/usageReset'
 import { getUserBudget } from './usage'
 
-/** The user's cost this week in €, from the stored weekly usage by model and the current config prices. */
-export const getWeeklyCost = async (userId: string): Promise<number> => {
-  const user = await User.findByPk(userId, { attributes: ['id', 'weeklyModelUsage'] })
-  if (!user) throw ApplicationError.NotFound('User not found')
-  return usageCost(user.weeklyModelUsage ?? {})
-}
-
 export type BudgetUsage = { cost: number; budget: UserBudget }
 
-/** The user's weekly cost and budget. */
+/** The user's weekly cost (stored weekly usage by model at the current config prices) and budget. */
 export const getBudgetUsage = async (user: UserType): Promise<BudgetUsage> => {
-  const [cost, budget] = await Promise.all([getWeeklyCost(user.id), getUserBudget(user)])
-  return { cost, budget }
+  const row = await User.findByPk(user.id, { attributes: ['id', 'weeklyModelUsage', 'budgetBonusPercent'] })
+  if (!row) throw ApplicationError.NotFound('User not found')
+  const budget = await getUserBudget(user, row.budgetBonusPercent ?? null)
+  return { cost: usageCost(row.weeklyModelUsage ?? {}), budget }
 }
 
 /** At or over 100% of the budget. Admins are not exempted here: callers bypass for them. */

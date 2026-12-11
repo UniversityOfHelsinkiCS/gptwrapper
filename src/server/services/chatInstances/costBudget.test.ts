@@ -11,7 +11,7 @@ import { getCostUserStatus, isBudgetExhausted } from './costBudget'
 import { getUserBudget } from './usage'
 
 const user = { id: 'u1', isAdmin: false } as unknown as UserType
-const budget = { limit: 5, base: 2.5, bonuses: [{ courseId: 'otm-1', name: { fi: 'Kurssi', en: 'Course', sv: 'Kurs' }, percent: 100 }] }
+const budget = { limit: 5, base: 2.5, bonuses: [{ courseId: 'otm-1', name: { fi: 'Kurssi', en: 'Course', sv: 'Kurs' }, percent: 100 }], userBonusPercent: null }
 
 describe('isBudgetExhausted', () => {
   test('is reached at 100% of the budget limit', () => {
@@ -46,5 +46,14 @@ describe('getCostUserStatus', () => {
     vi.mocked(User.findByPk).mockResolvedValue({ weeklyModelUsage: {} } as any)
 
     expect((await getCostUserStatus(user)).usage).toBe(0)
+  })
+
+  test("reads the user's row once and passes the user's own bonus to the budget", async () => {
+    vi.mocked(User.findByPk).mockResolvedValue({ weeklyModelUsage: {}, budgetBonusPercent: 50 } as any)
+
+    await getCostUserStatus(user)
+
+    expect(User.findByPk).toHaveBeenCalledOnce()
+    expect(getUserBudget).toHaveBeenCalledWith(user, 50)
   })
 })

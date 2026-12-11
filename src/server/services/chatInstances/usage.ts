@@ -68,8 +68,8 @@ export const getActiveCourseMembershipsByUser = async (userIds: string[]): Promi
 /** The user's courses (enrolled or responsible, each once) that are activated and inside their activity period */
 const getActiveCourseMemberships = async (user: UserType): Promise<ChatInstance[]> => (await getActiveCourseMembershipsByUser([user.id])).get(user.id) ?? []
 
-/** Weekly budget in € given the user's active courses (from `getActiveCourseMembershipsByUser`) */
-export const budgetOfCourses = (courses: ChatInstance[]): UserBudget => {
+/** Weekly budget in € given the user's active courses (from `getActiveCourseMembershipsByUser`) and the user's own bonus */
+export const budgetOfCourses = (courses: ChatInstance[], userBonusPercent: number | null): UserBudget => {
   const bonuses: BudgetBonus[] = courses
     .filter((chatInstance) => chatInstance.budgetBonusPercent != null)
     .map((chatInstance) => ({
@@ -78,9 +78,9 @@ export const budgetOfCourses = (courses: ChatInstance[]): UserBudget => {
       percent: chatInstance.budgetBonusPercent as number,
     }))
 
-  const bonusPercent = _.sumBy(bonuses, (bonus) => bonus.percent)
+  const bonusPercent = _.sumBy(bonuses, (bonus) => bonus.percent) + (userBonusPercent ?? 0)
 
-  return { limit: WEEKLY_BUDGET * (1 + bonusPercent / 100), base: WEEKLY_BUDGET, bonuses }
+  return { limit: WEEKLY_BUDGET * (1 + bonusPercent / 100), base: WEEKLY_BUDGET, bonuses, userBonusPercent }
 }
 
 /** Old weekly token limit given the user's active courses (from `getActiveCourseMembershipsByUser`) */
@@ -90,8 +90,9 @@ export const tokenLimitOfCourses = (user: Pick<UserType, 'isPowerUser'>, courses
   return tierLimit + COURSE_TOKEN_BONUS * courses.length
 }
 
-/** The user's weekly budget in €: the base budget plus the bonuses of the user's active courses. Enforced under `USAGE_ENFORCEMENT=cost`. */
-export const getUserBudget = async (user: UserType): Promise<UserBudget> => budgetOfCourses(await getActiveCourseMemberships(user))
+/** The user's weekly budget in €: the base budget plus the bonuses of the user's active courses and the user's own bonus. Enforced under `USAGE_ENFORCEMENT=cost`. */
+export const getUserBudget = async (user: UserType, userBonusPercent: number | null): Promise<UserBudget> =>
+  budgetOfCourses(await getActiveCourseMemberships(user), userBonusPercent)
 
 export const getUserTokenLimit = async (user: UserType): Promise<number> => tokenLimitOfCourses(user, await getActiveCourseMemberships(user))
 

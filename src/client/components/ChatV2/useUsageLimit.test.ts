@@ -18,7 +18,7 @@ const costStatus = (usage: number): UserStatus => ({
   mode: 'cost',
   usage,
   limit: 2.5,
-  budget: { limit: 2.5, base: 2.5, bonuses: [] },
+  budget: { limit: 2.5, base: 2.5, bonuses: [], userBonusPercent: null },
   resetsAt: '2026-11-23T00:01:00.000Z',
 })
 

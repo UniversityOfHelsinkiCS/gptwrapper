@@ -297,6 +297,60 @@ describe('DELETE /admin/usage/:userId', () => {
   })
 })
 
+describe('PUT /admin/users/:userId/budget-bonus', () => {
+  const put = (body: unknown, userId = 'user-1') =>
+    api.fetch(`/admin/users/${userId}/budget-bonus`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    currentUser = { id: 'admin-1', isAdmin: true }
+  })
+
+  test('sets the bonus percent of the user', async () => {
+    const user = { id: 'user-1', budgetBonusPercent: null as number | null, save: vi.fn() }
+    vi.mocked(User.findByPk).mockResolvedValue(user as any)
+
+    const res = await put({ budgetBonusPercent: 100 })
+
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ id: 'user-1', budgetBonusPercent: 100 })
+    expect(user.budgetBonusPercent).toBe(100)
+    expect(user.save).toHaveBeenCalled()
+  })
+
+  test('null removes the bonus', async () => {
+    const user = { id: 'user-1', budgetBonusPercent: 50 as number | null, save: vi.fn() }
+    vi.mocked(User.findByPk).mockResolvedValue(user as any)
+
+    const res = await put({ budgetBonusPercent: null })
+
+    expect(res.status).toBe(200)
+    expect(user.budgetBonusPercent).toBeNull()
+  })
+
+  test('rejects a negative, fractional or missing percent', async () => {
+    for (const body of [{ budgetBonusPercent: -10 }, { budgetBonusPercent: 1.5 }, {}]) {
+      expect((await put(body)).status).toBe(400)
+    }
+    expect(User.findByPk).not.toHaveBeenCalled()
+  })
+
+  test('returns 404 for an unknown user', async () => {
+    vi.mocked(User.findByPk).mockResolvedValue(null)
+
+    expect((await put({ budgetBonusPercent: 100 }, 'nope')).status).toBe(404)
+  })
+
+  test('rejects non-admins', async () => {
+    currentUser = { id: 'teacher-1', isAdmin: false }
+
+    const res = await put({ budgetBonusPercent: 100 })
+
+    expect(res.status).toBe(403)
+    expect(User.findByPk).not.toHaveBeenCalled()
+  })
+})
+
 describe('DELETE /admin/usage', () => {
   const updatedFields = (model: { update: unknown }) => vi.mocked(model.update as typeof User.update).mock.calls.flatMap(([values]) => Object.keys(values))
 
@@ -387,7 +441,7 @@ describe('GET /admin/usage-comparison', () => {
     expect(cheap.tokenPercent).toBeCloseTo(50)
     expect(cheap.cost).toBeCloseTo(WEEKLY_BUDGET / 4)
     expect(cheap.costPercent).toBeCloseTo(25)
-    expect(cheap.budget).toEqual({ limit: WEEKLY_BUDGET, base: WEEKLY_BUDGET, bonuses: [] })
+    expect(cheap.budget).toEqual({ limit: WEEKLY_BUDGET, base: WEEKLY_BUDGET, bonuses: [], userBonusPercent: null })
 
     // Two active courses: two token bonuses, but only the +100% course raises the budget.
     expect(bonus.tokenLimit).toBe(DEFAULT_TOKEN_LIMIT + 2 * COURSE_TOKEN_BONUS)

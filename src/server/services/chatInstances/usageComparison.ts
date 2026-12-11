@@ -21,7 +21,7 @@ export type UsageComparisonQuery = {
 export const getUsageComparison = async ({ orderBy, order, limit, offset }: UsageComparisonQuery): Promise<UsageComparisonResponse> => {
   const users = await User.findAll({
     where: { [Op.or]: [{ usage: { [Op.gt]: 0 } }, literal(`weekly_model_usage <> '{}'::jsonb`)] },
-    attributes: ['id', 'username', 'firstNames', 'lastName', 'isPowerUser', 'usage', 'weeklyModelUsage'],
+    attributes: ['id', 'username', 'firstNames', 'lastName', 'isPowerUser', 'usage', 'weeklyModelUsage', 'budgetBonusPercent'],
   })
 
   const coursesByUser = await getActiveCourseMembershipsByUser(users.map((user) => user.id))
@@ -31,7 +31,7 @@ export const getUsageComparison = async ({ orderBy, order, limit, offset }: Usag
     const tokenUsage = user.usage ?? 0
     const tokenLimit = tokenLimitOfCourses(user, courses)
     const cost = usageCost(user.weeklyModelUsage ?? {})
-    const budget = budgetOfCourses(courses)
+    const budget = budgetOfCourses(courses, user.budgetBonusPercent ?? null)
 
     return {
       userId: user.id,

@@ -307,6 +307,7 @@ export const CostUsageSelector = ({ status }: { status: CostUserStatus }) => {
 
   const percent = usagePercent(status.usage, status.limit)
   const bonuses = status.budget.bonuses.filter((bonus) => bonus.percent > 0)
+  const userBonusPercent = status.budget.userBonusPercent ?? 0
   const resetsAt = new Date(status.resetsAt).toLocaleString(i18n.language, { dateStyle: 'full', timeStyle: 'short' })
   const lineSx = { fontSize: '0.875rem', lineHeight: 1.4 }
 
@@ -348,7 +349,7 @@ export const CostUsageSelector = ({ status }: { status: CostUserStatus }) => {
           </Box>
         </Box>
 
-        {bonuses.length > 0 && (
+        {(bonuses.length > 0 || userBonusPercent > 0) && (
           <>
             <Typography component="h3" sx={{ fontSize: '0.75rem', fontWeight: 600, color: 'text.secondary', mt: 2 }}>
               {t('status:budgetComposition')}
@@ -359,6 +360,11 @@ export const CostUsageSelector = ({ status }: { status: CostUserStatus }) => {
                   {t('status:budgetBonus', { name: getLanguageValue(bonus.name, i18n.language), percent: bonus.percent })}
                 </Typography>
               ))}
+              {userBonusPercent > 0 && (
+                <Typography component="li" sx={lineSx}>
+                  {t('status:budgetUserBonus', { percent: userBonusPercent })}
+                </Typography>
+              )}
             </Box>
           </>
         )}

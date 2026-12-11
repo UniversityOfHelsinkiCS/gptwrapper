@@ -32,6 +32,7 @@ export interface User {
   isPowerUser: boolean
   isEmployee: boolean
   usage: number
+  budgetBonusPercent?: number | null
   /** The server's `USAGE_ENFORCEMENT`, sent with the logged-in user */
   usageEnforcement?: UsageEnforcement
   isCourseCreator: boolean

@@ -54,6 +54,7 @@ const costStatus = (usage: number, overrides: Partial<CostUserStatus> = {}): Cos
       { courseId: 'otm-1', name: { en: 'Biology', fi: 'Biologia', sv: 'Biologi' }, percent: 100 },
       { courseId: 'otm-2', name: { en: 'Chemistry', fi: 'Kemia', sv: 'Kemi' }, percent: 0 },
     ],
+    userBonusPercent: null,
   },
   resetsAt: '2026-11-23T00:01:00.000Z',
   ...overrides,
@@ -97,8 +98,16 @@ describe('UsageSelector under cost enforcement', () => {
     expect(screen.getByTestId('usage-budget-resets').textContent).toBe(`Resets ${resetsAt}`)
   })
 
+  test("lists the user's personal boost, also without course bonuses", () => {
+    renderSelector(costStatus(2, { budget: { limit: 5, base: 2.5, bonuses: [], userBonusPercent: 100 } }))
+    fireEvent.click(pill())
+
+    const items = Array.from(screen.getByTestId('usage-budget-composition').querySelectorAll('li')).map((li) => li.textContent)
+    expect(items).toEqual(['Personal boost +100%'])
+  })
+
   test('leaves out the budget composition without course bonuses', () => {
-    renderSelector(costStatus(2, { budget: { limit: 2.5, base: 2.5, bonuses: [] } }))
+    renderSelector(costStatus(2, { budget: { limit: 2.5, base: 2.5, bonuses: [], userBonusPercent: null } }))
     fireEvent.click(pill())
 
     expect(screen.getByRole('dialog', { name: 'Your weekly budget' })).toBeTruthy()

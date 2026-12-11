@@ -118,13 +118,23 @@ describe('getUserBudget', () => {
   test('is the base budget without any courses', async () => {
     mockMemberships({})
 
-    expect(await getUserBudget(user)).toEqual({ limit: WEEKLY_BUDGET, base: WEEKLY_BUDGET, bonuses: [] })
+    expect(await getUserBudget(user, null)).toEqual({ limit: WEEKLY_BUDGET, base: WEEKLY_BUDGET, bonuses: [], userBonusPercent: null })
+  })
+
+  test("adds the user's own bonus to the course bonuses", async () => {
+    mockMemberships({ enrolled: [course('c1', 100)] })
+
+    const budget = await getUserBudget(user, 50)
+
+    expect(budget.limit).toBeCloseTo(2.5 * WEEKLY_BUDGET)
+    expect(budget.userBonusPercent).toBe(50)
+    expect(budget.bonuses).toHaveLength(1)
   })
 
   test('adds up the bonuses: two +100% courses give 3× the base', async () => {
     mockMemberships({ enrolled: [course('c1', 100)], teached: [course('c2', 100)] })
 
-    const budget = await getUserBudget(user)
+    const budget = await getUserBudget(user, null)
 
     expect(budget.limit).toBeCloseTo(3 * WEEKLY_BUDGET)
     expect(budget.base).toBe(WEEKLY_BUDGET)
@@ -140,7 +150,7 @@ describe('getUserBudget', () => {
       teached: [course('not-started', 100, { startDate: '2098-01-01', endDate: '2099-01-01' })],
     })
 
-    const budget = await getUserBudget(user)
+    const budget = await getUserBudget(user, null)
 
     expect(budget.limit).toBeCloseTo(1.5 * WEEKLY_BUDGET)
     expect(budget.bonuses.map((bonus) => bonus.courseId)).toEqual(['cur-c1'])
@@ -149,7 +159,7 @@ describe('getUserBudget', () => {
   test('counts a course the user both attends and teaches only once', async () => {
     mockMemberships({ enrolled: [course('c1', 100)], teached: [course('c1', 100)] })
 
-    const budget = await getUserBudget(user)
+    const budget = await getUserBudget(user, null)
 
     expect(budget.limit).toBeCloseTo(2 * WEEKLY_BUDGET)
     expect(budget.bonuses).toHaveLength(1)
@@ -158,13 +168,13 @@ describe('getUserBudget', () => {
   test('has no power user multiplier', async () => {
     mockMemberships({ enrolled: [course('c1', 100)] })
 
-    expect((await getUserBudget({ ...user, isPowerUser: true })).limit).toBeCloseTo(2 * WEEKLY_BUDGET)
+    expect((await getUserBudget({ ...user, isPowerUser: true }, null)).limit).toBeCloseTo(2 * WEEKLY_BUDGET)
   })
 
   test('a zero bonus is listed but does not raise the limit', async () => {
     mockMemberships({ enrolled: [course('c1', 0)] })
 
-    const budget = await getUserBudget(user)
+    const budget = await getUserBudget(user, null)
 
     expect(budget.limit).toBe(WEEKLY_BUDGET)
     expect(budget.bonuses).toHaveLength(1)

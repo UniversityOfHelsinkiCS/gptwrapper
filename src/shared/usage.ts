@@ -113,11 +113,13 @@ export type BudgetBonus = {
   percent: number
 }
 
-/** A user's weekly budget in €: `limit = base × (1 + Σ bonus percent / 100)` */
+/** A user's weekly budget in €: `limit = base × (1 + (Σ course bonus percent + user bonus percent) / 100)` */
 export type UserBudget = {
   limit: number
   base: number
   bonuses: BudgetBonus[]
+  /** The admin-given bonus of the user, in percent; null without one */
+  userBonusPercent: number | null
 }
 
 /** The model the price indicator compares other models with (×1). */
