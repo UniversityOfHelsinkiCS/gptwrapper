@@ -8,10 +8,29 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
 import type { Release } from '@shared/changelog'
-import { useChangelog, useHasUnseenReleases } from '../../hooks/useChangelog'
+import { useChangelog, useClearChangelogCacheMutation, useHasUnseenReleases } from '../../hooks/useChangelog'
 import { usePreferencesUpdateMutation } from '../../hooks/usePreferencesUpdateMutation'
+import useCurrentUser from '../../hooks/useCurrentUser'
 import { locales } from '../../locales/locales'
 import { usePageTitle } from '../../hooks/usePageTitle'
+import { enqueueSnackbar } from '../common/Snackbar'
+
+const ClearCacheButton = () => {
+  const { t } = useTranslation()
+  const { mutate: clearCache, isPending } = useClearChangelogCacheMutation()
+
+  const handleClick = () =>
+    clearCache(undefined, {
+      onSuccess: () => enqueueSnackbar(t('changelog:cacheCleared'), { variant: 'success' }),
+      onError: () => enqueueSnackbar(t('changelog:cacheClearFailed'), { variant: 'error' }),
+    })
+
+  return (
+    <Button variant="outlined" onClick={handleClick} disabled={isPending} sx={{ mb: 3 }}>
+      {t('changelog:clearCache')}
+    </Button>
+  )
+}
 
 const ReleaseCard = ({ release }: { release: Release }) => {
   const { t, i18n } = useTranslation()
@@ -37,6 +56,7 @@ export const Component = () => {
   const { releases, isLoading, isError } = useChangelog()
   const hasUnseenReleases = useHasUnseenReleases()
   const { mutate: updatePreferences } = usePreferencesUpdateMutation()
+  const { user } = useCurrentUser()
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -67,6 +87,7 @@ export const Component = () => {
       <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
         {t('changelog:subtitle')}
       </Typography>
+      {user?.isAdmin && <ClearCacheButton />}
 
       {isError && <Alert severity="error">{t('changelog:error')}</Alert>}
       {isLoading && <Typography variant="body2">{t('changelog:loading')}</Typography>}

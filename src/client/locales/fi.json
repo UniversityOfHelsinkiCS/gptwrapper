@@ -129,7 +129,10 @@
     "releasedOn": "Versio {{version}} • Julkaistu {{date}}",
     "loading": "Ladataan julkaisuja...",
     "error": "Muutoslokia ei voitu ladata juuri nyt. Yritä myöhemmin uudelleen.",
-    "empty": "Ei näytettäviä julkaisuja."
+    "empty": "Ei näytettäviä julkaisuja.",
+    "clearCache": "Tyhjennä muutoslokin välimuisti",
+    "cacheCleared": "Muutoslokin välimuisti tyhjennetty",
+    "cacheClearFailed": "Muutoslokin välimuistin tyhjentäminen epäonnistui"
   },
   "chat": {
     "generalChat": "Yleinen chat",

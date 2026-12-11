@@ -1,8 +1,20 @@
+import { useMutation } from '@tanstack/react-query'
+
 import type { Release } from '@shared/changelog'
+import apiClient from '../util/apiClient'
+import queryClient from '../util/queryClient'
 import { useGetQuery } from './apiHooks'
 import useCurrentUser from './useCurrentUser'
 
 export const changelogQueryKey = ['changelog']
+
+export const useClearChangelogCacheMutation = () =>
+  useMutation({
+    mutationFn: async () => {
+      await apiClient.post('/admin/changelog/clear-cache')
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: changelogQueryKey }),
+  })
 
 export const useChangelog = () => {
   const { data: releases, ...rest } = useGetQuery<Release[]>({

@@ -17,7 +17,14 @@ vi.mock('../../config', async (importOriginal) => ({
 }))
 
 import axios from 'axios'
-import changelogRouter, { CACHE_TTL_MS, FAILURE_COOLDOWN_MS, getPublicDescription, isInternalRelease, resetChangelogState } from './changelog'
+import changelogRouter, {
+  CACHE_TTL_MS,
+  expireChangelogCache,
+  FAILURE_COOLDOWN_MS,
+  getPublicDescription,
+  isInternalRelease,
+  resetChangelogState,
+} from './changelog'
 
 /**
  * The route has no authorization logic, so the test app just mounts the router. The GitHub API is
@@ -104,7 +111,9 @@ describe('GET /changelog', () => {
   test('falls back to the previously fetched releases when GitHub fails', async () => {
     const now = Date.now()
     const dateNow = vi.spyOn(Date, 'now').mockReturnValue(now)
-    vi.mocked(axios.get).mockResolvedValueOnce({ data: [githubRelease] }).mockRejectedValueOnce(new Error('rate limited'))
+    vi.mocked(axios.get)
+      .mockResolvedValueOnce({ data: [githubRelease] })
+      .mockRejectedValueOnce(new Error('rate limited'))
 
     await getChangelog()
     dateNow.mockReturnValue(now + CACHE_TTL_MS)
@@ -138,6 +147,23 @@ describe('GET /changelog', () => {
     await getChangelog()
 
     expect(axios.get).toHaveBeenCalledTimes(2)
+  })
+
+  test('expiring the cache skips the failure cooldown and keeps the old releases as fallback', async () => {
+    vi.mocked(axios.get)
+      .mockResolvedValueOnce({ data: [githubRelease] })
+      .mockRejectedValueOnce(new Error('rate limited'))
+      .mockRejectedValueOnce(new Error('rate limited'))
+
+    await getChangelog()
+    expireChangelogCache()
+    await getChangelog()
+    expireChangelogCache()
+    const response = await getChangelog()
+
+    expect(axios.get).toHaveBeenCalledTimes(3)
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual([expectedRelease])
   })
 
   test('skips pre-releases and drafts and sorts the rest newest first', async () => {

@@ -128,7 +128,10 @@
     "releasedOn": "Version {{version}} • Released on {{date}}",
     "loading": "Loading releases...",
     "error": "Could not load the changelog right now. Please try again later.",
-    "empty": "No releases to show."
+    "empty": "No releases to show.",
+    "clearCache": "Clear changelog cache",
+    "cacheCleared": "Changelog cache cleared",
+    "cacheClearFailed": "Could not clear the changelog cache"
   },
   "chat": {
     "generalChat": "General chat",

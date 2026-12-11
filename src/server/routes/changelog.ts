@@ -23,6 +23,12 @@ export const resetChangelogState = () => {
   retryAfter = 0
 }
 
+// Keeps the cached releases as a fallback in case the next fetch fails
+export const expireChangelogCache = () => {
+  if (cache) cache.fetchedAt = 0
+  retryAfter = 0
+}
+
 const fakeReleases: Release[] = [
   {
     title: 'v0.0.2',

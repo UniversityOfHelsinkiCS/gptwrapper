@@ -22,6 +22,7 @@ vi.mock('../db/connection', () => ({
 vi.mock('../util/importer', () => ({ getCourse: vi.fn() }))
 vi.mock('../updater', () => ({ run: vi.fn() }))
 vi.mock('../services/azurePricing/checkAzurePrices', () => ({ checkAzurePrices: vi.fn(), acknowledgePriceAlert: vi.fn() }))
+vi.mock('./changelog', () => ({ expireChangelogCache: vi.fn() }))
 
 vi.mock('../util/logger', () => ({
   default: { info: vi.fn(), error: vi.fn(), warn: vi.fn() },
@@ -39,6 +40,7 @@ import { ApplicationError } from '../util/ApplicationError'
 import { COURSE_TOKEN_BONUS } from '../services/chatInstances/usage'
 import { PRICE_BASELINE_MODEL } from '../../shared/usage'
 import type { UsageComparisonResponse } from '../../shared/usage'
+import { expireChangelogCache } from './changelog'
 import adminRouter from './admin'
 
 let currentUser: { id: string; isAdmin: boolean }
@@ -576,5 +578,29 @@ describe('Azure prices', () => {
     const res = await api.fetch('/admin/azure-price-alerts/missing/acknowledge', { method: 'POST' })
 
     expect(res.status).toBe(404)
+  })
+})
+
+describe('POST /admin/changelog/clear-cache', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  test('expires the changelog cache', async () => {
+    currentUser = { id: 'admin-1', isAdmin: true }
+
+    const res = await api.fetch('/admin/changelog/clear-cache', { method: 'POST' })
+
+    expect(res.status).toBe(204)
+    expect(expireChangelogCache).toHaveBeenCalledOnce()
+  })
+
+  test('is forbidden for non-admins', async () => {
+    currentUser = { id: 'teacher-1', isAdmin: false }
+
+    const res = await api.fetch('/admin/changelog/clear-cache', { method: 'POST' })
+
+    expect(res.status).toBe(403)
+    expect(expireChangelogCache).not.toHaveBeenCalled()
   })
 })

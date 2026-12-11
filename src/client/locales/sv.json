@@ -136,7 +136,10 @@
     "releasedOn": "Version {{version}} • Publicerad {{date}}",
     "loading": "Laddar releaser...",
     "error": "Ändringsloggen kunde inte laddas just nu. Försök igen senare.",
-    "empty": "Inga releaser att visa."
+    "empty": "Inga releaser att visa.",
+    "clearCache": "Töm ändringsloggens cache",
+    "cacheCleared": "Ändringsloggens cache har tömts",
+    "cacheClearFailed": "Det gick inte att tömma ändringsloggens cache"
   },
   "chat": {
     "generalChat": "Allmän chatt",

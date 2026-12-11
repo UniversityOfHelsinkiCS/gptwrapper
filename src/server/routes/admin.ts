@@ -13,6 +13,7 @@ import { LANGUAGES } from '../../shared/lang'
 import { resetUsage } from '../util/cron'
 import { getUsageComparison } from '../services/chatInstances/usageComparison'
 import logger from '../util/logger'
+import { expireChangelogCache } from './changelog'
 import type { RequestWithUser } from '../types'
 import { USAGE_COMPARISON_SORT_KEYS, type UsageComparisonResponse, type UsageComparisonSortKey } from '../../shared/usage'
 import type { ApiUser, ChatInstanceSearchResponse, ChatInstanceSearchResult, CourseParticipant, CourseParticipantsResponse } from '../../shared/types'
@@ -374,6 +375,11 @@ adminRouter.post('/azure-price-alerts/:id/acknowledge', async (req, res) => {
 adminRouter.post('/run-updater', async (_req, res) => {
   runUpdater()
   res.send('Updater started')
+})
+
+adminRouter.post('/changelog/clear-cache', (_req, res) => {
+  expireChangelogCache()
+  res.status(204).send()
 })
 
 export default adminRouter
