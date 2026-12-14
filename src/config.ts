@@ -161,7 +161,7 @@ export const models: ModelConfig[] = [
   },
   {
     name: 'Qwen4-35B-A3B-NVFP4',
-    enabled: true,
+    enabled: false,
     // TODO: nominal price for the self-hosted model.
     price: { input: 0.05, cachedInput: 0.05, output: 0.2 },
     displayName: 'Qwen4',
