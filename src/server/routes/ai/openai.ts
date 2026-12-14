@@ -48,14 +48,15 @@ export const getVertexModelProvider = (modelConfig: Pick<ModelConfig, 'name' | '
     })
 }
 
-export const getToskaProvider = (_service: string, streaming = true, temperature: number | undefined, topP: number | undefined, _top_k: number | undefined, logprobs: boolean = false) =>
+export const getToskaProvider = (modelConfig: ModelConfig, streaming = true, temperature: number | undefined, topP: number | undefined, _top_k: number | undefined, logprobs: boolean = false) =>
     new ChatOpenAI({
         configuration: {
-            baseURL: INFERENCE_API_URL,
+            baseURL: INFERENCE_API_URL + modelConfig.service,
             defaultHeaders: {
                 "token": INFERENCE_API_TOKEN
             }
         },
+        model: modelConfig.name,
         useResponsesApi: true,
         apiKey: 'none',
         streaming: streaming,
@@ -75,7 +76,7 @@ const getModel = (modelConfig, streaming, temperature, topP, topK, logprobs) => 
             return getVertexModelProvider(modelConfig, streaming, temperature, topP, topK, logprobs)
         }
         case ModelProvider.Toska: {
-            return getToskaProvider(modelConfig.service, streaming, temperature, topP, topK, logprobs)
+            return getToskaProvider(modelConfig, streaming, temperature, topP, topK, logprobs)
         }
         default:
             throw new Error(`Unknown model provider: ${modelConfig.provider}`)
