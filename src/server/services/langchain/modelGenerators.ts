@@ -30,11 +30,11 @@ export const getAzureChatOpenAI = (modelName: string, streaming = true, reasonin
     ...openAIReasoningFields(reasoning),
   })
 
-export const getToskaProvider = (modelName: string, streaming = true, reasoning?: ModelReasoning) =>
+export const getToskaProvider = (modelConfig: ModelConfig, modelName: string, streaming = true, reasoning?: ModelReasoning) =>
   new ChatOpenAI({
     model: modelName,
     configuration: {
-      baseURL: INFERENCE_API_URL,
+      baseURL: INFERENCE_API_URL + modelConfig.service,
       defaultHeaders: {
         token: INFERENCE_API_TOKEN,
       },

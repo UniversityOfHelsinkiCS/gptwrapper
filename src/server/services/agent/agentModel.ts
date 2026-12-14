@@ -11,7 +11,7 @@ export const getAgentModel = (modelConfig: ModelConfig): BaseChatModel => {
     case ModelProvider.Vertex:
       return getVertexModelProvider(modelConfig)
     case ModelProvider.Toska:
-      return getToskaProvider(modelConfig.name, true, modelConfig.reasoning)
+      return getToskaProvider(modelConfig, modelConfig.name, true, modelConfig.reasoning)
     case ModelProvider.Mock:
       return new MockModel({})
     default:
