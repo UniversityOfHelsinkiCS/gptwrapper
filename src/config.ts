@@ -154,9 +154,23 @@ export const models: ModelConfig[] = [
     outputLimit: 8_192,
     descriptionKey: 'chat:modelDescriptions.fastAndCheap',
     provider: ModelProvider.Toska,
-    service: 'v1',
+    service: 'generic/v1',
     tags: ['local', 'open', 'free'],
     // Toska is a llama.cpp server, which ignores fields it doesn't use, so this is safe even if no reasoning comes back.
+    reasoning: { effort: 'medium', showSummary: true },
+  },
+  {
+    name: 'Qwen4-35B-A3B-NVFP4',
+    enabled: true,
+    // TODO: nominal price for the self-hosted model.
+    price: { input: 0.05, cachedInput: 0.05, output: 0.2 },
+    displayName: 'Qwen4',
+    context: 1_000_000,
+    outputLimit: 8_192,
+    descriptionKey: 'chat:modelDescriptions.fastAndCheap',
+    provider: ModelProvider.Toska,
+    service: 'turso/v1',
+    tags: ['local', 'open', 'free'],
     reasoning: { effort: 'medium', showSummary: true },
   },
   {
@@ -326,7 +340,7 @@ export const models: ModelConfig[] = [
     outputLimit: 16_384,
     descriptionKey: 'chat:modelDescriptions.fastAndCheap',
     provider: ModelProvider.Toska,
-    service: 'v1',
+    service: 'rag/v1',
     // Subagent model (PDF_READER_MODEL), not offered in the model selector.
     tags: ['local', 'open', 'internal'],
   },
