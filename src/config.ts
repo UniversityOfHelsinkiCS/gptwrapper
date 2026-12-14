@@ -154,7 +154,7 @@ export const models: ModelConfig[] = [
     outputLimit: 8_192,
     descriptionKey: 'chat:modelDescriptions.fastAndCheap',
     provider: ModelProvider.Toska,
-    service: 'generic/v1',
+    service: 'inference-generic/v1',
     tags: ['local', 'open', 'free'],
     // Toska is a llama.cpp server, which ignores fields it doesn't use, so this is safe even if no reasoning comes back.
     reasoning: { effort: 'medium', showSummary: true },
@@ -169,7 +169,7 @@ export const models: ModelConfig[] = [
     outputLimit: 8_192,
     descriptionKey: 'chat:modelDescriptions.fastAndCheap',
     provider: ModelProvider.Toska,
-    service: 'turso/v1',
+    service: 'inference-turso/v1',
     tags: ['local', 'open', 'free'],
     reasoning: { effort: 'medium', showSummary: true },
   },
@@ -340,7 +340,7 @@ export const models: ModelConfig[] = [
     outputLimit: 16_384,
     descriptionKey: 'chat:modelDescriptions.fastAndCheap',
     provider: ModelProvider.Toska,
-    service: 'rag/v1',
+    service: 'inference-rag/v1',
     // Subagent model (PDF_READER_MODEL), not offered in the model selector.
     tags: ['local', 'open', 'internal'],
   },
