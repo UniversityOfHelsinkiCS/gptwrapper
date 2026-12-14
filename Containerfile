@@ -22,7 +22,7 @@ ENV CI=$CI
 
 COPY package* ./
 COPY ./.npmrc ./
-RUN npm ci --omit-dev --ignore-scripts --no-audit --no-fund
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 COPY . .
 
 RUN npm run build
