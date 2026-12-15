@@ -7,7 +7,7 @@ import { acceptDisclaimer } from './utils/test-helpers'
  * `seedActivationCourse` flag, so the activation toggle can mutate usageLimit
  * without racing other workers or leaking into other specs.
  */
-test.describe('Course management (CoursePreview)', () => {
+test.describe('Course management (course view)', () => {
   test.beforeEach(async ({ page }) => {
     const testUserIdx = test.info().workerIndex
 
@@ -25,13 +25,16 @@ test.describe('Course management (CoursePreview)', () => {
 
   const openActivationCourse = async (page: import('@playwright/test').Page, testUserIdx: number) => {
     await page.getByTestId('choose-prompt-button').click()
-    await page.getByTestId(`show-course-info-activation-test-${testUserIdx}-button`).click()
+    await page.getByTestId('courses-open').click()
+    await page.getByTestId(`course-card-activation-test-${testUserIdx}`).click()
+    await expect(page.getByTestId('course-view-back')).toBeVisible()
   }
 
   test('teacher can activate and deactivate a course', async ({ page }) => {
     const testUserIdx = test.info().workerIndex
     await openActivationCourse(page, testUserIdx)
 
+    await page.getByTestId('course-view-nav-settings').click()
     const statusChip = page.getByTestId('course-status-chip')
 
     // Seeded Closed.
@@ -50,6 +53,7 @@ test.describe('Course management (CoursePreview)', () => {
     const testUserIdx = test.info().workerIndex
     await openActivationCourse(page, testUserIdx)
 
+    await page.getByTestId('course-view-nav-settings').click()
     const discussionsDialog = page.getByTestId('course-discussions-dialog')
     await expect(discussionsDialog).toBeHidden()
 
@@ -61,9 +65,35 @@ test.describe('Course management (CoursePreview)', () => {
     const testUserIdx = test.info().workerIndex
     await openActivationCourse(page, testUserIdx)
 
+    await page.getByTestId('course-view-nav-students').click()
     const studentsTable = page.getByTestId('students-table')
     await expect(studentsTable).toBeVisible()
     await expect(studentsTable).toContainText('Testiopiskelija')
     await expect(studentsTable).toContainText(`TESTSTUD-${testUserIdx}`)
+  })
+
+  test('teacher opens the course view from the course cards and goes back to them', async ({ page }) => {
+    await page.goto('/test-course-course-id')
+    // Not through openCourseView, which expands the prompt list and so moves focus
+    await page.getByTestId('choose-prompt-button').click()
+    await page.getByTestId('courses-open').click()
+    await page.getByTestId('course-card-test-course').click()
+
+    // Focus moves to the course's name
+    await expect(page.locator('#course-view-title')).toBeFocused()
+    await expect(page.getByTestId('course-prompts-open')).toBeVisible()
+    await expect(page.getByTestId('course-view-nav-settings')).toBeVisible()
+    await expect(page.getByTestId('course-view-nav-students')).toBeVisible()
+    // Teachers who are not admins do not get the admin section
+    await expect(page.getByTestId('course-view-nav-admin')).toBeHidden()
+
+    // Back to the cards, focus on the card of the course
+    await page.getByTestId('course-view-back').click()
+    await expect(page.getByTestId('course-card-gallery')).toBeVisible()
+    await expect(page.getByTestId('course-card-test-course')).toBeFocused()
+
+    // Closing the modal returns focus to the sidebar button that opened it
+    await page.getByTestId('close-modal').click()
+    await expect(page.getByTestId('choose-prompt-button')).toBeFocused()
   })
 })

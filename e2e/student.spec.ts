@@ -1,5 +1,5 @@
 import { expect, request as playwrightRequest } from '@playwright/test'
-import { acceptDisclaimer, closeSendPreference, sendChatMessage, useMockModel } from './utils/test-helpers'
+import { acceptDisclaimer, closeSendPreference, openCourseView, sendChatMessage, useMockModel } from './utils/test-helpers'
 import { studentTest as test } from './fixtures'
 
 /**
@@ -106,8 +106,10 @@ test.describe('Student', () => {
       await page.goto('/test-course-course-id')
       await acceptDisclaimer(page)
 
-      await page.getByTestId('choose-prompt-button').click()
-      await page.getByTestId('toggle-course-prompts-test-course-button').click()
+      await openCourseView(page)
+      // A student gets the prompts and the course information, not the teachers' sections
+      await expect(page.getByTestId('course-view-nav-settings')).toBeVisible()
+      await expect(page.getByTestId('course-view-nav-students')).toBeHidden()
       await page.getByTestId(`prompt-row-${promptName}`).click()
 
       await expect(page.getByTestId(`prompt-preview-title-for-${promptName}`)).toBeVisible()
