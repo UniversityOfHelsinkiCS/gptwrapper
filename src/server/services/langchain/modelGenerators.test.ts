@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { validModels } from '@config'
 import { getAzureChatOpenAI, getToskaProvider, getVertexModelProvider, toGeminiReasoning, toOpenAIReasoning } from './modelGenerators'
 
 /**
@@ -19,13 +20,16 @@ describe('ModelConfig.reasoning per provider', () => {
     expect(reasoningParam(getAzureChatOpenAI('gpt-6-luna', true, { effort: 'medium', showSummary: true }))).toEqual({ effort: 'medium', summary: 'auto' })
   })
 
-  test('Toska gets the model name, and the reasoning options like Azure', () => {
+  test('Toska gets the model name, its service in the URL, and the reasoning options like Azure', () => {
+    const gemma = validModels.find((m) => m.name === 'gemma-4-26B-A4B')!
+    const toska = (...args: [streaming?: boolean, reasoning?: Parameters<typeof getToskaProvider>[3]]) => getToskaProvider(gemma, gemma.name, ...args)
     const paramsOf = (model: ReturnType<typeof getToskaProvider>) => model.invocationParams() as { model?: string; reasoning?: unknown }
 
-    expect(paramsOf(getToskaProvider('gemma-4-26B-A4B')).model).toBe('gemma-4-26B-A4B')
-    expect(paramsOf(getToskaProvider('gemma-4-26B-A4B')).reasoning).toBeUndefined()
-    expect(paramsOf(getToskaProvider('gemma-4-26B-A4B', true, { effort: 'low', showSummary: true })).reasoning).toEqual({ effort: 'low', summary: 'auto' })
-    expect(paramsOf(getToskaProvider('gemma-4-26B-A4B', true, { effort: 'high', showSummary: false })).reasoning).toEqual({ effort: 'high' })
+    expect(paramsOf(toska()).model).toBe('gemma-4-26B-A4B')
+    expect(toska().clientConfig.baseURL).toMatch(/inference-generic\/v1$/)
+    expect(paramsOf(toska()).reasoning).toBeUndefined()
+    expect(paramsOf(toska(true, { effort: 'low', showSummary: true })).reasoning).toEqual({ effort: 'low', summary: 'auto' })
+    expect(paramsOf(toska(true, { effort: 'high', showSummary: false })).reasoning).toEqual({ effort: 'high' })
   })
 
   test('Gemini gets thinkingConfig with includeThoughts from the effort', async () => {
