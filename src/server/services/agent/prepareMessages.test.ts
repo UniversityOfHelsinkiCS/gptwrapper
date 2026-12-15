@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
 
 // usage.ts pulls in the Sequelize models; only the token counting is needed here.

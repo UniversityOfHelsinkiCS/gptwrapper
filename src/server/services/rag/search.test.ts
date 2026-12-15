@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { Document } from '@langchain/core/documents'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { SearchSchema } from '@shared/rag'

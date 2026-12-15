@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 
 import { assertAzurePriceSources, assertModelPrices, getModelPrice, type ModelConfig, ModelProvider, models, parseUsageEnforcement, validModels } from '@config'

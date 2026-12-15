@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, test, vi } from 'vitest'
 import type { SubagentPart, ToolPart } from '@shared/agentChat'
 

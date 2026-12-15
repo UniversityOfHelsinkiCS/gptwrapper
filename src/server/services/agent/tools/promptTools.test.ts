@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, test, vi } from 'vitest'
 import { z } from 'zod/v4'
 import type { ToolModule } from './types'

@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { Quote } from '@shared/quote'
 import { featureEventsForMessage } from './chatFeatureEvents'

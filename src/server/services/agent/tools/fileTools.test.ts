@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, test, vi } from 'vitest'
 import type { ToolPart } from '@shared/agentChat'
 import { FILE_TOOL_NAMES } from '@shared/fileTools'

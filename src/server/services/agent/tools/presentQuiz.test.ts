@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, test } from 'vitest'
 import type { ToolPart } from '@shared/agentChat'
 import { quizOutcome, quizProblems } from '@shared/quiz'

@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { HumanMessage } from '@langchain/core/messages'
 import { describe, expect, it } from 'vitest'
 import { withQuotes } from '../agent/quotes'
