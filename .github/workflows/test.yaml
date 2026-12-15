@@ -31,9 +31,9 @@ jobs:
       - name: Start the application
         run: docker compose -f compose.ci.yaml up -d
 
-        # Copy dependencies from the container
-      - name: Copy dependencies from the container
-        run: docker cp gptwrapper:/opt/app-root/src/node_modules ./node_modules
+        # The image only has production dependencies; lint, tsc and tests need the dev ones too
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
 
       - run: npm run translations -- --lang fi,en
       - run: npm run lint
