@@ -120,7 +120,7 @@ const ModelSelector = ({
     const priceIndicator = modelPriceIndicator(name)
     const multiplier = priceIndicator?.multiplier.toLocaleString(i18n.language)
     const baselineName = getModelDisplayName(PRICE_BASELINE_MODEL)
-    const costLabel =
+    const usageRateLabel =
       priceIndicator &&
       (priceIndicator.multiplier === 1 ? t('chat:modelCostSame', { model: baselineName }) : t('chat:modelCost', { multiplier, model: baselineName }))
 
@@ -133,7 +133,7 @@ const ModelSelector = ({
         selected={active}
         role="menuitemradio"
         aria-checked={active}
-        aria-label={[displayName, description, selfHostedLabel, freeLabel, costLabel].filter(Boolean).join(', ')}
+        aria-label={[displayName, description, selfHostedLabel, freeLabel, usageRateLabel].filter(Boolean).join(', ')}
         sx={{ gap: 1, py: 1, pr: 1.75, pl: nested ? 3.5 : 1.75, alignItems: 'flex-start', mt: nested ? 0 : 1, ...focusIndicatorStyle() }}
       >
         <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 0.25, whiteSpace: 'normal' }}>
@@ -148,7 +148,7 @@ const ModelSelector = ({
           </Box>
           {priceIndicator && (
             // Drawn with ::after so the text is not part of the option's visible text, which axe's label-in-name check
-            // compares with the aria-label. The cost is in the aria-label as a sentence instead.
+            // compares with the aria-label. The usage rate is in the aria-label as a sentence instead.
             <Box component="span" aria-hidden data-testid={`${name}-price`} data-price={`×${multiplier}`} sx={priceIndicatorSx} />
           )}
         </Box>
