@@ -16,6 +16,7 @@ import { announceToScreenReader } from '../common/accessibility/SnackbarAnnounce
 import type { Prompt } from '../../types'
 import { SectionLabel } from './general/SectionLabel'
 import { darkSurfaceOutlineColor } from '../../theme'
+import type { CourseViewLocationState } from './CourseView/locationState'
 
 type SelectorRowProps = {
   icon: ReactNode
@@ -334,6 +335,16 @@ export default function ChatConsole({ user }: { user?: User | null }) {
   const promptsPath = `/${courseId ?? 'general'}/prompts`
   const courseLabel = isCourseChat ? (course ? getLanguageValue(course.name, i18n.language) : '') : undefined
 
+  // With a prompt of this course in use, open the course's view on that prompt; otherwise the list of courses and prompts
+  const openCoursesAndPrompts = () => {
+    if (isCourseChat && course && activePrompt?.type === 'CHAT_INSTANCE' && activePrompt.chatInstanceId === course.id) {
+      const state: CourseViewLocationState = { previewPromptId: activePrompt.id, focusId: 'course-view-title' }
+      navigate(`/${courseId}/course/${courseId}`, { state })
+      return
+    }
+    navigate(promptsPath)
+  }
+
   useEffect(() => {
     consumePendingFocusTarget()
   }, [location.pathname, activePrompt])
@@ -341,12 +352,7 @@ export default function ChatConsole({ user }: { user?: User | null }) {
   return (
     <Box sx={{ pb: 1 }}>
       <Box sx={{ mb: 1 }}>
-        <SelectorRow
-          icon={<ChatIcon />}
-          placeholder={t('sidebar:coursesAndPrompts')}
-          onClick={() => navigate(promptsPath)}
-          selectorTestId="choose-prompt-button"
-        />
+        <SelectorRow icon={<ChatIcon />} placeholder={t('sidebar:coursesAndPrompts')} onClick={openCoursesAndPrompts} selectorTestId="choose-prompt-button" />
       </Box>
 
       {canAccessSourceMaterials && (

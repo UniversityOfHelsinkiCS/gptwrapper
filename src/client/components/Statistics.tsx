@@ -5,8 +5,6 @@ import {
   Box,
   Checkbox,
   Container,
-  Dialog,
-  DialogContent,
   FormControlLabel,
   FormGroup,
   IconButton,
@@ -30,24 +28,22 @@ import {
   Tooltip,
   Typography,
   Switch,
-  useMediaQuery,
   useTheme,
 } from '@mui/material'
 import type { Statistic } from '@shared/types'
 import { visuallyHidden } from '@mui/utils'
-import { memo, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useMatch, useNavigate } from 'react-router-dom'
+import { Link as RouterLink, Route, Routes, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts'
 import * as xlsx from 'xlsx'
-import CoursePreview from './ChatV2/CoursePreview.tsx'
-import useCourse from '../hooks/useCourse'
+import { CourseViewModal, courseViewLinkId } from './ChatV2/CourseView/CourseViewRoutes'
 import useCurrentUser from '../hooks/useCurrentUser'
 import useStatistics from '../hooks/useStatistics'
 import faculties from '../locales/faculties.json'
 import programme from '../locales/programme.json'
 import { useSaveDiscussionsMutation } from '../hooks/useCourseMutation'
-import { ariaSort, selectedTabStyle } from '../util/accessibility'
+import { ariaSort, consumePendingFocusTarget, selectedTabStyle } from '../util/accessibility'
 import { chartAxisColor, chartSeriesColor, chartTooltipStyle } from '../util/charts'
 
 /**
@@ -115,10 +111,17 @@ const sortedStats = (stats: Statistic[], sortBy: SortColumn, sortDirection: 'asc
   return sorted
 }
 
+const COURSES_PATH = '/statistics/courses'
+/** A course's view opens as a modal over the course list, which stays as it was */
+/** Moves focus to the course view's title when it opens */
+const COURSE_VIEW_STATE = { focusId: 'course-view-title' }
+const courseViewPath = (courseId: string) => `${COURSES_PATH}/course/${courseId}`
+
 export function Component() {
   const trendSeriesKeys = ['courses', 'students', 'percentage', 'prompts', 'rags'] as const
   type TrendSeriesKey = (typeof trendSeriesKeys)[number]
 
+  const location = useLocation()
   const [from, setFrom] = useState<number | ''>('')
   const [to, setTo] = useState<number | ''>('')
   const [selectedFaculty, setFaculties] = useState('H00')
@@ -134,18 +137,14 @@ export function Component() {
   })
   const [sortBy, setSortBy] = useState<SortColumn>('usedTokens')
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc')
-  const [previewCourseId, setPreviewCourseId] = useState<string | undefined>(undefined)
-  const { data: previewCourse } = useCourse(previewCourseId)
-  const previewTitleId = useId()
   const { data: statistics, isSuccess } = useStatistics()
   const { t, i18n } = useTranslation()
   const theme = useTheme()
-  const isMobile = useMediaQuery(theme.breakpoints.down('sm'))
   const { language } = i18n
   const { user, isLoading: isUserLoading } = useCurrentUser()
   const navigate = useNavigate()
   const isStatisticsRoot = Boolean(useMatch('/statistics'))
-  const isCoursesRoute = Boolean(useMatch('/statistics/courses'))
+  const isCoursesRoute = Boolean(useMatch('/statistics/courses/*'))
   const isTrendsRoute = Boolean(useMatch('/statistics/trends'))
   const activeTab: 'courses' | 'trends' = isTrendsRoute ? 'trends' : 'courses'
   const dataDownloadLink = useRef<HTMLAnchorElement | null>(null)
@@ -209,6 +208,13 @@ export function Component() {
     const searched = query ? termFiltered.filter((stat) => matchesSearch(stat, query, language)) : termFiltered
     return sortedStats(searched, sortBy, sortDirection)
   }, [filteredByFaculty, selectedTerms, deferredSearch, language, sortBy, sortDirection])
+
+  const openCourseView = useCallback((courseId: string) => navigate(courseViewPath(courseId), { state: COURSE_VIEW_STATE }), [navigate])
+
+  // The course view modal closed: focus returns to the course's link that opened it
+  useEffect(() => {
+    consumePendingFocusTarget()
+  }, [location.pathname])
 
   const allTermIds = useMemo(() => [...allTerms].sort((a, b) => a.id - b.id).map((term) => term.id), [allTerms])
 
@@ -483,7 +489,7 @@ export function Component() {
               sortBy={sortBy}
               sortDirection={sortDirection}
               onRequestSort={requestSort}
-              onRowClick={setPreviewCourseId}
+              onRowClick={openCourseView}
               isAdmin={user.isAdmin}
               pendingChatId={saveDiscussionsMutation.isPending ? saveDiscussionsMutation.variables?.chatId : undefined}
               onSaveDiscussionsChange={handleSaveDiscussionsChange}
@@ -671,21 +677,9 @@ export function Component() {
           )}
         </TableContainer>
       </Box>
-      <Dialog
-        open={Boolean(previewCourseId)}
-        onClose={() => setPreviewCourseId(undefined)}
-        aria-labelledby={previewTitleId}
-        fullWidth
-        maxWidth="lg"
-        fullScreen={isMobile}
-      >
-        <Box sx={{ display: 'flex', justifyContent: 'flex-end', p: 1 }}>
-          <IconButton onClick={() => setPreviewCourseId(undefined)} aria-label={t('common:close')}>
-            <CloseIcon />
-          </IconButton>
-        </Box>
-        <DialogContent sx={{ pt: 0 }}>{previewCourse && <CoursePreview course={previewCourse} titleId={previewTitleId} />}</DialogContent>
-      </Dialog>
+      <Routes>
+        <Route path="courses/course/:viewCourseId/*" element={<CourseViewModal root={COURSES_PATH} />} />
+      </Routes>
     </Container>
   )
 }
@@ -817,13 +811,11 @@ const CoursesTable = memo(function CoursesTable({
             </TableCell>
             <TableCell align="left">
               <Link
-                component="button"
-                type="button"
-                aria-haspopup="dialog"
-                onClick={(event) => {
-                  event.stopPropagation()
-                  onRowClick(chat.id)
-                }}
+                component={RouterLink}
+                id={courseViewLinkId(chat.id)}
+                to={courseViewPath(chat.id)}
+                state={COURSE_VIEW_STATE}
+                onClick={(event) => event.stopPropagation()}
                 sx={{ textAlign: 'left' }}
               >
                 <Typography component="span">{chat.name[language]}</Typography>

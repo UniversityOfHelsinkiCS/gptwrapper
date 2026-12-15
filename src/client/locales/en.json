@@ -285,7 +285,6 @@
     "filterCourses": "Filter courses",
     "showInactiveCourses": "Show inactive courses",
     "showEndedCourses": "Show ended courses",
-    "showActivityPeriod": "Show course activity periods",
     "coursePrompts": "Course prompts",
     "saveMyPrompt": "Add a new prompt",
     "saveMyPromptModalTitle": "Create or update a prompt",
@@ -311,18 +310,22 @@
     "sendMode": "Message sending",
     "appearance": "Appearance",
     "darkModeToggle": "Use dark mode.",
-    "chooseChat": "Select for use"
+    "chooseChat": "Select for use",
+    "noCourses": "No courses",
+    "coursesHelp": "Open a course to see its prompts and settings.",
+    "courseRealisations": "Course realisations",
+    "sortCourses": "Sort by",
+    "sortByName": "Name",
+    "sortByPeriod": "Course period",
+    "showOnlyCoursesWithPrompts": "Show only courses with prompts",
+    "noCoursesWithPrompts": "None of the courses have prompts. You can show all courses from the filter."
   },
   "sidebar": {
     "landmark": "Sidebar",
     "coursesAndPrompts": "Courses and prompts",
-    "courseSettings": "Course settings",
     "coursePage": "Course page",
-    "courseChange": "Change course chat",
     "courseExit": "Exit course view",
     "noCourse": "Select course",
-    "promptEdit": "Edit prompt",
-    "promptDetails": "Prompt details",
     "promptSelect": "Select prompt",
     "promptChange": "Change prompt",
     "promptNone": "Stop using the prompt",
@@ -619,8 +622,6 @@
     "confirmDeleteMessage": "Are you sure you want to delete '{{name}}'?"
   },
   "course": {
-    "showPrompts": "Show the prompts of the course",
-    "hidePrompts": "Hide the prompts of the course",
     "confirmRemoveTeacher": "Remove {{- name}} from the teachers of the course?",
     "confirmRemoveStudent": "Remove {{- name}} from the students of the course?",
     "confirmAddTeacherTitle": "Add teacher",
@@ -666,8 +667,6 @@
     "closeToMaxTokenLimit": "Students close to the token limit",
     "noStudentsCloseToMaxTokenLimit": "No students",
     "editCourse": "Edit course",
-    "showCourse": "Show course information",
-    "togglePrompts": "Show or hide prompts",
     "usageResetSuccess": "Usage reset successfully",
     "activeTab": "Active courses",
     "notActiveTab": "Not active",
@@ -766,7 +765,18 @@
     "openDiscussions": "Show student discussions",
     "saveDiscussions": "Set course \"{{course}}\" as a research course. Discussions will be saved.",
     "unsaveDiscussions": "Remove course \"{{course}}\" from research courses. Discussions will not be saved.",
-    "invalidActivityPeriod": "The end date cannot be before the start date."
+    "invalidActivityPeriod": "The end date cannot be before the start date.",
+    "openCourseView": "Open course view",
+    "backToCourses": "All courses",
+    "courseViewUnavailable": "The course was not found or you do not have access to it.",
+    "goToCourseChat": "Go to the course chat",
+    "promptCount": "Prompts: {{count}}",
+    "adminViews": "Admin views",
+    "adminParticipants": "Course participants in the admin view",
+    "infoAndSettings": "Information and settings",
+    "courseInfo": "Course information",
+    "backToCourseMenu": "Back to course menu",
+    "courseView": "Course view"
   },
   "prompt": {
     "createNew": "Create new prompt",
@@ -854,7 +864,8 @@
     "toolExperimental": "Experimental",
     "toolAdminOnly": "Admins only",
     "toolPresentQuizLabel": "Quizzes",
-    "toolPresentQuizDescription": "The model can check what the student knows with multiple-choice questions shown as interactive cards."
+    "toolPresentQuizDescription": "The model can check what the student knows with multiple-choice questions shown as interactive cards.",
+    "promptOfCourse": "Course: {{name}}"
   },
   "tooltip": {
     "copied": "Copied!"
@@ -1110,17 +1121,15 @@
     "notificationRegionOne": "Notifications, {{count}} notification",
     "notificationRegionOther": "Notifications, {{count}} notifications",
     "notificationCount": "{{count}} notifications",
-    "previewOpened": "Preview opened: {{name}}",
+    "previewOpened": "Previewing: {{name}}",
     "goToLatestResponse": "Go to latest response",
     "previewAndManage": "Preview and manage",
-    "preview": "Preview",
     "choosePrompt": "Select for use: {{name}}",
     "chooseUniPrompt": "Select for use",
     "formOpened": "Form opened: {form}",
     "promptListOpened": "Prompt list expanded: {{name}}",
     "editCancelled": "Editing canceled",
     "saveMyPrompt": "Add a new personal prompt",
-    "newCoursePrompt": "Add a new prompt for course {{name}}",
     "toggleMyPrompts": "Show or hide personal prompts",
     "promptInUse": "Currently active prompt: {{prompt}}",
     "promptCleared": "Prompt cleared",
@@ -1175,7 +1184,13 @@
     "activeCourse": "Active course",
     "expiredCourse": "Ended course",
     "savingFailed": "Saving failed: {{- error}}",
-    "savingFailedFixFields": "Saving failed. Correct the invalid field."
+    "savingFailedFixFields": "Saving failed. Correct the invalid field.",
+    "coursesSortedByName": "Courses sorted by name",
+    "coursesSortedByPeriod": "Courses sorted by course period, earliest first",
+    "toggleCoursePrompts": "Show or hide the course prompts",
+    "promptPreview": "Prompt preview",
+    "viewShown": "Showing: {{name}}",
+    "courseMenu": "Course menu"
   },
   "myFiles": {
     "title": "My files",

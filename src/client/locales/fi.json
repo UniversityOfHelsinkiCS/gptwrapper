@@ -286,7 +286,6 @@
     "filterCourses": "Suodata kursseja",
     "showInactiveCourses": "Näytä ei-aktiiviset kurssit",
     "showEndedCourses": "Näytä päättyneet kurssit",
-    "showActivityPeriod": "Näytä kurssien käynnissäoloajat",
     "coursePrompts": "Kurssin alustukset",
     "saveMyPrompt": "Lisää oma alustus",
     "saveMyPromptModalTitle": "Luo tai päivitä oma alustus",
@@ -312,18 +311,22 @@
     "sendMode": "Viestin lähetys",
     "appearance": "Ulkoasu",
     "darkModeToggle": "Käytä tummaa teemaa.",
-    "chooseChat": "Valitse käyttöön"
+    "chooseChat": "Valitse käyttöön",
+    "noCourses": "Ei kursseja",
+    "coursesHelp": "Avaa kurssi nähdäksesi sen alustukset ja asetukset.",
+    "courseRealisations": "Kurssitoteutukset",
+    "sortCourses": "Järjestä",
+    "sortByName": "Aakkosjärjestys",
+    "sortByPeriod": "Toteutusajankohta",
+    "showOnlyCoursesWithPrompts": "Näytä vain kurssit, joilla on alustuksia",
+    "noCoursesWithPrompts": "Millään kurssilla ei ole alustuksia. Voit näyttää kaikki kurssit suodattimesta."
   },
   "sidebar": {
     "landmark": "Sivupvalikko",
     "coursesAndPrompts": "Kurssit ja alustukset",
-    "courseSettings": "Kurssin asetukset",
     "coursePage": "Kurssisivu",
-    "courseChange": "Vaihda kurssichat",
     "courseExit": "Poistu kurssinäkymästä",
     "noCourse": "Valitse kurssi",
-    "promptEdit": "Muokkaa alustusta",
-    "promptDetails": "Alustuksen tiedot",
     "promptSelect": "Valitse alustus",
     "promptChange": "Vaihda alustus",
     "promptNone": "Lopeta alustuksen käyttäminen",
@@ -620,8 +623,6 @@
     "confirmDeleteMessage": "Haluatko varmasti poistaa työtilan '{{name}}'?"
   },
   "course": {
-    "showPrompts": "Näytä kurssin alustukset",
-    "hidePrompts": "Piilota kurssin alustukset",
     "confirmRemoveTeacher": "Poistetaanko {{- name}} kurssin opettajista?",
     "confirmRemoveStudent": "Poistetaanko {{- name}} kurssin opiskelijoista?",
     "confirmAddTeacherTitle": "Lisää opettaja",
@@ -667,8 +668,6 @@
     "closeToMaxTokenLimit": "Tokeneiden käyttörajaa lähestyvät opiskelijat",
     "noStudentsCloseToMaxTokenLimit": "Ei näytettäviä opiskelijoita",
     "editCourse": "Muokkaa kurssin tietoja",
-    "showCourse": "Näytä kurssin tiedot",
-    "togglePrompts": "Näytä tai piilota alustukset",
     "usageResetSuccess": "Käyttö nollattu onnistuneesti",
     "activeTab": "Aktiiviset kurssit",
     "notActiveTab": "Aktivoimatta",
@@ -766,7 +765,18 @@
     "openDiscussions": "Näytä opiskelijoiden keskustelut",
     "saveDiscussions": "Aseta kurssi \"{{course}}\" tutkimuskurssiksi. Keskustelut tallennetaan.",
     "unsaveDiscussions": "Poista kurssi \"{{course}}\" tutkimuskurssien joukosta. Keskusteluja ei tallenneta.",
-    "invalidActivityPeriod": "Lopetuspäivämäärä ei voi olla ennen aloituspäivämäärää."
+    "invalidActivityPeriod": "Lopetuspäivämäärä ei voi olla ennen aloituspäivämäärää.",
+    "openCourseView": "Avaa kurssinäkymä",
+    "backToCourses": "Kaikki kurssit",
+    "courseViewUnavailable": "Kurssia ei löytynyt tai sinulla ei ole siihen pääsyä.",
+    "goToCourseChat": "Siirry kurssin chattiin",
+    "promptCount": "Alustuksia: {{count}}",
+    "adminViews": "Ylläpitonäkymät",
+    "adminParticipants": "Kurssin osallistujat ylläpitonäkymässä",
+    "infoAndSettings": "Tiedot ja asetukset",
+    "courseInfo": "Kurssin tiedot",
+    "backToCourseMenu": "Kurssin valikkoon",
+    "courseView": "Kurssinäkymä"
   },
   "prompt": {
     "createNew": "Luo uusi alustus",
@@ -853,7 +863,8 @@
     "toolExperimental": "Kokeellinen",
     "toolAdminOnly": "Vain ylläpitäjille",
     "toolPresentQuizLabel": "Monivalintakysymykset",
-    "toolPresentQuizDescription": "Malli voi tarkistaa opiskelijan osaamista monivalintakysymyksillä, jotka näytetään vuorovaikutteisina kortteina."
+    "toolPresentQuizDescription": "Malli voi tarkistaa opiskelijan osaamista monivalintakysymyksillä, jotka näytetään vuorovaikutteisina kortteina.",
+    "promptOfCourse": "Kurssi: {{name}}"
   },
   "tooltip": {
     "copied": "Kopioitu!"
@@ -1109,17 +1120,15 @@
     "notificationRegionOne": "Ilmoitukset, {{count}} ilmoitus",
     "notificationRegionOther": "Ilmoitukset, {{count}} ilmoitusta",
     "notificationCount": "{{count}} ilmoitusta",
-    "previewOpened": "Esikatselu avattu: {{name}}",
+    "previewOpened": "Esikatselussa: {{name}}",
     "goToLatestResponse": "Siirry uusimpaan vastaukseen",
     "previewAndManage": "Esikatsele ja hallinnoi",
-    "preview": "Esikatselu",
     "choosePrompt": "Valitse käyttöön: {{name}}",
     "chooseUniPrompt": "Valitse käyttöön",
     "formOpened": "Lomake avattu: {{form}}",
     "promptListOpened": "Alustuslista laajennettu: {{name}}",
     "editCancelled": "Muokkaus peruutettiin",
     "saveMyPrompt": "Lisää oma alustus",
-    "newCoursePrompt": "Lisää uusi alustus kurssille {{name}}",
     "toggleMyPrompts": "Näytä tai piilota omat alustukset",
     "promptInUse": "Käytössä oleva alustus: {{prompt}}",
     "promptCleared": "Alustus poistettu käytöstä",
@@ -1174,7 +1183,13 @@
     "activeCourse": "Aktiivinen kurssi",
     "expiredCourse": "Päättynyt kurssi",
     "savingFailed": "Tallennus epäonnistui: {{- error}}",
-    "savingFailedFixFields": "Tallennus epäonnistui. Korjaa virheellinen kenttä."
+    "savingFailedFixFields": "Tallennus epäonnistui. Korjaa virheellinen kenttä.",
+    "coursesSortedByName": "Kurssit järjestetty aakkosjärjestykseen",
+    "coursesSortedByPeriod": "Kurssit järjestetty toteutusajankohdan mukaan, aikaisin alkavat ensin",
+    "toggleCoursePrompts": "Näytä tai piilota kurssin alustukset",
+    "promptPreview": "Alustuksen esikatselu",
+    "viewShown": "Näytetään: {{name}}",
+    "courseMenu": "Kurssin valikko"
   },
   "myFiles": {
     "title": "Omat tiedostot",

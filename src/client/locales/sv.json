@@ -298,7 +298,6 @@
     "filterCourses": "Filtrera kurser",
     "showInactiveCourses": "Visa inaktiva kurser",
     "showEndedCourses": "Visa avslutade kurser",
-    "showActivityPeriod": "Visa kursers aktivitetstid",
     "saveMyPromptModalTitle": "Skapa eller uppdatera en prompt",
     "saveMyPromptAs": "Spara prompt som",
     "updatePrompt": "Uppdatera prompt",
@@ -317,7 +316,15 @@
     "sendMode": "Meddelandehantering",
     "appearance": "Utseende",
     "darkModeToggle": "Använd mörkt tema.",
-    "chooseChat": "Välj för användning"
+    "chooseChat": "Välj för användning",
+    "noCourses": "Inga kurser",
+    "coursesHelp": "Öppna en kurs för att se dess prompts och inställningar.",
+    "courseRealisations": "Kursgenomföranden",
+    "sortCourses": "Sortera",
+    "sortByName": "Namn",
+    "sortByPeriod": "Genomförandetid",
+    "showOnlyCoursesWithPrompts": "Visa endast kurser med prompts",
+    "noCoursesWithPrompts": "Ingen av kurserna har prompts. Du kan visa alla kurser via filtret."
   },
   "email": {
     "save": "Spara som e-post",
@@ -590,8 +597,6 @@
     "confirmDeleteMessage": "Är du säker på att du vill ta bort '{{name}}'?"
   },
   "course": {
-    "showPrompts": "Visa kursens prompter",
-    "hidePrompts": "Dölj kursens prompter",
     "confirmRemoveTeacher": "Ta bort {{- name}} från kursens lärare?",
     "confirmRemoveStudent": "Ta bort {{- name}} från kursens studenter?",
     "confirmAddTeacherTitle": "Lägg till lärare",
@@ -604,8 +609,6 @@
     "noStudentsCloseToMaxTokenLimit": "Inga studenter",
     "disableCurreModalTitle": "Inaktivera CurreChat på kursen {{name}}?",
     "editCourse": "Redigera kurs",
-    "showCourse": "Visa kursinformation",
-    "togglePrompts": "Visa eller dölj prompter",
     "usageResetSuccess": "Användningsåterställning lyckades",
     "curreNotOpen": "Studenter kan inte komma åt denna kurs",
     "activeTab": "Activa courses",
@@ -733,7 +736,18 @@
     "openDiscussions": "Visa studenternas diskussioner",
     "saveDiscussions": "Sätt kursen \"{{course}}\" som en forskningskurs. Diskussioner kommer att sparas.",
     "unsaveDiscussions": "Ta bort kursen \"{{course}}\" från forskningskurser. Diskussioner kommer inte att sparas.",
-    "invalidActivityPeriod": "Slutdatumet kan inte vara tidigare än startdatumet."
+    "invalidActivityPeriod": "Slutdatumet kan inte vara tidigare än startdatumet.",
+    "openCourseView": "Öppna kursvyn",
+    "backToCourses": "Alla kurser",
+    "courseViewUnavailable": "Kursen hittades inte eller så har du inte åtkomst till den.",
+    "goToCourseChat": "Gå till kursens chatt",
+    "promptCount": "Prompts: {{count}}",
+    "adminViews": "Adminvyer",
+    "adminParticipants": "Kursens deltagare i adminvyn",
+    "infoAndSettings": "Information och inställningar",
+    "courseInfo": "Kursinformation",
+    "backToCourseMenu": "Tillbaka till kursmenyn",
+    "courseView": "Kursvy"
   },
   "prompt": {
     "createNew": "Skapa ny prompt",
@@ -821,7 +835,8 @@
     "toolExperimental": "Experimentell",
     "toolAdminOnly": "Endast för administratörer",
     "toolPresentQuizLabel": "Flervalsfrågor",
-    "toolPresentQuizDescription": "Modellen kan kontrollera vad studenten kan med flervalsfrågor som visas som interaktiva kort."
+    "toolPresentQuizDescription": "Modellen kan kontrollera vad studenten kan med flervalsfrågor som visas som interaktiva kort.",
+    "promptOfCourse": "Kurs: {{name}}"
   },
   "tooltip": {
     "copied": "Kopierad!"
@@ -954,13 +969,9 @@
   "sidebar": {
     "landmark": "Sidomeny",
     "coursesAndPrompts": "Kurser och prompts",
-    "courseSettings": "Kursinställningar",
     "coursePage": "Kurssida",
-    "courseChange": "Byt kurschatt",
     "courseExit": "Lämna kursvy",
     "noCourse": "Välj en kurs",
-    "promptEdit": "Redigera prompt",
-    "promptDetails": "Promptdetaljer",
     "promptChange": "Byt uppmaning",
     "promptSelect": "Välj en prompt",
     "promptNone": "Sluta använda prompten",
@@ -1085,17 +1096,15 @@
     "notificationRegionOne": "Aviseringar, {{count}} avisering",
     "notificationRegionOther": "Aviseringar, {{count}} aviseringar",
     "notificationCount": "{{count}} aviseringar",
-    "previewOpened": "Förhandsgranskning öppnad: {{name}}",
+    "previewOpened": "Förhandsvisas: {{name}}",
     "goToLatestResponse": "Gå till senaste svaret",
     "previewAndManage": "Förhandsgranska och hantera",
-    "preview": "Förhandsvisning",
     "choosePrompt": "Välj för användning: {{name}}",
     "chooseUniPrompt": "Välj för användning",
     "formOpened": "Formulär öppnat: {{form}}",
     "promptListOpened": "Promptlista expanderad: {{name}}",
     "editCancelled": "Redigeringen avbröts",
     "saveMyPrompt": "Lägg till en ny personlig prompt",
-    "newCoursePrompt": "Lägg till en ny prompt för kurs {{name}}",
     "toggleMyPrompts": "Visa eller dölj personliga prompter",
     "promptInUse": "Aktiv prompt: {{prompt}}",
     "promptCleared": "Prompten har rensats",
@@ -1150,7 +1159,13 @@
     "activeCourse": "Aktiv kurs",
     "expiredCourse": "Avslutad kurs",
     "savingFailed": "Det gick inte att spara: {{- error}}",
-    "savingFailedFixFields": "Det gick inte att spara. Korrigera det ogiltiga fältet."
+    "savingFailedFixFields": "Det gick inte att spara. Korrigera det ogiltiga fältet.",
+    "coursesSortedByName": "Kurserna sorterade efter namn",
+    "coursesSortedByPeriod": "Kurserna sorterade efter genomförandetid, tidigaste först",
+    "toggleCoursePrompts": "Visa eller dölj kursens prompter",
+    "promptPreview": "Förhandsvisning av prompt",
+    "viewShown": "Visar: {{name}}",
+    "courseMenu": "Kursmeny"
   },
   "myFiles": {
     "title": "Mina filer",

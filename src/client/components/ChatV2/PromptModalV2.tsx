@@ -1,370 +1,133 @@
-import {
-  Box,
-  Divider,
-  List,
-  ListItemButton,
-  ListItemText,
-  Typography,
-  Paper,
-  IconButton,
-  ListItemIcon,
-  Tooltip,
-  Switch,
-  Popover,
-  FormControlLabel,
-} from '@mui/material'
-import { enqueueSnackbar } from '../common/Snackbar'
-import { useEffect, useRef, useState } from 'react'
+import { Box, Divider, List, ListItemButton, ListItemText, Typography, Paper, IconButton, ListItemIcon, Tooltip, Switch, FormControlLabel } from '@mui/material'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import useCurrentUser from '../../hooks/useCurrentUser'
-import type { Course, Prompt as PromptType } from '../../types'
+import type { Prompt as PromptType } from '../../types'
 import { PromptEditorV2 } from '../Prompt/PromptEditorV2'
 import { usePromptState } from './PromptState'
 import { useMediaQuery, useTheme } from '@mui/material'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import { BlueButton, OutlineButtonBlue } from './general/Buttons.tsx'
 import ConfirmDialog from './general/ConfirmDialog'
-import { usePromptEditorState } from '../Prompt/context.tsx'
 import AddIcon from '@mui/icons-material/Add'
-import { isPromptDraft, isPromptScheduled } from '@shared/prompt'
 import PersonIcon from '@mui/icons-material/Person'
-import FilterListIcon from '@mui/icons-material/FilterList'
-import CloseIcon from '@mui/icons-material/Close'
-import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline'
-import EditNoteOutlinedIcon from '@mui/icons-material/EditNoteOutlined'
-import ScheduleIcon from '@mui/icons-material/Schedule'
+import SchoolIcon from '@mui/icons-material/School'
 import PromptPreview from './PromptPreview.tsx'
-import CoursePrompts from './CoursePrompts.tsx'
-import CoursePreview from './CoursePreview.tsx'
-import ChevronRight from '@mui/icons-material/ChevronRight'
+import ExpandLess from '@mui/icons-material/ExpandLess'
 import ExpandMore from '@mui/icons-material/ExpandMore'
-import useUserCourses, { type CoursesViewCourse } from '../../hooks/useUserCourses'
-import useLocalStorageState from '../../hooks/useLocalStorageState'
-import { canManageCourse, formatPublishAt, getGroupedCourses, isCustomChatInstance } from './util'
+import useUserCourses from '../../hooks/useUserCourses'
+import { canManageCourse } from './util'
 import AccountBalanceIcon from '@mui/icons-material/AccountBalance'
 import UniversityPromptGallery from './UniversityPromptGallery.tsx'
+import CourseCardGallery from './CourseCardGallery.tsx'
+import { PromptListItem } from './PromptListItem.tsx'
+import { usePromptPanelState } from './usePromptPanelState'
 import { focusIndicatorStyle, switchFocusIndicatorStyle } from '../../util/accessibility'
 import { StatusAnnouncer } from '../common/accessibility/StatusAnnouncer.tsx'
-import { getApiErrorMessage } from '../../util/apiClient'
 import { announceToScreenReader } from '../common/accessibility/SnackbarAnnouncer.ts'
-import { requestFocusAfterNavigate } from '../../util/accessibility'
-import safeLocalStorage from '../../util/safeLocalStorage'
-
-const SECTION_LABEL_SX = {
-  fontSize: '0.75rem',
-  fontWeight: 700,
-  letterSpacing: '0.1em',
-  color: 'text.secondary',
-  lineHeight: 1.6,
-} as const
-
-type PromptListItemProps = {
-  prompt: PromptType
-  previewPromptId?: string
-  activePromptId?: string
-  onPreview: (prompt: PromptType) => void
-  onSelect: (prompt: PromptType) => void
-  confirmClose: () => boolean
-  choosePromptLabel: string
-  activeLabel?: string
-}
-
-export const PromptListItem = ({
-  prompt,
-  previewPromptId,
-  activePromptId,
-  onPreview,
-  onSelect,
-  confirmClose,
-  choosePromptLabel,
-  activeLabel,
-}: PromptListItemProps) => {
-  const { t } = useTranslation()
-  const theme = useTheme()
-  const isMobile = useMediaQuery(theme.breakpoints.down('sm'))
-  const scheduledLabel = isPromptScheduled(prompt) && prompt.publishAt ? t('prompt:scheduledAt', { date: formatPublishAt(prompt.publishAt) }) : null
-  const draftLabel = scheduledLabel ?? t('uniPrompts:draft')
-  return (
-    <Box
-      component="li"
-      sx={{
-        position: 'relative',
-        listStyle: 'none',
-        borderRadius: '8px',
-        mb: 0.5,
-        height: '50px',
-        minHeight: '50px',
-
-        '& .change-prompt-button': {
-          opacity: 0,
-          transform: 'translateY(-50%) translateX(4px)',
-          pointerEvents: 'none',
-          transition: 'opacity 180ms ease, transform 180ms ease',
-        },
-
-        '&:hover .change-prompt-button': {
-          opacity: prompt.id !== activePromptId ? 1 : 0,
-          transform: 'translateY(-50%) translateX(0)',
-          pointerEvents: 'auto',
-        },
-
-        '& .change-prompt-button:focus-visible': {
-          opacity: prompt.id !== activePromptId ? 1 : 0,
-          transform: 'translateY(-50%) translateX(0)',
-          pointerEvents: 'auto',
-        },
-
-        '&:hover .prompt-list-item__button, &:focus-within .prompt-list-item__button': {
-          paddingRight: '6rem',
-        },
-      }}
-    >
-      <ListItemButton
-        className={prompt.id !== activePromptId ? 'prompt-list-item__button' : undefined}
-        selected={previewPromptId === prompt.id}
-        aria-pressed={previewPromptId === prompt.id}
-        aria-label={[
-          t('common:prompt'),
-          prompt.name,
-          isPromptDraft(prompt) && draftLabel,
-          prompt.id === activePromptId && t('common:selected'),
-          t('common:preview'),
-        ]
-          .filter(Boolean)
-          .join(', ')}
-        onClick={() => {
-          if (!confirmClose()) return
-          onPreview(prompt)
-        }}
-        sx={{
-          height: '100%',
-          borderRadius: '8px',
-          pr: prompt.id === activePromptId ? '2.5rem' : undefined,
-          ...focusIndicatorStyle(),
-        }}
-        data-testid={`prompt-row-${prompt.name}`}
-      >
-        {isPromptDraft(prompt) &&
-          (scheduledLabel ? (
-            <Tooltip title={scheduledLabel}>
-              <ScheduleIcon fontSize="small" aria-hidden sx={{ mr: 1, flexShrink: 0, color: 'info.main' }} data-testid={`prompt-scheduled-${prompt.name}`} />
-            </Tooltip>
-          ) : (
-            <Tooltip title={t('uniPrompts:draft')}>
-              <EditNoteOutlinedIcon
-                fontSize="small"
-                aria-hidden
-                sx={{ mr: 1, flexShrink: 0, color: 'error.main' }}
-                data-testid={`prompt-draft-${prompt.name}`}
-              />
-            </Tooltip>
-          ))}
-        <ListItemText className="prompt-list-item__text" primary={prompt.name} slotProps={{ primary: { noWrap: true } }} sx={{ minWidth: 0 }} />
-        {prompt.id === activePromptId && (
-          <Tooltip title={activeLabel ?? ''}>
-            <CheckCircleOutlineIcon
-              fontSize="small"
-              sx={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', color: 'primary.main' }}
-            />
-          </Tooltip>
-        )}
-      </ListItemButton>
-
-      {prompt.id !== activePromptId && (
-        <BlueButton
-          size="small"
-          aria-label={t('accessibility:choosePrompt', { name: prompt.name })}
-          variant="contained"
-          data-testid={`change-to-prompt-${prompt.name}`}
-          className="change-prompt-button"
-          onClick={(e) => {
-            e.stopPropagation()
-            if (!confirmClose()) return
-            if (!isMobile) requestFocusAfterNavigate('chat-input')
-            onSelect(prompt)
-          }}
-          sx={{
-            position: 'absolute',
-            right: 8,
-            top: '50%',
-            whiteSpace: 'nowrap',
-
-            '&:focus-visible': {
-              opacity: 1,
-            },
-          }}
-        >
-          {choosePromptLabel}
-        </BlueButton>
-      )}
-    </Box>
-  )
-}
+import { useLocationStateFocus, type CourseViewLocationState, type PromptModalLocationState } from './CourseView/locationState'
 
 const PromptModalV2 = () => {
   const theme = useTheme()
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'))
-  const { activePrompt, selectPrompt, handleChangePrompt, myPrompts, deletePromptMutation } = usePromptState()
+  const { activePrompt, selectPrompt, myPrompts } = usePromptState()
   const location = useLocation()
+  const navigate = useNavigate()
+  const { courseId: chatCourseId } = useParams()
   const { t } = useTranslation()
-  const [deleteConfirm, setDeleteConfirm] = useState<PromptType | null>(null)
   const { user } = useCurrentUser()
+  const locationState = location.state as PromptModalLocationState | null
   // When opened from elsewhere (e.g. RAG index view), preview the given prompt instead of the active one
-  const initialPreviewPromptId = (location.state as { previewPromptId?: string } | null)?.previewPromptId
+  const initialPreviewPromptId = locationState?.previewPromptId
   const { data: initialPreviewPrompt } = useQuery<PromptType>({
     queryKey: [`/prompts/${initialPreviewPromptId}`],
     enabled: Boolean(initialPreviewPromptId),
   })
   // The university prompt gallery is admin-only for now
   const canSeeUniversityPrompts = Boolean(user?.isAdmin)
+  // Back from a course view, or nothing else to show: the course cards
+  const opensOnCourses = Boolean(locationState?.showCourses) || (!initialPreviewPromptId && !activePrompt && !canSeeUniversityPrompts)
   const opensOnGallery =
+    !opensOnCourses &&
     canSeeUniversityPrompts &&
     (initialPreviewPromptId
       ? initialPreviewPrompt?.type === 'UNIVERSITY'
       : !activePrompt || activePrompt.type === 'UNIVERSITY' || activePrompt.type === 'TEMPLATE')
-  const [previewPrompt, setPreviewPrompt] = useState<PromptType | undefined>(isMobile || opensOnGallery || initialPreviewPromptId ? undefined : activePrompt)
-  const [previewCourse, setPreviewCourse] = useState<Course | undefined>(undefined)
-  const [isEditing, setIsEditing] = useState(false)
-  // Kept here so it stays on while previewing other prompts
-  const [studentView, setStudentView] = useState(false)
-  const focusEditButtonOnDone = useRef(false)
-  const [showMyPrompts, setShowMyPrompts] = useState(myPrompts.some((p) => p.id === previewPrompt?.id) || false)
-
-  const { hasChanges, setHasChanges, cacheKey, setCacheKey } = usePromptEditorState()
-
-  const { courses, isLoading, refetch } = useUserCourses()
-  const { curreEnabled, curreDisabled, ended } = getGroupedCourses(courses)
-
-  const [showInactive, setShowInactive] = useLocalStorageState('promptFilter.showInactive', true)
-  const [showEnded, setShowEnded] = useLocalStorageState('promptFilter.showEnded', false)
-  const [showActivityPeriod, setShowActivityPeriod] = useLocalStorageState('promptFilter.showCourseActivityPeriod', false)
-  const [filterAnchor, setFilterAnchor] = useState<HTMLButtonElement | null>(null)
-
-  const allCourses = [...curreEnabled, ...curreDisabled, ...ended]
-  const visibleCourses = [...curreEnabled, ...(showInactive ? curreDisabled : []), ...(showEnded ? ended : [])]
-
-  const sisuCourses = visibleCourses.filter((course) => !isCustomChatInstance(course))
-  const customCourses = visibleCourses.filter((course) => isCustomChatInstance(course))
-
-  const copyTargets = allCourses.filter(canManageCourse)
-  const [expandTarget, setExpandTarget] = useState<{ courseId: string; nonce: number } | null>(null)
-
-  const handleCopied = (course?: CoursesViewCourse) => {
-    const destinationId = course?.courseId ?? course?.id
-    if (!destinationId) return
-
-    setExpandTarget((previous) => ({ courseId: destinationId, nonce: (previous?.nonce ?? 0) + 1 }))
-  }
-
-  const [isPersonal, setIsPersonal] = useState<boolean>(false)
-  const [courseId, setCourseId] = useState<string>('general')
 
   const [showUniversityPrompts, setShowUniversityPrompts] = useState(!isMobile && opensOnGallery)
+  // On mobile the navigation is shown first, unless coming back to the cards from a course view
+  const [showCourses, setShowCourses] = useState(opensOnCourses && (!isMobile || Boolean(locationState?.showCourses)))
+
+  const panel = usePromptPanelState({
+    initialPreview: isMobile || opensOnGallery || opensOnCourses || initialPreviewPromptId ? undefined : activePrompt,
+    fallbackFocusId: 'close-template-modal',
+    // An admin may have started from the university prompt gallery; show the saved prompt instead
+    onSaved: () => {
+      setShowUniversityPrompts(false)
+      setShowCourses(false)
+    },
+  })
+  const { previewPrompt, isEditing, confirmClose } = panel
+
+  const [showMyPrompts, setShowMyPrompts] = useState(myPrompts.some((p) => p.id === previewPrompt?.id) || false)
+
+  const { courses = [], isLoading } = useUserCourses()
+  const copyTargets = courses.filter(canManageCourse)
+
+  useLocationStateFocus(!isLoading)
 
   useEffect(() => {
     if (!initialPreviewPrompt) return
     if (opensOnGallery) {
       setShowUniversityPrompts(!isMobile)
-      setPreviewPrompt(undefined)
+      panel.setPreviewPrompt(undefined)
       return
     }
     setShowUniversityPrompts(false)
-    setPreviewPrompt(initialPreviewPrompt)
+    setShowCourses(false)
+    panel.setPreviewPrompt(initialPreviewPrompt)
     if (myPrompts.some((p) => p.id === initialPreviewPrompt.id)) setShowMyPrompts(true)
   }, [initialPreviewPrompt])
 
   const showPromptPreview = (prompt: PromptType | undefined) => {
     setShowUniversityPrompts(false)
-    setPreviewPrompt(prompt)
-  }
-
-  const showCoursePreview = (course: Course | undefined) => {
-    setShowUniversityPrompts(false)
-    setPreviewCourse(course)
+    setShowCourses(false)
+    panel.showPreview(prompt)
   }
 
   const openUniversityPrompts = () => {
     if (!canSeeUniversityPrompts) return
     if (!confirmClose()) return
     setShowUniversityPrompts(true)
-    setPreviewPrompt(undefined)
-    setPreviewCourse(undefined)
-    setIsEditing(false)
+    setShowCourses(false)
+    panel.showPreview(undefined)
   }
 
-  const onDone = (prompt?: PromptType) => {
-    if (prompt) {
-      focusEditButtonOnDone.current = true
-      // An admin may have started from the university prompt gallery; show the saved prompt instead
-      setShowUniversityPrompts(false)
-    }
-    setIsEditing(false)
-    setPreviewPrompt(prompt)
-    if (!prompt) {
-      const target = document.getElementById('close-template-modal')
-      if (target) target.focus()
-    }
-  }
-
-  useEffect(() => {
-    if (isEditing || !focusEditButtonOnDone.current) return
-    focusEditButtonOnDone.current = false
-    document.getElementById('edit-prompt-button')?.focus()
-  }, [isEditing])
-
-  const handleDelete = (event: React.MouseEvent<HTMLButtonElement>, prompt: PromptType) => {
-    event.stopPropagation()
-    setDeleteConfirm(prompt)
-  }
-
-  const handleDeleteConfirm = async () => {
-    if (!deleteConfirm) return
-    const prompt = deleteConfirm
-    setDeleteConfirm(null)
-    try {
-      await deletePromptMutation(prompt.id)
-      // The open conversation continues without its deleted prompt
-      if (activePrompt?.id === prompt.id) handleChangePrompt(undefined)
-      enqueueSnackbar(`${t('common:deleted', { name: prompt.name })}`, { variant: 'success' })
-      if (previewPrompt?.id === prompt.id) setPreviewPrompt(undefined)
-      const target = document.getElementById('close-template-modal')
-      if (target) target.focus()
-    } catch (error) {
-      enqueueSnackbar(getApiErrorMessage(error) ?? t('error:unexpected'), { variant: 'error' })
-    }
-  }
-
-  const handlePublishedChange = (promptId: string, published: boolean) => {
-    setPreviewPrompt((prev) => (prev?.id === promptId ? { ...prev, published, publishAt: null } : prev))
-  }
-
-  const handleEdit = (courseId?: string) => {
-    setIsEditing(!isEditing)
-    setCourseId(courseId ?? 'general')
-  }
-
-  const handleCreateNew = (courseId?: string) => {
+  const openCourses = () => {
     if (!confirmClose()) return
-    if (isEditing) {
-      setIsEditing(false)
-      return
-    }
-    setPreviewPrompt(undefined)
-    setIsEditing(true)
-    setCourseId(courseId ?? 'general')
-    if (!courseId) {
-      setIsPersonal(true)
-    } else {
-      setIsPersonal(false)
-    }
+    setShowCourses(true)
+    setShowUniversityPrompts(false)
+    panel.showPreview(undefined)
+  }
+
+  const openCourseView = (courseId: string, state: CourseViewLocationState = {}) => {
+    if (!confirmClose()) return
+    const courseViewState: CourseViewLocationState = { focusId: 'course-view-title', ...state }
+    navigate(`/${chatCourseId}/course/${courseId}`, { state: courseViewState })
+  }
+
+  const handleCreateNew = () => {
+    setShowUniversityPrompts(false)
+    setShowCourses(false)
+    panel.handleCreateNew()
   }
 
   const handleMobileBackToPromptList = () => {
-    setPreviewPrompt(undefined)
-    setPreviewCourse(undefined)
+    panel.showPreview(undefined)
     setShowUniversityPrompts(false)
+    setShowCourses(false)
   }
 
   const handleSelectUniversityPrompt = (prompt: PromptType) => {
@@ -373,47 +136,17 @@ const PromptModalV2 = () => {
     selectPrompt(prompt, { courseId: 'general' })
   }
 
-  const confirmClose = () => {
-    if (!hasChanges || !isEditing) return true
-
-    const shouldClose = window.confirm(t('prompt:unSavedChanges'))
-
-    if (!shouldClose) return false
-
-    setHasChanges(false)
-    safeLocalStorage.removeItem(cacheKey)
-    setCacheKey('')
-    return true
-  }
-
+  // The course of a course prompt previewed here (the active one, or one opened from elsewhere)
+  const previewPromptCourse = courses.find((course) => course.id === previewPrompt?.chatInstanceId)
   // Teachers can preview a course prompt as an enrolled student sees it. Not offered on mobile.
-  const previewPromptCourse = allCourses.find((course) => course.id === previewPrompt?.chatInstanceId)
   const canViewAsStudent = !isMobile && previewPrompt?.type === 'CHAT_INSTANCE' && Boolean(user?.isAdmin || canManageCourse(previewPromptCourse))
 
   const sortedMyPrompts = myPrompts.sort((a, b) => a.name.localeCompare(b.name, 'fi', { sensitivity: 'base', numeric: true }))
 
   if (!user || isLoading) return null
 
-  const renderCourseList = (courses: CoursesViewCourse[]) => (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-      {courses.map((course) => (
-        <Box key={course.id}>
-          <CoursePrompts
-            course={course}
-            previewPrompt={previewPrompt}
-            confirmClose={confirmClose}
-            setPreviewPrompt={showPromptPreview}
-            setIsEditing={setIsEditing}
-            setPreviewCourse={showCoursePreview}
-            previewCourse={previewCourse}
-            handleCreateNew={handleCreateNew}
-            expandTarget={expandTarget}
-            showActivityPeriod={showActivityPeriod}
-          />
-        </Box>
-      ))}
-    </Box>
-  )
+  const rightPanelOpen = Boolean(previewPrompt) || isEditing || showUniversityPrompts || showCourses
+  const showsPromptPreview = Boolean(previewPrompt) && !showUniversityPrompts && !showCourses
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0, minHeight: 0 }}>
@@ -421,10 +154,10 @@ const PromptModalV2 = () => {
         message={isEditing ? t('accessibility:formOpened', { form: previewPrompt ? t('accessibility:editPromptForm') : t('settings:saveNewPrompt') }) : ''}
       />
       <Box sx={{ display: 'flex', gap: 2, flex: 1, minHeight: 0 }}>
-        {/* Left panel - course and prompt list */}
+        {/* Left panel - navigation */}
         <Box
           sx={{
-            display: !isMobile || (!previewPrompt && !previewCourse && !isEditing && !showUniversityPrompts) ? 'flex' : 'none',
+            display: !isMobile || !rightPanelOpen ? 'flex' : 'none',
             width: !isMobile ? { sm: 240, md: 300, lg: 350 } : '90vw',
             flexDirection: 'column',
           }}
@@ -434,6 +167,7 @@ const PromptModalV2 = () => {
             {canSeeUniversityPrompts && (
               <Box>
                 <ListItemButton
+                  id="university-prompts-open"
                   selected={showUniversityPrompts}
                   onClick={openUniversityPrompts}
                   sx={{ px: 1, borderRadius: 1, mb: 0.5, ...focusIndicatorStyle() }}
@@ -445,9 +179,27 @@ const PromptModalV2 = () => {
                   </ListItemIcon>
                   <ListItemText primary={t('uniPrompts:galleryNav')} slotProps={{ primary: { variant: 'subtitle1', component: 'span', fontWeight: 600 } }} />
                 </ListItemButton>
-                <StatusAnnouncer message={showUniversityPrompts ? t('accessibility:previewOpened', { name: t('uniPrompts:title') }) : ''} />
+                <StatusAnnouncer message={showUniversityPrompts ? t('accessibility:viewShown', { name: t('uniPrompts:title') }) : ''} />
               </Box>
             )}
+
+            {/* Courses — opens the course cards in the right panel */}
+            <Box>
+              <ListItemButton
+                id="courses-open"
+                selected={showCourses}
+                onClick={openCourses}
+                sx={{ px: 1, borderRadius: 1, mb: 0.5, ...focusIndicatorStyle() }}
+                data-testid="courses-open"
+                aria-pressed={showCourses}
+              >
+                <ListItemIcon sx={{ minWidth: 40 }}>
+                  <SchoolIcon color="primary" />
+                </ListItemIcon>
+                <ListItemText primary={t('settings:courses')} slotProps={{ primary: { variant: 'subtitle1', component: 'span', fontWeight: 600 } }} />
+              </ListItemButton>
+              <StatusAnnouncer message={showCourses ? t('accessibility:viewShown', { name: t('settings:courses') }) : ''} />
+            </Box>
 
             {/* My prompts header row */}
             <Box sx={{ display: 'flex', alignItems: 'center', borderRadius: 1, '&:hover': { backgroundColor: 'action.hover' } }}>
@@ -477,7 +229,7 @@ const PromptModalV2 = () => {
               <Tooltip title={t('settings:saveNewPrompt')}>
                 <IconButton
                   aria-label={t('accessibility:saveMyPrompt')}
-                  onClick={() => handleCreateNew()}
+                  onClick={handleCreateNew}
                   data-testid="create-personal-prompt-button"
                   sx={{
                     color: 'primary.main',
@@ -499,7 +251,7 @@ const PromptModalV2 = () => {
                   ...focusIndicatorStyle(),
                 }}
               >
-                {showMyPrompts ? <ExpandMore fontSize="small" /> : <ChevronRight fontSize="small" />}
+                {showMyPrompts ? <ExpandLess fontSize="small" /> : <ExpandMore fontSize="small" />}
               </IconButton>
             </Box>
             {/* My prompts list */}
@@ -514,11 +266,7 @@ const PromptModalV2 = () => {
                     confirmClose={confirmClose}
                     choosePromptLabel={t('settings:choosePrompt')}
                     activeLabel={t('settings:promptInUse')}
-                    onPreview={(selectedPrompt) => {
-                      showPromptPreview(selectedPrompt)
-                      setIsEditing(false)
-                      setPreviewCourse(undefined)
-                    }}
+                    onPreview={showPromptPreview}
                     onSelect={(prompt) => {
                       if (!confirmClose()) return
                       announceToScreenReader(t('accessibility:promptInUse', { prompt: prompt.name }))
@@ -534,107 +282,6 @@ const PromptModalV2 = () => {
                 </Typography>
               </Box>
             ) : null}
-
-            {/* Courses section */}
-            {allCourses.length > 0 && (
-              <Box>
-                <Divider sx={{ my: 1 }} />
-                {/* Courses header with filter */}
-                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 1, pt: 1.5, pb: 0.5 }}>
-                  <Typography variant="overline" sx={SECTION_LABEL_SX}>
-                    {t('settings:courses')}
-                  </Typography>
-                  <Tooltip title={t('settings:filterCourses')}>
-                    <IconButton
-                      size="small"
-                      onClick={(e) => setFilterAnchor(e.currentTarget)}
-                      aria-expanded={Boolean(filterAnchor)}
-                      data-testid="course-filter-button"
-                      sx={{ color: filterAnchor ? 'primary.main' : 'text.secondary' }}
-                    >
-                      <FilterListIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                </Box>
-                {/* Course filter popover */}
-                <Popover
-                  open={Boolean(filterAnchor)}
-                  anchorEl={filterAnchor}
-                  onClose={() => setFilterAnchor(null)}
-                  anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-                  transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-                  slotProps={{
-                    paper: {
-                      role: 'group',
-                      'aria-labelledby': 'course-filter-title',
-                    },
-                  }}
-                >
-                  <Box sx={{ p: 1, display: 'flex', flexDirection: 'column', minWidth: 260, mb: 1 }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <Typography
-                        id="course-filter-title"
-                        component="span"
-                        sx={{ display: 'block', fontSize: '0.725rem', fontWeight: 700, letterSpacing: '0.1em', color: 'text.secondary' }}
-                      >
-                        {t('settings:filterCourses')}
-                      </Typography>
-                      <IconButton
-                        size="small"
-                        onClick={() => setFilterAnchor(null)}
-                        aria-label={t('common:close')}
-                        aria-describedby="course-filter-title"
-                        data-testid="course-filter-close"
-                      >
-                        <CloseIcon fontSize="small" />
-                      </IconButton>
-                    </Box>
-                    {(user?.isAdmin || user?.isEmployee) && (
-                      <>
-                        <FormControlLabel
-                          control={<Switch checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} data-testid="filter-show-inactive" />}
-                          label={t('settings:showInactiveCourses')}
-                          labelPlacement="start"
-                          sx={{ justifyContent: 'space-between', ml: 0, mr: 0, ...switchFocusIndicatorStyle }}
-                        />
-                        <FormControlLabel
-                          control={<Switch checked={showEnded} onChange={(e) => setShowEnded(e.target.checked)} data-testid="filter-show-ended" />}
-                          label={t('settings:showEndedCourses')}
-                          labelPlacement="start"
-                          sx={{ justifyContent: 'space-between', ml: 0, mr: 0, ...switchFocusIndicatorStyle }}
-                        />
-                      </>
-                    )}
-                    <FormControlLabel
-                      control={
-                        <Switch
-                          checked={showActivityPeriod}
-                          onChange={(e) => setShowActivityPeriod(e.target.checked)}
-                          data-testid="filter-show-activity-period"
-                        />
-                      }
-                      label={t('settings:showActivityPeriod')}
-                      labelPlacement="start"
-                      sx={{ justifyContent: 'space-between', ml: 0, mr: 0, ...switchFocusIndicatorStyle }}
-                    />
-                  </Box>
-                </Popover>
-                {/* Course prompts list */}
-                {renderCourseList(sisuCourses)}
-
-                {customCourses.length > 0 && (
-                  <Box>
-                    <Divider sx={{ my: 1 }} />
-                    <Box sx={{ px: 1, pt: 1.5, pb: 0.5 }}>
-                      <Typography variant="overline" sx={SECTION_LABEL_SX}>
-                        {t('settings:workspace')}
-                      </Typography>
-                    </Box>
-                    {renderCourseList(customCourses)}
-                  </Box>
-                )}
-              </Box>
-            )}
           </Box>
         </Box>
         <Divider sx={{ display: isMobile ? 'none' : 'flex' }} orientation="vertical" flexItem />
@@ -642,7 +289,7 @@ const PromptModalV2 = () => {
         {!isEditing && (
           <Box
             sx={{
-              display: !isMobile || previewPrompt || previewCourse || showUniversityPrompts ? 'flex' : 'none',
+              display: !isMobile || rightPanelOpen ? 'flex' : 'none',
               maxWidth: !isMobile ? '100%' : '90vw',
               flex: 1,
               minWidth: 0,
@@ -650,56 +297,65 @@ const PromptModalV2 = () => {
             }}
           >
             <Box
-              sx={{ display: 'flex', flexDirection: 'column', width: '100%', flex: 1, minWidth: 0, minHeight: 0, mt: 2, ml: 0.6, mr: 0.5 }}
-              role="region"
-              aria-label={t('accessibility:preview')}
+              sx={{ display: 'flex', flexDirection: 'column', width: '100%', flex: 1, minWidth: 0, minHeight: 0, mt: 2, mx: 0.75 }}
+              // The galleries are named regions of their own; only a prompt's preview needs one here
+              role={showsPromptPreview ? 'region' : undefined}
+              aria-label={showsPromptPreview ? t('accessibility:promptPreview') : undefined}
             >
+              {isMobile && rightPanelOpen && (
+                <Box sx={{ mb: 1 }}>
+                  <OutlineButtonBlue onClick={() => handleMobileBackToPromptList()}>
+                    <ArrowBackIcon />
+                    {t('prompt:backToPromptList')}
+                  </OutlineButtonBlue>
+                </Box>
+              )}
               {showUniversityPrompts && canSeeUniversityPrompts ? (
-                <UniversityPromptGallery onSelect={handleSelectUniversityPrompt} copyTargets={copyTargets} onCopied={handleCopied} />
+                <UniversityPromptGallery onSelect={handleSelectUniversityPrompt} copyTargets={copyTargets} onCopied={() => {}} />
+              ) : showCourses ? (
+                <CourseCardGallery courses={courses} onOpen={(course) => course.courseId && openCourseView(course.courseId)} />
               ) : previewPrompt ? (
                 <PromptPreview
                   prompt={previewPrompt}
-                  handleEdit={handleEdit}
-                  handleDelete={handleDelete}
-                  courses={allCourses}
+                  handleEdit={panel.handleEdit}
+                  handleDelete={panel.handleDelete}
+                  courses={courses}
                   copyTargets={copyTargets}
-                  onCopied={handleCopied}
-                  onPublishedChange={handlePublishedChange}
-                  viewAsStudent={studentView && canViewAsStudent}
+                  onCopied={() => {}}
+                  onPublishedChange={panel.handlePublishedChange}
+                  viewAsStudent={panel.studentView && canViewAsStudent}
                 />
-              ) : previewCourse ? (
-                <CoursePreview course={previewCourse} refetchCourses={refetch} />
               ) : (
                 <Box sx={{ display: 'flex', justifyContent: 'center', height: '100%', color: 'text.secondary' }}>
                   <Typography>{t('settings:noPrompt')}</Typography>
                 </Box>
               )}
               {/* Preview action buttons */}
-              <Box sx={{ mb: 1, pt: 2, display: 'flex', justifyContent: isMobile ? 'space-between' : 'flex-end' }}>
-                {isMobile && (previewPrompt || previewCourse || showUniversityPrompts) && (
-                  <OutlineButtonBlue onClick={() => handleMobileBackToPromptList()}>
-                    <ArrowBackIcon />
-                    {t('prompt:backToPromptList')}
-                  </OutlineButtonBlue>
-                )}
-                {canViewAsStudent && (
+              <Box sx={{ mb: 1, pt: 2, display: 'flex', flexWrap: 'wrap', gap: 2, justifyContent: 'flex-end' }}>
+                {canViewAsStudent && showsPromptPreview && (
                   <FormControlLabel
-                    control={<Switch checked={studentView} onChange={(e) => setStudentView(e.target.checked)} data-testid="student-view-toggle" />}
+                    control={<Switch checked={panel.studentView} onChange={(e) => panel.setStudentView(e.target.checked)} data-testid="student-view-toggle" />}
                     label={t('prompt:viewAsStudent')}
                     sx={{ ml: 0, mr: 'auto', ...switchFocusIndicatorStyle }}
                   />
                 )}
-                {previewPrompt && (
+                {showsPromptPreview && previewPrompt && previewPromptCourse?.courseId && (
+                  <OutlineButtonBlue
+                    data-testid="open-course-view-from-prompt"
+                    onClick={() => openCourseView(previewPromptCourse.courseId as string, { previewPromptId: previewPrompt.id })}
+                  >
+                    {t('course:openCourseView')}
+                  </OutlineButtonBlue>
+                )}
+                {showsPromptPreview && previewPrompt && (
                   <BlueButton
-                    sx={{ mr: 1 }}
                     data-testid="change-to-prompt-button"
                     variant="contained"
                     onClick={() => {
                       if (!confirmClose()) return
-                      const course = allCourses?.find((c) => c.id === previewPrompt.chatInstanceId)
                       announceToScreenReader(t('accessibility:promptInUse', { prompt: previewPrompt.name }))
                       // A course prompt in its course's chat, others in the general chat
-                      selectPrompt(previewPrompt, { courseId: course ? course.courseId ?? undefined : 'general' })
+                      selectPrompt(previewPrompt, { courseId: previewPromptCourse ? previewPromptCourse.courseId ?? undefined : 'general' })
                     }}
                   >
                     {t('settings:choosePrompt')}
@@ -714,7 +370,7 @@ const PromptModalV2 = () => {
           <Box sx={{ display: 'flex', maxWidth: !isMobile ? '100%' : '90vw', flex: 1, overflow: 'hidden' }}>
             <Box sx={{ display: 'flex', flexDirection: 'column', width: '100%', flex: 1, minHeight: 0 }}>
               <Paper variant="outlined" sx={{ p: 3, borderRadius: '12px', overflow: 'auto', maxHeight: '100%' }}>
-                <PromptEditorV2 previewPrompt={previewPrompt} onDone={onDone} personal={isPersonal} courseId={courseId} />
+                <PromptEditorV2 previewPrompt={previewPrompt} onDone={panel.onDone} personal={panel.isPersonal} courseId={panel.editCourseId} />
               </Paper>
             </Box>
           </Box>
@@ -723,11 +379,11 @@ const PromptModalV2 = () => {
 
       {/* Delete prompt confirmation */}
       <ConfirmDialog
-        open={!!deleteConfirm}
+        open={!!panel.deleteConfirm}
         title={t('settings:confirmDeletePromptTitle')}
-        message={t('settings:confirmDeletePrompt', { name: deleteConfirm?.name })}
-        onConfirm={handleDeleteConfirm}
-        onCancel={() => setDeleteConfirm(null)}
+        message={t('settings:confirmDeletePrompt', { name: panel.deleteConfirm?.name })}
+        onConfirm={panel.handleDeleteConfirm}
+        onCancel={() => panel.setDeleteConfirm(null)}
       />
     </Box>
   )

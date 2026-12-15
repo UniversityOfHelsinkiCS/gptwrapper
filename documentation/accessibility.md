@@ -100,6 +100,8 @@ Where MUI's own focus styling gets in the way, use the helpers in `util/accessib
 
 - When an element that has focus disappears (a dialog closes, a row is deleted, a button is swapped for another), move focus somewhere sensible yourself. Otherwise it falls back to `<body>` and keyboard and screen reader users lose their place. Several such cases are still open in the accessibility statement.
 - To focus something after a navigation that may tear down the DOM (route change, page swap), call `requestFocusAfterNavigate(elementId)` before navigating and `consumePendingFocusTarget()` on the destination. The target id is kept in `sessionStorage` and the request stays pending while the target is behind an open modal. The prompt modal uses this to focus `#chat-input` after a prompt is selected.
+- Between the views of the courses and prompts modal (the course cards and a course view), pass the element to focus as `focusId` in the navigation state and call `useLocationStateFocus()` on the destination (`ChatV2/CourseView/locationState.ts`). Do not use `requestFocusAfterNavigate` there: the modal keeps its own pending request for the element that opened it, so that focus returns there when it closes. Over the statistics and course search pages the course view is a modal on the page's own route (`CourseViewModal` in `ChatV2/CourseView/CourseViewRoutes.tsx`), so the page stays as it was under it. The page's course links pass `focusId: 'course-view-title'` in the navigation state, and the page calls `consumePendingFocusTarget()` when its path changes, so that focus returns to the course link that opened the modal.
+- Cards that open something (the course cards, the university prompt gallery) use `OverlayCard`: one button covers the card and gets the theme's focus outline, and the card's border is highlighted on hover and focus.
 - The chat's "Go to latest response" button focuses the newest assistant message (`latestResponseRef` in `ChatV2.tsx`).
 - Use `autoFocus` only where focus is expected to land, such as the first field of a dialog the user just opened.
 
@@ -185,14 +187,15 @@ npm run test       # includes the vitest accessibility tests below
 `e2e/checks/axe-scan.spec.ts` runs axe ([`e2e/axe/axe.config.ts`](../e2e/axe/axe.config.ts): WCAG 2.0–2.2 A/AA plus best-practice tags and a few extra rules such as `target-size` and `label-content-name-mismatch`) on these states:
 
 - first load, global menu, and the settings, disclaimer, feedback and API key dialogs
-- prompt modal: course preview, my-prompt creator and editor, prompt preview, university prompt gallery
+- prompt modal: course cards, my-prompt creator and editor, prompt preview, university prompt gallery
+- course view: the course information and settings, and the students section as a teacher (with the course prompt list on the left), and the course information as a student
 - general chat with a prompt and a mocked response
 - conversation history: the list with its filter, groups and course chips, a conversation's menu (without the `region` rule, the menu is a portal outside landmarks), the rename and delete dialogs, the settings' delete-all confirmation, and a read-only conversation
 - source materials: list, collection creator, collection details
 
 Each `scan()` also runs a strict DOM pass that reports interactive elements with no accessible name, which axe skips when it considers them hidden. Scans soft-assert, so one run reports every failing state. The whole-run report is written to `gitignored/axe-findings.json`. Keep the project single-worker, otherwise the report only sees one worker's findings.
 
-Not scanned: admin views, embedded mode and dark mode. A green run is a no-regression signal, not proof. Extend the spec when you touch a view it does not cover. An open tooltip or popover during a scan is reported as content outside landmarks, so move the pointer away first (see the course preview scan).
+Not scanned: admin views, embedded mode and dark mode. A green run is a no-regression signal, not proof. Extend the spec when you touch a view it does not cover. An open tooltip or popover during a scan is reported as content outside landmarks, so move the pointer away first (see the course view scans).
 
 Unit tests:
 

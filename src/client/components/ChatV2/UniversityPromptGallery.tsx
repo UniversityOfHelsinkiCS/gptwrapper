@@ -1,4 +1,4 @@
-import { Box, Paper, ToggleButton, Typography } from '@mui/material'
+import { Box, ToggleButton, Typography } from '@mui/material'
 import AccountBalanceIcon from '@mui/icons-material/AccountBalance'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -9,6 +9,7 @@ import useUniversityPrompts, { groupLanguages, type UniversityPromptGroup } from
 import type { Prompt, PromptLanguage } from '../../types'
 import CopyPromptMenu from './CopyPromptMenu.tsx'
 import { announceToScreenReader } from '../common/accessibility/SnackbarAnnouncer.ts'
+import OverlayCard from '../common/OverlayCard'
 
 const isPromptLanguage = (language: string): language is PromptLanguage => language === 'fi' || language === 'en' || language === 'sv'
 
@@ -57,49 +58,17 @@ const UniversityPromptCard = ({
 
   return (
     <>
-      <Paper
-        variant="outlined"
-        sx={{
-          position: 'relative',
-          ml: 0.5,
-          p: 2,
-          borderRadius: '8px',
-          display: 'flex',
-          flexDirection: 'column',
-          backgroundColor: 'background.elevated',
-          transition: 'border-color 120ms ease, background-color 120ms ease',
-          '&:hover, &:focus-within': {
-            borderColor: 'primary.main',
-            backgroundColor: (theme) => alpha(theme.palette.primary.main, 0.04),
-          },
-        }}
+      <OverlayCard
+        label={
+          isTemplate
+            ? `${t('uniPrompts:categoryTemplate')} ${prompt.name} ${t('uniPrompts:copyTo')}`
+            : `${t('uniPrompts:categoryUniversity')} ${prompt.name} ${t('accessibility:chooseUniPrompt')}`
+        }
+        describedBy={prompt.userInstructions ? `uni-prompt-user-instructions-${group.id}` : undefined}
+        onActivate={activate}
+        testId={`uni-prompt-card-${prompt.name}`}
+        sx={{ ml: 0.5 }}
       >
-        <Box
-          component="button"
-          type="button"
-          aria-label={
-            isTemplate
-              ? `${t('uniPrompts:categoryTemplate')} ${prompt.name} ${t('uniPrompts:copyTo')}`
-              : `${t('uniPrompts:categoryUniversity')} ${prompt.name} ${t('accessibility:chooseUniPrompt')}`
-          }
-          aria-describedby={prompt.userInstructions ? `uni-prompt-user-instructions-${group.id}` : undefined}
-          onClick={(event) => activate(event.currentTarget)}
-          sx={{
-            position: 'absolute',
-            inset: 0,
-            width: '100%',
-            height: '100%',
-            m: 0,
-            p: 0,
-            border: 0,
-            borderRadius: 'inherit',
-            background: 'none',
-            cursor: 'pointer',
-            font: 'inherit',
-          }}
-          data-testid={`uni-prompt-card-${prompt.name}`}
-        />
-
         <Box sx={{ mb: 1.5, pointerEvents: 'none' }}>
           <Typography variant="subtitle2" component="span" sx={{ fontWeight: 600, wordBreak: 'break-word' }}>
             {prompt.name}
@@ -160,7 +129,7 @@ const UniversityPromptCard = ({
             ))}
           </Box>
         )}
-      </Paper>
+      </OverlayCard>
 
       {isTemplate && <CopyPromptMenu prompt={prompt} targets={copyTargets} anchorEl={copyAnchor} onClose={() => setCopyAnchor(null)} onCopied={onCopied} />}
     </>
