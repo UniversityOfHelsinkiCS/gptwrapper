@@ -272,9 +272,9 @@ const CourseStudents = ({ course, isAdmin }: { course: Course; isAdmin: boolean 
         titleId="students-header"
         badge={<CountBadge count={students.length} />}
         action={
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+          <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1.5, flexWrap: 'wrap' }}>
             {!addStudentOpen && (
-              <Box sx={{ width: 320, maxWidth: '100%' }}>
+              <Box sx={{ flex: '1 1 200px', minWidth: 0, maxWidth: 320 }}>
                 <TextField
                   id="students-search"
                   size="small"
@@ -311,7 +311,15 @@ const CourseStudents = ({ course, isAdmin }: { course: Course; isAdmin: boolean 
                 <Typography variant="body2" color="text.secondary">
                   {shownMessage}
                 </Typography>
-                <Link component="button" type="button" variant="body2" color="text.primary" fontWeight={600} onClick={clearSearch}>
+                <Link
+                  component="button"
+                  type="button"
+                  variant="body2"
+                  color="text.primary"
+                  fontWeight={600}
+                  onClick={clearSearch}
+                  aria-describedby="students-header"
+                >
                   {t('stats:clearSearch')}
                 </Link>
               </Box>

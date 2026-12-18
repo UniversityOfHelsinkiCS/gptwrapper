@@ -113,7 +113,8 @@ export const CourseActivityPeriodEditor = ({ course }: { course: Course }) => {
             {weeks === 1 ? t('course:durationOneWeek') : t('course:durationWeeks', { weeks })}
           </Typography>
         )}
-        <Box sx={{ display: 'flex', gap: 1, ml: 'auto' }}>
+
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, ml: 'auto', maxWidth: '100%', '& > *': { flexGrow: 1 } }}>
           <OutlineButtonBlack onClick={handleCancel} disabled={!hasUnsavedChanges}>
             {t('common:cancel')}
           </OutlineButtonBlack>

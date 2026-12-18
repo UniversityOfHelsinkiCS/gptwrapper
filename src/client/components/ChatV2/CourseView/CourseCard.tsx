@@ -48,7 +48,7 @@ const CourseCard = ({ title, icon, titleId, badge, action, description, children
           {title}
         </Typography>
         {badge}
-        {action && <Box sx={{ ml: 'auto' }}>{action}</Box>}
+        {action && <Box sx={{ ml: 'auto', maxWidth: '100%', minWidth: 0, flexGrow: 1, display: 'flex', justifyContent: 'flex-end' }}>{action}</Box>}
       </Box>
       {description && (
         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, whiteSpace: 'pre-line' }}>
