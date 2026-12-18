@@ -26,6 +26,8 @@ export const VECTORDB_USER = getEnv('VECTORDB_USER', 'postgres')
 export const VECTORDB_PASSWORD = getEnv('VECTORDB_PASSWORD', 'postgres')
 export const VECTORDB_DATABASE = getEnv('VECTORDB_DATABASE', 'postgres')
 export const VECTORDB_PORT = 5432
+// pgvector is down in prod (2026-12-18): no connection, no document search. Set to false and release once it is back.
+export const VECTORDB_DISABLED = true
 export const USE_DALAI_PROCESSING = getEnv('USE_DALAI_PROCESSING', 'false') === 'true'
 
 export const REDIS_HOST = getEnv('REDIS_HOST', 'redis')

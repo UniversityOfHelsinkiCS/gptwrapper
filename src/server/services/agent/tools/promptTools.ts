@@ -2,6 +2,7 @@ import type { PromptTool, ToolInfo } from '@shared/promptTools'
 import type { User } from '@shared/user'
 import type { RagIndex } from '../../../db/models'
 import { ApplicationError } from '../../../util/ApplicationError'
+import { VECTORDB_DISABLED } from '../../../util/config'
 import logger from '../../../util/logger'
 import { DOCUMENT_SEARCH } from './documentSearch'
 import { getToolModule, listToolModules } from './registry'
@@ -79,7 +80,7 @@ export const copyablePromptTools = (user: Pick<User, 'isAdmin'>, tools: PromptTo
  * registry is skipped, so removing a tool does not break the prompts that had it.
  */
 export const promptEnabledTools = (prompt: { tools?: PromptTool[] | null; ragIndex?: RagIndex | null }): EnabledTool[] => {
-  const fromRagIndex: EnabledTool[] = prompt.ragIndex ? [{ name: DOCUMENT_SEARCH, config: { ragIndex: prompt.ragIndex } }] : []
+  const fromRagIndex: EnabledTool[] = prompt.ragIndex && !VECTORDB_DISABLED ? [{ name: DOCUMENT_SEARCH, config: { ragIndex: prompt.ragIndex } }] : []
   const fromTools = (prompt.tools ?? []).filter((tool) => {
     if (getPromptToolModule(tool.name)) return true
     logger.warn('Skipping a prompt tool that is not in the registry', { tool: tool.name })

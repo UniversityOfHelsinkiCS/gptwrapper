@@ -60,7 +60,7 @@ class FTSearchRetriever extends BaseRetriever {
 
   async _getRelevantDocuments(query: string, _callbacks?: CallbackManagerForRetrieverRun): Promise<Document[]> {
     const queryText = toFTQueryText(this.mode, query)
-    if (!queryText) return []
+    if (!queryText || !vectorPool) return []
 
     try {
       const { rows } = await vectorPool.query(ftSearchSql(this.mode), [queryText, this.indexName, FT_SEARCH_LIMIT])
@@ -82,8 +82,11 @@ class VectorSearchRetriever extends BaseRetriever {
   }
 
   async _getRelevantDocuments(query: string, _callbacks?: CallbackManagerForRetrieverRun): Promise<Document[]> {
+    const retriever = getRetriever(this.indexName)
+    if (!retriever) return []
+
     try {
-      const docs = await getRetriever(this.indexName).invoke(query)
+      const docs = await retriever.invoke(query)
       return docs.map((doc) => new Document({ id: doc.id, pageContent: doc.pageContent, metadata: doc.metadata }))
     } catch (error) {
       logger.error('Vector search failed', { indexName: this.indexName, query, error })
