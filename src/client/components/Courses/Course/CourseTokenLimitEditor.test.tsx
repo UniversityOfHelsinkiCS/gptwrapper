@@ -36,7 +36,7 @@ const renderEditor = () => {
     </I18nextProvider>,
   )
   return {
-    input: screen.getByLabelText(en.course.tokenLimitLabel) as HTMLInputElement,
+    input: screen.getByRole('textbox', { name: en.course.tokenLimitTitle }) as HTMLInputElement,
     save: screen.getByRole('button', { name: en.common.save }) as HTMLButtonElement,
   }
 }
@@ -45,7 +45,7 @@ describe('CourseTokenLimitEditor', () => {
   test('shows the current limit and saves a new one', async () => {
     const { input, save } = renderEditor()
     expect(input.value).toBe(fi('200 000'))
-    expect(save.disabled).toBe(true)
+    expect(save.getAttribute('aria-disabled')).toBe('true')
 
     fireEvent.change(input, { target: { value: '5000000' } })
     expect(input.value).toBe(fi('5 000 000'))
@@ -74,7 +74,7 @@ describe('CourseTokenLimitEditor', () => {
     const { input, save } = renderEditor()
     fireEvent.change(input, { target: { value } })
 
-    expect(save.disabled).toBe(true)
+    expect(save.getAttribute('aria-disabled')).toBe('true')
     expect(screen.getByText(en.course.tokenLimitInvalid)).toBeTruthy()
   })
 

@@ -13,5 +13,5 @@ export const useBudgetBonusInput = (initial: number | null) => {
     setPercent(next)
   }
 
-  return { percent, value: percent === null ? '' : String(percent), parsed: BudgetBonusPercentSchema.safeParse(percent), handleChange }
+  return { percent, value: percent === null ? '' : String(percent), parsed: BudgetBonusPercentSchema.safeParse(percent), handleChange, setPercent }
 }

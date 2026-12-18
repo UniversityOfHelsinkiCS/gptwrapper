@@ -2,8 +2,6 @@ import CloseIcon from '@mui/icons-material/Close'
 import {
   Box,
   CircularProgress,
-  Dialog,
-  DialogContent,
   IconButton,
   InputAdornment,
   Link,
@@ -18,28 +16,32 @@ import {
   Switch,
   TextField,
   Typography,
-  useMediaQuery,
-  useTheme,
 } from '@mui/material'
 import debounce from 'lodash/debounce'
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link as RouterLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 
 import { getLanguageValue } from '@shared/utils'
-import useCourse from '../../../hooks/useCourse'
 import { useSaveDiscussionsMutation } from '../../../hooks/useCourseMutation'
-import CoursePreview from '../../ChatV2/CoursePreview'
+import { CourseViewModal, courseViewLinkId } from '../../ChatV2/CourseView/CourseViewRoutes'
+import { consumePendingFocusTarget } from '../../../util/accessibility'
 import useChatInstanceSearch, { CHAT_INSTANCE_SEARCH_DEFAULT_LIMIT, CHAT_INSTANCE_SEARCH_MIN_LENGTH } from './useChatInstanceSearch'
+
+const SEARCH_PATH = '/admin/chatinstancesearch'
+/** A course's view opens as a modal over the search, which stays as it was */
+/** Moves focus to the course view's title when it opens */
+const COURSE_VIEW_STATE = { focusId: 'course-view-title' }
+const courseViewPath = (courseId: string) => `${SEARCH_PATH}/course/${courseId}`
 
 const ChatInstanceSearch = () => {
   const { t, i18n } = useTranslation()
   const { language } = i18n
-  const theme = useTheme()
-  const isMobile = useMediaQuery(theme.breakpoints.down('sm'))
 
+  const location = useLocation()
+  const navigate = useNavigate()
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
-  const [previewCourseId, setPreviewCourseId] = useState<string | undefined>(undefined)
   const [page, setPage] = useState(0)
   const [rowsPerPage, setRowsPerPage] = useState(CHAT_INSTANCE_SEARCH_DEFAULT_LIMIT)
 
@@ -65,8 +67,13 @@ const ChatInstanceSearch = () => {
     count,
     isFetching,
   } = useChatInstanceSearch({ search: debouncedSearch, language, limit: rowsPerPage, offset: page * rowsPerPage })
-  const { data: previewCourse } = useCourse(previewCourseId)
-  const previewTitleId = useId()
+
+  const openCourseView = (courseId: string) => navigate(courseViewPath(courseId), { state: COURSE_VIEW_STATE })
+
+  // The course view modal closed: focus returns to the course's link that opened it
+  useEffect(() => {
+    consumePendingFocusTarget()
+  }, [location.pathname])
   const saveDiscussionsMutation = useSaveDiscussionsMutation()
 
   const hasQuery = debouncedSearch.length >= CHAT_INSTANCE_SEARCH_MIN_LENGTH
@@ -128,19 +135,17 @@ const ChatInstanceSearch = () => {
             </TableHead>
             <TableBody>
               {chatInstances.map((chatInstance) => (
-                <TableRow key={chatInstance.id} onClick={() => setPreviewCourseId(chatInstance.id)} sx={{ cursor: 'pointer' }} hover>
+                <TableRow key={chatInstance.id} onClick={() => openCourseView(chatInstance.id)} sx={{ cursor: 'pointer' }} hover>
                   <TableCell align="left">
                     <Typography>{chatInstance.codes.join(', ')}</Typography>
                   </TableCell>
                   <TableCell align="left">
                     <Link
-                      component="button"
-                      aria-haspopup="dialog"
-                      type="button"
-                      onClick={(event) => {
-                        event.stopPropagation()
-                        setPreviewCourseId(chatInstance.id)
-                      }}
+                      component={RouterLink}
+                      id={courseViewLinkId(chatInstance.id)}
+                      to={courseViewPath(chatInstance.id)}
+                      state={COURSE_VIEW_STATE}
+                      onClick={(event) => event.stopPropagation()}
                       sx={{ textAlign: 'left' }}
                     >
                       <Typography component="span">{getLanguageValue(chatInstance.name, language)}</Typography>
@@ -180,22 +185,9 @@ const ChatInstanceSearch = () => {
           />
         </TableContainer>
       )}
-
-      <Dialog
-        open={Boolean(previewCourseId)}
-        onClose={() => setPreviewCourseId(undefined)}
-        aria-labelledby={previewTitleId}
-        fullWidth
-        maxWidth="lg"
-        fullScreen={isMobile}
-      >
-        <Box sx={{ display: 'flex', justifyContent: 'flex-end', p: 1 }}>
-          <IconButton onClick={() => setPreviewCourseId(undefined)} aria-label={t('common:close')}>
-            <CloseIcon />
-          </IconButton>
-        </Box>
-        <DialogContent sx={{ pt: 0 }}>{previewCourse && <CoursePreview course={previewCourse} titleId={previewTitleId} />}</DialogContent>
-      </Dialog>
+      <Routes>
+        <Route path="course/:viewCourseId/*" element={<CourseViewModal root={SEARCH_PATH} />} />
+      </Routes>
     </Box>
   )
 }

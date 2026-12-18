@@ -10,10 +10,12 @@ vi.mock('../../../hooks/useCourseMutation', () => ({
   useEditCourseMutation: () => mutation,
 }))
 vi.mock('../../common/Snackbar', () => ({ enqueueSnackbar: vi.fn() }))
+vi.mock('../../common/accessibility/SnackbarAnnouncer', () => ({ announceToScreenReader: vi.fn(), forgetScreenReaderMessage: vi.fn() }))
 
 import en from '../../../locales/en.json'
 import { CourseBudgetBonusEditor } from './CourseBudgetBonusEditor'
 import { enqueueSnackbar } from '../../common/Snackbar'
+import { announceToScreenReader, forgetScreenReaderMessage } from '../../common/accessibility/SnackbarAnnouncer'
 
 const i18n = i18next.createInstance()
 
@@ -23,14 +25,17 @@ beforeAll(async () => {
 beforeEach(() => vi.clearAllMocks())
 afterEach(cleanup)
 
+const editor = (budgetBonusPercent: number | null) => (
+  <I18nextProvider i18n={i18n}>
+    <CourseBudgetBonusEditor course={{ courseId: 'cur-1', budgetBonusPercent } as any} />
+  </I18nextProvider>
+)
+
 const renderEditor = (budgetBonusPercent: number | null) => {
-  render(
-    <I18nextProvider i18n={i18n}>
-      <CourseBudgetBonusEditor course={{ courseId: 'cur-1', budgetBonusPercent } as any} />
-    </I18nextProvider>,
-  )
+  const { rerender } = render(editor(budgetBonusPercent))
   return {
-    input: screen.getByLabelText('Bonus to the weekly budget (max 300%)') as HTMLInputElement,
+    rerender,
+    input: screen.getByRole('textbox', { name: en.course.budgetBonusTitle }) as HTMLInputElement,
     save: screen.getByRole('button', { name: en.common.save }) as HTMLButtonElement,
   }
 }
@@ -46,7 +51,7 @@ describe('CourseBudgetBonusEditor', () => {
   test('sets a bonus on a course without one', async () => {
     const { input, save } = renderEditor(null)
     expect(input.value).toBe('')
-    expect(save.disabled).toBe(true)
+    expect(save.getAttribute('aria-disabled')).toBe('true')
 
     fireEvent.change(input, { target: { value: '100' } })
     fireEvent.click(save)
@@ -69,7 +74,7 @@ describe('CourseBudgetBonusEditor', () => {
     const { input, save } = renderEditor(50)
 
     fireEvent.change(input, { target: { value: '' } })
-    expect(save.disabled).toBe(false)
+    expect(save.getAttribute('aria-disabled')).toBeNull()
     fireEvent.click(save)
 
     expect(mutateAsync).toHaveBeenCalledWith({ budgetBonusPercent: null })
@@ -85,6 +90,34 @@ describe('CourseBudgetBonusEditor', () => {
     fireEvent.change(input, { target: { value: typed } })
 
     expect(input.value).toBe(shown)
+  })
+
+  test('a preset fills in the field, and the current bonus is told', () => {
+    const { input, save } = renderEditor(50)
+    expect(screen.getByText(/Current bonus: \+50 %/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: '+50 %' }).getAttribute('aria-pressed')).toBe('true')
+
+    fireEvent.click(screen.getByRole('button', { name: '+200 %' }))
+    expect(input.value).toBe('200')
+    // Screen reader users are told that the choice still has to be saved
+    expect(announceToScreenReader).toHaveBeenLastCalledWith('+200 % chosen in the field. Save the change with the Save button.')
+    fireEvent.click(screen.getByRole('button', { name: '+50 %' }))
+    expect(announceToScreenReader).toHaveBeenLastCalledWith('+50 % is already saved.')
+    fireEvent.click(screen.getByRole('button', { name: en.course.noBonus }))
+    expect(input.value).toBe('')
+    expect(save.getAttribute('aria-disabled')).toBeNull()
+  })
+
+  test('focus goes to the title after saving, and the reminder to save is not repeated', async () => {
+    const { save, rerender } = renderEditor(null)
+    fireEvent.click(screen.getByRole('button', { name: '+100 %' }))
+    save.focus()
+    fireEvent.click(save)
+    await vi.waitFor(() => expect(enqueueSnackbar).toHaveBeenCalled())
+    rerender(editor(100))
+
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: en.course.budgetBonusTitle }))
+    expect(forgetScreenReaderMessage).toHaveBeenCalledWith('+100 % chosen in the field. Save the change with the Save button.')
   })
 
   test('ignores input over the maximum', () => {
@@ -103,5 +136,32 @@ describe('CourseBudgetBonusEditor', () => {
     fireEvent.click(save)
 
     await vi.waitFor(() => expect(screen.getByText('Forbidden')).toBeTruthy())
+  })
+
+  test('a save button that cannot be used keeps focus and does not save', () => {
+    const { save } = renderEditor(100)
+    save.focus()
+    fireEvent.click(save)
+
+    expect(save.disabled).toBe(false)
+    expect(document.activeElement).toBe(save)
+    expect(mutateAsync).not.toHaveBeenCalled()
+  })
+
+  test('moves focus to the title after saving, and keeps it there when the saved bonus comes back from the server', async () => {
+    const { input, save, rerender } = renderEditor(null)
+    fireEvent.change(input, { target: { value: '200' } })
+    save.focus()
+    fireEvent.click(save)
+    await vi.waitFor(() => expect(enqueueSnackbar).toHaveBeenCalled())
+    const title = screen.getByRole('heading', { name: en.course.budgetBonusTitle })
+    expect(document.activeElement).toBe(title)
+
+    rerender(editor(200))
+
+    expect(document.activeElement).toBe(title)
+    expect(screen.getByText(/Current bonus: \+200 %/)).toBeTruthy()
+    expect(input.value).toBe('200')
+    expect(save.getAttribute('aria-disabled')).toBe('true')
   })
 })

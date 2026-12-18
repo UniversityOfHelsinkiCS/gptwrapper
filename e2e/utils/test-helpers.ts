@@ -86,3 +86,35 @@ export const seedConversations = async (page: Page, conversations: SeededConvers
 
 /** A conversation id for seeding, `n` < 4096. */
 export const seededConversationId = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, '0')}`
+
+/** Expands the course view's prompt list, which opens collapsed when the course has many prompts */
+export const expandCoursePrompts = async (page: Page) => {
+  const toggle = page.getByTestId('course-prompts-toggle')
+  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+}
+
+/**
+ * Opens a course's view from the sidebar's courses and prompts button: directly when a prompt of the course is in use,
+ * otherwise through the course cards. `chatInstanceId` is the course's internal id.
+ */
+export const openCourseView = async (page: Page, chatInstanceId = 'test-course') => {
+  await page.getByTestId('choose-prompt-button').click()
+  const courseView = page.getByTestId('course-view-back')
+  await expect(courseView.or(page.getByTestId('courses-open'))).toBeVisible()
+  if (!(await courseView.isVisible())) {
+    await page.getByTestId('courses-open').click()
+    await page.getByTestId(`course-card-${chatInstanceId}`).click()
+  }
+  await expect(courseView).toBeVisible()
+  await expandCoursePrompts(page)
+}
+
+/** Opens a course's view from the course cards of the courses and prompts modal. `chatInstanceId` is the course's internal id. */
+export const openCourseFromModal = async (page: Page, chatInstanceId: string) => {
+  await page.getByTestId('choose-prompt-button').click()
+  await page.getByTestId('courses-open').click()
+  await page.getByTestId(`course-card-${chatInstanceId}`).click()
+  await expect(page.getByTestId('course-view-back')).toBeVisible()
+  await expandCoursePrompts(page)
+}

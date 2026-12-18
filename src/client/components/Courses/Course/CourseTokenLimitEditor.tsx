@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Box, Button, TextField, Typography } from '@mui/material'
+import { useEffect, useState } from 'react'
+import { Box, TextField, Typography } from '@mui/material'
 import { useTranslation } from 'react-i18next'
 
 import { DEFAULT_TOKEN_LIMIT } from '@config'
@@ -8,7 +8,11 @@ import type { Course } from '../../../types'
 import { useEditCourseMutation } from '../../../hooks/useCourseMutation'
 import { enqueueSnackbar } from '../../common/Snackbar'
 import { FormError, useFormError } from '../../common/accessibility/FormError'
-import { AdminBox } from './AdminBox'
+import { AdminSettingRow, SettingSaveButton, settingDescriptionId, settingTitleId } from './AdminSettingRow'
+
+const ID = 'token-limit'
+const STATUS_ID = 'token-limit-status'
+const INPUT_ID = 'course-token-limit-input'
 
 const formatLimit = new Intl.NumberFormat('fi').format
 const digitsOf = (value: string) => value.replace(/\D/g, '')
@@ -30,6 +34,9 @@ export const CourseTokenLimitEditor = ({ course }: { course: Course }) => {
   const parsed = TokenLimitSchema.safeParse(limit)
   const invalid = !parsed.success
   const unchanged = limit === course.usageLimit
+  const blocked = invalid || unchanged || mutation.isPending
+
+  useEffect(() => setLimit(course.usageLimit), [course.usageLimit])
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const input = event.target
@@ -47,44 +54,45 @@ export const CourseTokenLimitEditor = ({ course }: { course: Course }) => {
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
+    if (blocked || !parsed.success) return
     setError(null)
-    if (!parsed.success) return
     try {
       await mutation.mutateAsync({ usageLimit: parsed.data })
       enqueueSnackbar(t('course:tokenLimitSaved', { limit: formatLimit(parsed.data) }), { variant: 'success' })
+      document.getElementById(INPUT_ID)?.focus()
     } catch (err: any) {
       setError(err.message || t('error:unexpected'))
     }
   }
 
   return (
-    <AdminBox
-      component="form"
-      onSubmit={handleSubmit}
-      header={
-        <Typography variant="body2" fontWeight="bold">
-          {t('course:tokenLimitTitle')}
+    <AdminSettingRow id={ID} title={t('course:tokenLimitTitle')} description={t('course:tokenLimitHelp', { default: formatLimit(DEFAULT_TOKEN_LIMIT) })}>
+      <Box component="form" onSubmit={handleSubmit} sx={{ width: '100%' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <TextField
+            size="small"
+            value={limit === undefined ? '' : formatLimit(limit)}
+            onChange={handleChange}
+            id={INPUT_ID}
+            error={invalid}
+            slotProps={{
+              htmlInput: {
+                inputMode: 'numeric',
+                'aria-labelledby': settingTitleId(ID),
+                'aria-describedby': `${settingDescriptionId(ID)} ${STATUS_ID}`,
+                'aria-invalid': invalid,
+                'data-testid': 'course-token-limit-input',
+              },
+            }}
+            sx={{ flex: 1 }}
+          />
+          <SettingSaveButton blocked={blocked} testId="course-token-limit-save" />
+        </Box>
+        <Typography id={STATUS_ID} variant="caption" component="p" color={invalid ? 'error' : 'text.secondary'} sx={{ mt: 1 }}>
+          {invalid ? t('course:tokenLimitInvalid') : t('course:tokenLimitLabel')}
         </Typography>
-      }
-    >
-      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, flexWrap: 'wrap' }}>
-        <TextField
-          size="small"
-          label={t('course:tokenLimitLabel')}
-          value={limit === undefined ? '' : formatLimit(limit)}
-          onChange={handleChange}
-          error={invalid}
-          helperText={t(invalid ? 'course:tokenLimitInvalid' : 'course:tokenLimitHelp', {
-            default: formatLimit(DEFAULT_TOKEN_LIMIT),
-          })}
-          slotProps={{ htmlInput: { inputMode: 'numeric', 'data-testid': 'course-token-limit-input' } }}
-          sx={{ flex: '1 1 220px' }}
-        />
-        <Button type="submit" variant="outlined" disabled={invalid || unchanged || mutation.isPending} data-testid="course-token-limit-save">
-          {t('common:save')}
-        </Button>
+        <FormError error={error} />
       </Box>
-      <FormError error={error} />
-    </AdminBox>
+    </AdminSettingRow>
   )
 }

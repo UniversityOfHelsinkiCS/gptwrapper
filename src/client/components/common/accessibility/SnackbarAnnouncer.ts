@@ -214,6 +214,14 @@ export const announceToScreenReader = (message: string, { assertive = false } = 
   scheduleAnnouncement()
 }
 
+/*
+ Leaves a message given to announceToScreenReader out of the coming announcements, which otherwise repeat it for
+ MESSAGE_LIFETIME. For a message that no longer holds, e.g. a reminder to save once the change has been saved.
+*/
+export const forgetScreenReaderMessage = (message: string) => {
+  screenReaderMessages = screenReaderMessages.filter((screenReaderMessage) => screenReaderMessage.message !== message)
+}
+
 // Called when the snackbar starts closing, so that the count does not include snackbars animating out
 export const forgetSnackbar = (key?: SnackbarKey) => {
   if (key === undefined) visibleSnackbars.clear()

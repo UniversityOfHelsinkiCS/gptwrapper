@@ -10,6 +10,7 @@ import {
   seedConversations,
   seededConversationId,
   sendChatMessage,
+  openCourseFromModal,
   useMockModel,
 } from './utils/test-helpers'
 import { adminTest, studentTest, teacherTest } from './fixtures'
@@ -278,7 +279,7 @@ teacherTest("picking a course's prompt from the general chat opens a new convers
   await expect(page).toHaveURL(conversationUrl)
 
   // A prompt made for the course in the general chat's dialog is not picked there
-  await page.getByTestId('choose-prompt-button').click()
+  await openCourseFromModal(page, 'test-course')
   await page.getByTestId('create-course-prompt-test-course-course-id-button').click()
   await page.getByTestId('prompt-name-input').fill(promptName)
   await page.getByTestId('system-message-input').fill(promptName)

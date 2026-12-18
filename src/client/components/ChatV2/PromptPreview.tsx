@@ -87,7 +87,8 @@ const PromptPreview = ({
   const navigate = useNavigate()
   const { courseId: routeCourseId } = useParams()
   const [copyAnchor, setCopyAnchor] = useState<HTMLElement | null>(null)
-  const courseId = courses.find((course) => course.id === prompt?.chatInstanceId)?.courseId ?? 'general'
+  const promptCourse = courses.find((course) => course.id === prompt?.chatInstanceId)
+  const courseId = promptCourse?.courseId ?? 'general'
   const { data: chatInstance } = useCourse(courseId)
 
   const rag = prompt.ragIndex

@@ -5,7 +5,15 @@ import { expect, type Page } from '@playwright/test'
 import { makeTextPdf } from '../../src/test/pdfFixtures'
 import { studentTest as test, teacherTest, adminTest } from '../fixtures'
 import { scan, writeAxeReport } from '../axe/axe_utils'
-import { acceptDisclaimer, closeSendPreference, seedConversations, seededConversationId, sendChatMessage, useMockModel } from '../utils/test-helpers'
+import {
+  acceptDisclaimer,
+  closeSendPreference,
+  openCourseView,
+  seedConversations,
+  seededConversationId,
+  sendChatMessage,
+  useMockModel,
+} from '../utils/test-helpers'
 
 test.describe('axe wcag scan for global menu', () => {
   test.afterAll(writeAxeReport)
@@ -79,17 +87,39 @@ test.describe('axe wcag scan for prompt modal', () => {
     await scan(page, testInfo.title)
   })
 
-  teacherTest('scan course preview', async ({ page }, testInfo) => {
+  teacherTest('scan course cards', async ({ page }, testInfo) => {
     await page.goto('/test-course-course-id')
     await acceptDisclaimer(page)
     await page.getByTestId('choose-prompt-button').click()
     await expect(page.getByRole('dialog')).toBeVisible()
 
-    await page.getByTestId('show-course-info-test-course-button').click()
-    await expect(page.getByTestId('course-status-chip')).toBeVisible()
-    // the click leaves the pointer on the course row; move it away so that its hover tooltip is not part of the scan
+    await page.getByTestId('courses-open').click()
+    await expect(page.getByTestId('course-card-test-course')).toBeVisible()
     await page.mouse.move(0, 0)
     await expect(page.getByRole('tooltip')).toHaveCount(0)
+    await scan(page, testInfo.title)
+  })
+
+  for (const tab of ['settings', 'students'] as const) {
+    teacherTest(`scan course view ${tab} section`, async ({ page }, testInfo) => {
+      await page.goto('/test-course-course-id')
+      await acceptDisclaimer(page)
+      await openCourseView(page)
+
+      await page.getByTestId(`course-view-nav-${tab}`).click()
+      await expect(page.getByTestId('course-status-chip')).toBeVisible()
+      // the click leaves the pointer on the section button; move it away so that no hover tooltip is part of the scan
+      await page.mouse.move(0, 0)
+      await expect(page.getByRole('tooltip')).toHaveCount(0)
+      await scan(page, testInfo.title)
+    })
+  }
+
+  test('scan course view as a student', async ({ page }, testInfo) => {
+    await page.goto('/test-course-course-id')
+    await acceptDisclaimer(page)
+    await openCourseView(page)
+    await page.mouse.move(0, 0)
     await scan(page, testInfo.title)
   })
 
@@ -426,7 +456,7 @@ teacherTest.describe('axe wcag scan for chat with tool parts', () => {
     await page.goto('/test-course-course-id')
     await useMockModel(page)
 
-    await page.getByTestId('choose-prompt-button').click()
+    await openCourseView(page)
     await page.getByTestId('create-course-prompt-test-course-course-id-button').click()
     await page.getByTestId('prompt-name-input').fill(promptName)
     await page.getByTestId('system-message-input').fill('axe rag prompt')
@@ -533,8 +563,7 @@ teacherTest.describe('axe wcag scan for prompt modal previews', () => {
 
     await page.goto('/test-course-course-id')
     await acceptDisclaimer(page)
-    await page.getByTestId('choose-prompt-button').click()
-    await expect(page.getByRole('dialog')).toBeVisible()
+    await openCourseView(page)
 
     await page.getByTestId('create-course-prompt-test-course-course-id-button').click()
     await page.getByTestId('prompt-name-input').fill(promptName)

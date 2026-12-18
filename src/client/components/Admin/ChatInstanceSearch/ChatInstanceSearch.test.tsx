@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 
 const mutate = vi.fn()
@@ -10,11 +11,13 @@ vi.mock('./useChatInstanceSearch', () => ({
   CHAT_INSTANCE_SEARCH_DEFAULT_LIMIT: 25,
   CHAT_INSTANCE_SEARCH_MIN_LENGTH: 3,
 }))
-vi.mock('../../../hooks/useCourse', () => ({ default: () => ({ data: undefined }) }))
 vi.mock('../../../hooks/useCourseMutation', () => ({
   useSaveDiscussionsMutation: () => ({ mutate, isPending: false, variables: undefined }),
 }))
-vi.mock('../../ChatV2/CoursePreview', () => ({ default: () => null }))
+vi.mock('../../ChatV2/CourseView/CourseViewRoutes', () => ({
+  CourseViewModal: ({ root }: { root: string }) => <div data-testid="course-view-modal">{root}</div>,
+  courseViewLinkId: (courseId: string) => `course-view-link-${courseId}`,
+}))
 vi.mock('lodash/debounce', () => ({ default: (fn: any) => Object.assign(fn, { cancel: () => {} }) }))
 
 import en from '../../../locales/en.json'
@@ -43,9 +46,13 @@ const results = [
 
 const renderWithResults = async () => {
   render(
-    <I18nextProvider i18n={i18n}>
-      <ChatInstanceSearch />
-    </I18nextProvider>,
+    <MemoryRouter initialEntries={['/admin/chatinstancesearch']}>
+      <I18nextProvider i18n={i18n}>
+        <Routes>
+          <Route path="/admin/chatinstancesearch/*" element={<ChatInstanceSearch />} />
+        </Routes>
+      </I18nextProvider>
+    </MemoryRouter>,
   )
   fireEvent.change(screen.getByRole('textbox'), { target: { value: 'intro' } })
   return screen.findByRole('switch', { name: `${en.course.isReseachCourse}: Intro` })
@@ -85,13 +92,25 @@ describe('ChatInstanceSearch research course toggle', () => {
     expect(mutate).not.toHaveBeenCalled()
   })
 
-  test('toggling does not open the course preview', async () => {
+  test('a course opens in its course view as a modal over the search, which stays', async () => {
+    await renderWithResults()
+
+    const link = screen.getByRole('link', { name: 'Intro' })
+    expect(link.getAttribute('href')).toBe('/admin/chatinstancesearch/course/cur-1')
+    fireEvent.click(link)
+
+    // Closing the modal goes back to the search
+    expect(screen.getByTestId('course-view-modal').textContent).toBe('/admin/chatinstancesearch')
+    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('intro')
+  })
+
+  test('toggling does not open the course view', async () => {
     const confirm = vi.fn(() => false)
     vi.stubGlobal('confirm', confirm)
     const introSwitch = await renderWithResults()
 
     fireEvent.click(introSwitch)
 
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByTestId('course-view-modal')).toBeNull()
   })
 })

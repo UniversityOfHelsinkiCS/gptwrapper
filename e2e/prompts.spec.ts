@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect } from '@playwright/test'
 import { adminTest, teacherTest as test } from './fixtures'
-import { acceptDisclaimer, closeSendPreference, closeSnackbars, sendChatMessage, useMockModel } from './utils/test-helpers'
+import { acceptDisclaimer, closeSendPreference, closeSnackbars, expandCoursePrompts, openCourseView, sendChatMessage, useMockModel } from './utils/test-helpers'
 
 test.describe('Prompts', () => {
   test.beforeEach(async ({ page }) => {
@@ -66,7 +66,7 @@ test.describe('Prompts', () => {
 
     const newPromptName = `testausprompti-${test.info().workerIndex}`
 
-    await page.getByTestId('choose-prompt-button').click()
+    await openCourseView(page)
     await page.getByTestId('create-course-prompt-test-course-course-id-button').click()
     await page.getByTestId('prompt-name-input').fill(newPromptName)
     await page.getByTestId('system-message-input').fill('mocktest kurssitesti onnistui')
@@ -88,7 +88,7 @@ test.describe('Prompts', () => {
     await expect(page.getByTestId('assistant-message')).toContainText('mocktest kurssitesti onnistui')
 
     // Back to course page, delete the prompt
-    await page.goto('/test-course-course-id/prompts')
+    await page.goto('/test-course-course-id/course/test-course-course-id/prompts')
 
     await page.getByTestId(`prompt-row-${newPromptName}`).click()
     await page.getByTestId(`delete-prompt-${newPromptName}`).click()
@@ -111,7 +111,7 @@ test.describe('Prompts', () => {
   test('Copying a prompt to a course and to own prompts', async ({ page }) => {
     const newPromptName = `kopiointiprompti-${test.info().workerIndex}`
 
-    await page.goto('/test-course-course-id/prompts')
+    await page.goto('/test-course-course-id/course/test-course-course-id/prompts')
 
     await page.getByTestId('create-course-prompt-test-course-course-id-button').click()
     await page.getByTestId('prompt-name-input').fill(newPromptName)
@@ -130,19 +130,24 @@ test.describe('Prompts', () => {
     await page.getByTestId('copy-prompt-button').click()
     await page.getByTestId('copy-target-personal').click()
 
+    // Own prompts are listed outside the course view
+    await page.getByTestId('course-view-back').click()
     await page.getByTestId('my-prompts-open').click()
-    await expect(page.getByTestId(`prompt-row-${newPromptName}`)).toHaveCount(2)
+    await expect(page.getByTestId(`prompt-row-${newPromptName}`)).toHaveCount(1)
 
     await closeSnackbars(page)
 
     // The copy is independent: editing it leaves the original alone.
-    // My prompts renders above the courses, so the personal copy is the first row.
-    await page.getByTestId(`prompt-row-${newPromptName}`).first().click()
+    await page.getByTestId(`prompt-row-${newPromptName}`).click()
     await page.getByTestId(`edit-prompt-${newPromptName}`).click()
     await page.getByTestId('system-message-input').fill('mocktest kopio muokattu')
     await page.getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByText('mocktest kopio muokattu')).toBeVisible()
 
-    await page.getByTestId(`prompt-row-${newPromptName}`).last().click()
+    await page.getByTestId('courses-open').click()
+    await page.getByTestId('course-card-test-course').click()
+    await expandCoursePrompts(page)
+    await page.getByTestId(`prompt-row-${newPromptName}`).click()
     await expect(page.getByTestId(`prompt-preview-title-for-${newPromptName}`)).toBeVisible()
     await expect(page.getByText('mocktest kopiointi onnistui')).toBeVisible()
   })
@@ -154,7 +159,7 @@ test.describe('Prompts', () => {
 
     const newPromptName = `testausprompti-${test.info().workerIndex}-rag`
 
-    await page.getByTestId('choose-prompt-button').click()
+    await openCourseView(page)
     await page.getByTestId('create-course-prompt-test-course-course-id-button').click()
 
     await page.getByTestId('prompt-name-input').fill(newPromptName)
@@ -196,7 +201,7 @@ test.describe('Prompts', () => {
       await useMockModel(page)
 
       const promptName = `testausprompti-${test.info().workerIndex}-rag-viewer`
-      await page.getByTestId('choose-prompt-button').click()
+      await openCourseView(page)
       await page.getByTestId('create-course-prompt-test-course-course-id-button').click()
       await page.getByTestId('prompt-name-input').fill(promptName)
       await page.getByTestId('system-message-input').fill('what ever')

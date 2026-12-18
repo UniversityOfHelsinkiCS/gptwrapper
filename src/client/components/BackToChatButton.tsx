@@ -25,7 +25,9 @@ const trackBackButtonBottom = (node: HTMLElement | null) => {
   }
 }
 
-export const isManagementPage = (pathname: string) => pathname.includes('course-creator') || pathname.includes('admin') || pathname.includes('statistics')
+const MANAGEMENT_ROUTES = ['admin', 'course-creator', 'statistics']
+
+export const isManagementPage = (pathname: string) => MANAGEMENT_ROUTES.includes(pathname.split('/')[1])
 
 export default function BackToChatButton() {
   const { t } = useTranslation()

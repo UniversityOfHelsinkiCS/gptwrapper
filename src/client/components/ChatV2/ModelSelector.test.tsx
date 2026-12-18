@@ -203,9 +203,9 @@ describe('ModelSelector price indicator', () => {
     const { menu, toggle } = openSelector()
     fireEvent.click(toggle)
 
-    expect(within(menu).getByTestId('gpt-6-luna-option').getAttribute('aria-label')).toMatch(/, Cost about the same as GPT-6 Luna$/)
+    expect(within(menu).getByTestId('gpt-6-luna-option').getAttribute('aria-label')).toMatch(/, Uses up your usage limit about as fast as GPT-6 Luna$/)
     expect(within(getSideMenu()).getByTestId('gpt-5.1-option').getAttribute('aria-label')).toBe(
-      'GPT-5.1, Basic model — suitable for simple tasks, Cost about 17 times GPT-6 Luna',
+      'GPT-5.1, Basic model — suitable for simple tasks, Uses up your usage limit about 17 times as fast as GPT-6 Luna',
     )
   })
 

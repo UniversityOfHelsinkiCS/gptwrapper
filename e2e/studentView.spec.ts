@@ -3,7 +3,7 @@ import { teacherTest as test } from './fixtures'
 import { acceptDisclaimer } from './utils/test-helpers'
 
 /**
- * User story: as a teacher previewing a course prompt in the prompt modal, I can toggle
+ * User story: as a teacher previewing a course prompt in the course view, I can toggle
  * "view as student" to see the preview exactly as an enrolled student would.
  */
 
@@ -19,7 +19,7 @@ test.describe('Prompt preview student view', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/test-course-course-id')
     await acceptDisclaimer(page)
-    await page.goto('/test-course-course-id/prompts')
+    await page.goto('/test-course-course-id/course/test-course-course-id/prompts')
   })
 
   test('shows a hidden course prompt as a student sees it', async ({ page }) => {
@@ -84,6 +84,8 @@ test.describe('Prompt preview student view', () => {
 
   test('is not offered for personal prompts', async ({ page }) => {
     const promptName = `oma-${test.info().workerIndex}`
+
+    await page.getByTestId('course-view-back').click()
 
     await page.getByTestId('create-personal-prompt-button').click()
     await page.getByTestId('prompt-name-input').fill(promptName)

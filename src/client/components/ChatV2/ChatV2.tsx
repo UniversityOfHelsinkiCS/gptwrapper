@@ -47,6 +47,7 @@ import { ResetConfirmModal } from './ResetConfirmModal'
 import SideBar from './SideBar'
 import TemplateModal from './TemplateModal'
 import PromptModalV2 from './PromptModalV2'
+import { CourseViewRoutes } from './CourseView/CourseViewRoutes'
 import RagModal from '../Rag/RagModal'
 import HYLoadingSpinner from './general/HYLoadingSpinner'
 import { SidebarOpenIcon } from './general/SidebarIcons'
@@ -1500,6 +1501,10 @@ const ChatV2Content = () => {
       >
         <Routes>
           <Route
+            path="course"
+            element={<Navigate to={courseId && courseId !== 'general' ? `/${courseId}/course/${courseId}` : `/${courseId}/prompts`} replace />}
+          />
+          <Route
             element={
               <TemplateModal root={`/${courseId}`} open>
                 <Outlet />
@@ -1507,6 +1512,7 @@ const ChatV2Content = () => {
             }
           >
             <Route path={`prompts`} element={<PromptModalV2 />} />
+            <Route path="course/:viewCourseId/*" element={<CourseViewRoutes />} />
             <Route path={`userrags`} element={<RagModal />} />
           </Route>
         </Routes>

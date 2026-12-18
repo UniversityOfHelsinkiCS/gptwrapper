@@ -89,7 +89,7 @@ export function Component() {
         <Route path="/course-participants/:courseId" element={<CourseParticipants />} />
         {user.iamGroups.includes('grp-toska') && <Route path="/updater" element={<Updater />} />}
         <Route path="/usersearch" element={<UserSearch />} />
-        <Route path="/chatinstancesearch" element={<ChatInstanceSearch />} />
+        <Route path="/chatinstancesearch/*" element={<ChatInstanceSearch />} />
         <Route path="/feedbacks" element={<Feedbacks />} />
         <Route path="/apiusers" element={<ApiUsers />} />
         <Route path="/azure-pricing" element={<AzurePricing />} />

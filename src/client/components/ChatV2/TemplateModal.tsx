@@ -4,33 +4,32 @@ import { TextButton } from './general/Buttons'
 import CloseIcon from '@mui/icons-material/Close'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { usePromptEditorState } from '../Prompt/context'
+import { useConfirmDiscardChanges } from '../Prompt/context'
 import { requestFocusAfterNavigate } from '../../util/accessibility'
-import safeLocalStorage from '../../util/safeLocalStorage'
 
 const ModalTitle = () => {
   const { t } = useTranslation()
   const location = useLocation()
   const url = location.pathname
 
-  const titleMap = {
-    '/courses': t('sidebar:courseChange'),
-    '/course': t('sidebar:courseSettings'),
-    '/prompts': t('sidebar:coursesAndPrompts'),
-    '/prompt': t('sidebar:promptEdit'),
-    '/show': t('sidebar:promptDetails'),
-    '/userrags': t('course:userSourceMaterials'),
+  // The second path segment names the modal: /<courseId>/<modal>/...
+  const modal = url.split('/')[2]
+
+  const titleMap: Record<string, string> = {
+    prompts: t('sidebar:coursesAndPrompts'),
+    course: t('sidebar:coursesAndPrompts'),
+    userrags: t('course:userSourceMaterials'),
   }
 
-  const matchedKey = Object.keys(titleMap).find((key) => url.includes(key))
-  return matchedKey ? titleMap[matchedKey] : t('common:appName')
+  return titleMap[modal] ?? t('common:appName')
 }
 
-const TemplateModal: React.FC<{ open: boolean; root: string; children: React.ReactNode }> = ({ open, root, children }) => {
+/** `title` overrides the title given by the route (the modals of the chat) */
+const TemplateModal: React.FC<{ open: boolean; root: string; title?: string; children: React.ReactNode }> = ({ open, root, title, children }) => {
   const navigate = useNavigate()
   const { t } = useTranslation()
 
-  const { hasChanges, setHasChanges, cacheKey, setCacheKey } = usePromptEditorState()
+  const confirmDiscardChanges = useConfirmDiscardChanges()
 
   // Captured synchronously during the initial render, before MUI's own focus trap can move
   // focus into the dialog — this is who opened the modal, and the default place focus should
@@ -43,15 +42,7 @@ const TemplateModal: React.FC<{ open: boolean; root: string; children: React.Rea
   }, [])
 
   const handleClose = () => {
-    if (hasChanges) {
-      const shouldClose = window.confirm(t('prompt:unSavedChanges'))
-
-      if (!shouldClose) return
-
-      setHasChanges(false)
-      safeLocalStorage.removeItem(cacheKey)
-      setCacheKey('')
-    }
+    if (!confirmDiscardChanges()) return
 
     navigate(root)
   }
@@ -101,7 +92,7 @@ const TemplateModal: React.FC<{ open: boolean; root: string; children: React.Rea
           }}
         >
           <Typography variant="h6" component="h2" id="template-modal-title">
-            <ModalTitle />
+            {title ?? <ModalTitle />}
           </Typography>
           <TextButton
             id="close-template-modal"
