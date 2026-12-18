@@ -10,7 +10,12 @@ const currentUser = vi.hoisted(() => ({ user: { id: 'user-1', isAdmin: false } a
 
 vi.mock('@shared/prompt', () => ({ isPromptDraft: () => false, isPromptScheduled: () => false }))
 vi.mock('../../../util/apiClient', () => ({ default: {}, getApiErrorMessage: () => undefined }))
-vi.mock('../../../hooks/useCourse', () => ({ default: () => courseQuery }))
+const enrolmentsQuery = vi.hoisted(() => ({ data: [{ id: 'e-1' }, { id: 'e-2' }] }))
+const noEnrolments = vi.hoisted(() => ({ data: undefined }))
+vi.mock('../../../hooks/useCourse', () => ({
+  default: () => courseQuery,
+  useCourseEnrolments: (_courseId: string, enabled: boolean) => (enabled ? enrolmentsQuery : noEnrolments),
+}))
 vi.mock('../../../hooks/useCurrentUser', () => ({ default: () => currentUser }))
 vi.mock('../../../hooks/useUsageEnforcement', () => ({ useTokensEnforced: () => false }))
 vi.mock('../../Courses/Course/CourseActivityPeriodEditor', () => ({ CourseActivityPeriodEditor: () => <div data-testid="activity-period-editor" /> }))
@@ -18,6 +23,7 @@ vi.mock('../../Courses/Course/ResearchCourseToggle', () => ({ ResearchCourseTogg
 vi.mock('../../Courses/Course/CourseTokenLimitEditor', () => ({ CourseTokenLimitEditor: () => null }))
 vi.mock('../../Courses/Course/CourseBudgetBonusEditor', () => ({ CourseBudgetBonusEditor: () => null }))
 vi.mock('./CourseDiscussions', () => ({ default: () => null }))
+vi.mock('./CourseStatusCard', () => ({ default: () => <div data-testid="course-status-card" /> }))
 vi.mock('./CourseTeachers', () => ({ default: () => null }))
 vi.mock('./CourseStudents', () => ({ default: () => <div data-testid="course-students" /> }))
 const promptState = vi.hoisted(() => ({ activePrompt: undefined, selectPrompt: () => {}, handleChangePrompt: () => {}, deletePromptMutation: async () => {} }))
@@ -94,14 +100,30 @@ describe('CourseView sections', () => {
     expect(within(info).getByText('TKT10003')).toBeTruthy()
     expect(screen.getAllByText('TKT10003')).toHaveLength(1)
     expect(screen.queryByTestId('activity-period-editor')).toBeNull()
+    expect(screen.queryByTestId('course-status-card')).toBeNull()
+    expect(screen.queryByText(en.course.discussionSaving)).toBeNull()
     expect(screen.queryByTestId('course-students')).toBeNull()
+  })
+
+  test('only students are told that a research course saves their discussions', () => {
+    courseQuery.data = { ...course('STUDENT'), saveDiscussions: true }
+    renderAt('/general/course/cur-1/settings')
+    expect(screen.getByRole('heading', { name: en.course.discussionSaving })).toBeTruthy()
+    cleanup()
+
+    courseQuery.data = { ...course('FULL'), saveDiscussions: true }
+    renderAt('/general/course/cur-1/settings')
+    expect(screen.getByTestId('course-status-card')).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: en.course.discussionSaving })).toBeNull()
   })
 
   test('a teacher gets the settings and students but not the admin section', () => {
     courseQuery.data = course('FULL')
     renderAt('/general/course/cur-1/settings')
 
-    expect(navNames()).toEqual([en.course.infoAndSettings, en.course.students])
+    // The number of students is in its button, and screen readers are told what it counts
+    expect(navNames()).toEqual([en.course.infoAndSettings, `${en.course.students}22 students`])
+    expect(screen.getByRole('button', { name: `${en.course.students} 2 students` })).toBeTruthy()
     expect(screen.getByTestId('activity-period-editor')).toBeTruthy()
     expect(screen.getByRole('region', { name: en.course.infoAndSettings })).toBeTruthy()
     expect(screen.getByTestId('course-view-nav-settings').getAttribute('aria-pressed')).toBe('true')
@@ -116,14 +138,15 @@ describe('CourseView sections', () => {
     expect(screen.queryByTestId('research-toggle')).toBeNull()
   })
 
-  test('an admin gets the admin section too, without the admin chips of its boxes', () => {
+  test('an admin gets the admin section too, marked as admin-only', () => {
     currentUser.user = { id: 'admin-1', isAdmin: true }
     courseQuery.data = course('FULL')
     renderAt('/general/course/cur-1/admin')
 
-    expect(navNames()).toEqual([en.course.infoAndSettings, en.course.students, en.common.admin])
+    expect(navNames()).toEqual([en.course.infoAndSettings, `${en.course.students}22 students`, en.common.admin])
     expect(screen.getByTestId('research-toggle')).toBeTruthy()
     expect(screen.getByRole('region', { name: en.common.admin })).toBeTruthy()
+    expect(screen.getByText(en.course.adminOnly)).toBeTruthy()
   })
 
   test('opens on the course information when no prompt is previewed', () => {

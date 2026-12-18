@@ -35,12 +35,12 @@ const renderHistogram = () =>
   )
 
 describe('PromptUsageHistogram', () => {
-  test('shows the data as a table when the switch is turned on', () => {
+  test('shows the data as a table when the table is chosen', () => {
     renderHistogram()
 
     expect(screen.queryByRole('table')).toBeNull()
 
-    fireEvent.click(screen.getByRole('switch', { name: 'Show as table' }))
+    fireEvent.click(screen.getByRole('button', { name: en.course.showTable }))
 
     const table = screen.getByRole('table', { name: 'Token usage per prompt' })
     const rows = within(table).getAllByRole('row')
