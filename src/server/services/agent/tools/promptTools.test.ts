@@ -4,6 +4,8 @@ import type { ToolModule } from './types'
 
 vi.mock('../../../util/logger', () => ({ default: { info: vi.fn(), error: vi.fn(), warn: vi.fn() } }))
 vi.mock('./documentSearch', () => ({ DOCUMENT_SEARCH: 'document_search' }))
+const config = vi.hoisted(() => ({ VECTORDB_DISABLED: false }))
+vi.mock('../../../util/config', () => config)
 
 const fakeModule = (overrides: Partial<ToolModule>): ToolModule =>
   ({ kind: 'tool', executor: 'server', access: 'everyone', maturity: 'stable', create: vi.fn(), summarizeForHistory: vi.fn(), ...overrides }) as ToolModule
@@ -97,6 +99,15 @@ describe('promptEnabledTools', () => {
       { name: 'document_search', config: { ragIndex } },
       { name: 'quiz' },
     ])
+  })
+
+  test('no document_search while the vector database is disabled', () => {
+    config.VECTORDB_DISABLED = true
+    try {
+      expect(promptEnabledTools({ ragIndex: { id: 7 } as any, tools: [{ name: 'quiz' }] })).toEqual([{ name: 'quiz' }])
+    } finally {
+      config.VECTORDB_DISABLED = false
+    }
   })
 
   test('nothing for a prompt without tools or RAG index', () => {

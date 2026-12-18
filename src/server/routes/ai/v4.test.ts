@@ -34,6 +34,7 @@ vi.mock('../../services/chatInstances/costBudget', async (importOriginal) => ({
 
 // The real search needs the vector DB; the mock search (used with the mock model) is kept real.
 vi.mock('../../services/rag/search', () => ({ search: vi.fn() }))
+vi.mock('../../util/config', async (importOriginal) => ({ ...(await importOriginal<object>()), VECTORDB_DISABLED: false }))
 vi.mock('../../services/langchain/fileSearchResultsStore', () => ({ ToolResultStore: { saveResults: vi.fn() } }))
 
 vi.mock('../../util/logger', () => ({

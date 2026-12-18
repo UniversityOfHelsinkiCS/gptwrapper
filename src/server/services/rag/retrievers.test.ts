@@ -4,7 +4,7 @@ const query = vi.hoisted(() => vi.fn())
 vi.mock('./vectorStore', () => ({ vectorPool: { query }, getRetriever: vi.fn() }))
 vi.mock('../../util/logger', () => ({ default: { info: vi.fn(), error: vi.fn(), warn: vi.fn() } }))
 
-import { FT_SEARCH_LIMIT, ftSearchSql, getFTSearchRetriever, queryWords, toFTQueryText, toOrQuery } from './retrievers'
+import { FT_SEARCH_LIMIT, ftSearchSql, getFTSearchRetriever, getVectorSearchRetriever, queryWords, toFTQueryText, toOrQuery } from './retrievers'
 
 beforeEach(() => {
   query.mockReset()
@@ -63,5 +63,11 @@ describe('full-text retriever', () => {
   test('a failed query gives no results instead of failing the whole search', async () => {
     query.mockRejectedValue(new Error('connection lost'))
     expect(await getFTSearchRetriever('ragIndex-7', 'phrase').invoke('exam date')).toEqual([])
+  })
+})
+
+describe('vector search retriever', () => {
+  test('gives no results when the vector database is disabled (no retriever)', async () => {
+    expect(await getVectorSearchRetriever('ragIndex-7').invoke('exam date')).toEqual([])
   })
 })
