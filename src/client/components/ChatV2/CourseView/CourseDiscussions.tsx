@@ -1,14 +1,13 @@
 import { useState } from 'react'
-import { Box, Dialog, DialogContent, DialogTitle, IconButton, Typography, useMediaQuery, useTheme } from '@mui/material'
+import { Dialog, DialogContent, DialogTitle, IconButton, useMediaQuery, useTheme } from '@mui/material'
 import { useTranslation } from 'react-i18next'
-import ForumIcon from '@mui/icons-material/Forum'
+import ForumOutlinedIcon from '@mui/icons-material/ForumOutlined'
 import CloseIcon from '@mui/icons-material/Close'
 import type { Course } from '../../../types'
 import DiscussionView from '../../Courses/Course/Discussions'
 import { OutlineButtonBlue } from '../general/Buttons'
-import { sectionSx } from './members'
+import CourseCard from './CourseCard'
 
-/** Opens the students' saved discussions of a course that saves them. */
 const CourseDiscussions = ({ course }: { course: Course }) => {
   const { t } = useTranslation()
   const theme = useTheme()
@@ -18,13 +17,11 @@ const CourseDiscussions = ({ course }: { course: Course }) => {
   if (!course.saveDiscussions) return null
 
   return (
-    <Box sx={sectionSx}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
-        <ForumIcon sx={{ color: 'text.secondary' }} />
-        <Typography variant="subtitle1" component="h4" fontWeight="bold">
-          {t('course:discussions')}
-        </Typography>
-      </Box>
+    <CourseCard
+      icon={<ForumOutlinedIcon color="primary" aria-hidden />}
+      title={t('course:discussions')}
+      description={t('course:researchCourseDiscussionsInfo')}
+    >
       <OutlineButtonBlue id="open-course-discussions-button" aria-haspopup="dialog" onClick={() => setOpen(true)} data-testid="open-course-discussions-button">
         {t('course:openDiscussions')}
       </OutlineButtonBlue>
@@ -52,7 +49,7 @@ const CourseDiscussions = ({ course }: { course: Course }) => {
           <DiscussionView courseId={course.courseId ?? undefined} />
         </DialogContent>
       </Dialog>
-    </Box>
+    </CourseCard>
   )
 }
 

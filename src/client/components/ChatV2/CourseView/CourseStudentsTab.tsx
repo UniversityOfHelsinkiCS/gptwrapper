@@ -12,7 +12,7 @@ const CourseStudentsTab = () => {
   if (!canManage) return <Navigate to={tabPath('settings')} replace />
 
   return (
-    <CourseSection section="students" title={t('course:students')}>
+    <CourseSection section="students" title={t('course:students')} description={t('course:studentsInfo')}>
       <CourseStudents course={course} isAdmin={isAdmin} />
     </CourseSection>
   )

@@ -8,9 +8,15 @@ import { CourseSectionIcon, useCourseView, type CourseViewSection } from './Cour
 export const COURSE_SECTION_HEADING_ID = 'course-section-heading'
 
 /** A section of a course view in its right panel: a heading, the content, and on mobile the way back to the list. */
-type CourseSectionProps = { section: Exclude<CourseViewSection, 'prompts'>; title: string; children: React.ReactNode }
+type CourseSectionProps = {
+  section: Exclude<CourseViewSection, 'prompts'>
+  title: string
+  description?: string
+  badge?: React.ReactNode
+  children: React.ReactNode
+}
 
-const CourseSection = ({ section, title, children }: CourseSectionProps) => {
+const CourseSection = ({ section, title, description, badge, children }: CourseSectionProps) => {
   const { t } = useTranslation()
   const { isMobile, backToList } = useCourseView()
 
@@ -24,12 +30,18 @@ const CourseSection = ({ section, title, children }: CourseSectionProps) => {
           </OutlineButtonBlue>
         </Box>
       )}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1, mb: 2 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, mt: 1, mb: description ? 0.5 : 2 }}>
         <CourseSectionIcon section={section} />
         <Typography id={COURSE_SECTION_HEADING_ID} variant="h5" component="h4" fontWeight="bold">
           {title}
         </Typography>
+        {badge && <Box sx={{ ml: 'auto' }}>{badge}</Box>}
       </Box>
+      {description && (
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+          {description}
+        </Typography>
+      )}
       {children}
     </Box>
   )

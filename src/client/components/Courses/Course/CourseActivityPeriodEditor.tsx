@@ -1,17 +1,16 @@
 import { useState, useEffect, useRef } from 'react'
-import { Box, Typography, Divider, Stack, Tooltip, IconButton } from '@mui/material'
-import CancelIcon from '@mui/icons-material/Cancel'
-import DoneIcon from '@mui/icons-material/Done'
+import { Box, Typography, Divider, Stack } from '@mui/material'
+import CalendarTodayOutlinedIcon from '@mui/icons-material/CalendarTodayOutlined'
 import { DatePicker } from '@mui/x-date-pickers/DatePicker'
 import { useTranslation } from 'react-i18next'
-import { format, isValid } from 'date-fns'
+import { differenceInCalendarDays, format, isValid } from 'date-fns'
 import { enqueueSnackbar } from '../../common/Snackbar'
 import { FormError, focusFirstInvalidField, useFormError } from '../../common/accessibility/FormError'
 import { announceToScreenReader } from '../../common/accessibility/SnackbarAnnouncer'
 import { Course } from '../../../types'
 import { useEditCourseMutation } from '../../../hooks/useCourseMutation'
-import { GreenButton, RedButton } from '../../ChatV2/general/Buttons'
-import DateRangeIcon from '@mui/icons-material/DateRange'
+import CourseCard from '../../ChatV2/CourseView/CourseCard'
+import { BlueButton, OutlineButtonBlack } from '../../ChatV2/general/Buttons'
 
 export const CourseActivityPeriodEditor = ({ course }: { course: Course }) => {
   const { t } = useTranslation()
@@ -33,7 +32,7 @@ export const CourseActivityPeriodEditor = ({ course }: { course: Course }) => {
 
   const periodInvalid = startDate > endDate
 
-  const handleSubmit = async (activated?: boolean) => {
+  const handleSubmit = async () => {
     setError(null)
     if (periodInvalid) {
       if (focusFirstInvalidField(datesRef.current)) announceToScreenReader(t('accessibility:savingFailedFixFields'), { assertive: true })
@@ -41,16 +40,12 @@ export const CourseActivityPeriodEditor = ({ course }: { course: Course }) => {
       return
     }
     try {
-      if (activated === undefined) {
-        await mutation.mutateAsync({
-          activityPeriod: {
-            startDate: format(startDate, 'yyyy-MM-dd'),
-            endDate: format(endDate, 'yyyy-MM-dd'),
-          },
-        })
-      } else {
-        await mutation.mutateAsync({ activated })
-      }
+      await mutation.mutateAsync({
+        activityPeriod: {
+          startDate: format(startDate, 'yyyy-MM-dd'),
+          endDate: format(endDate, 'yyyy-MM-dd'),
+        },
+      })
       enqueueSnackbar(t('course:courseUpdated'), { variant: 'success' })
       const target = document.getElementsByName('course-activity-period-editor')[0] as HTMLElement | null
       if (target) {
@@ -71,43 +66,34 @@ export const CourseActivityPeriodEditor = ({ course }: { course: Course }) => {
     }
   }
 
-  const handleActivate = () => window.confirm(t('course:activate')) && handleSubmit(true)
-  const handleDeactivate = () => window.confirm(t('course:deActivate')) && handleSubmit(false)
-
-  const courseEnded = Date.parse(course.activityPeriod?.endDate) < Date.now()
+  const weeks = Math.max(1, Math.round(differenceInCalendarDays(endDate, startDate) / 7))
 
   return (
-    <Box
-      sx={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 2,
-        p: 2,
-      }}
-    >
-      <Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-          <DateRangeIcon color="primary" />
-          <Typography variant="subtitle1" component="h4" fontWeight="bold">
-            {t('editActivityPeriod')}
+    <CourseCard icon={<CalendarTodayOutlinedIcon color="primary" aria-hidden />} title={t('course:runningTime')} description={t('course:runningTimeInfo')}>
+      <Stack ref={datesRef} direction={{ xs: 'column', md: 'row' }} spacing={2}>
+        <Box sx={{ flex: 1 }}>
+          <Typography component="label" htmlFor="course-opens-at" variant="body2" fontWeight={600} sx={{ display: 'block', mb: 0.75 }}>
+            {t('opensAt')}
           </Typography>
-        </Box>
-        <Stack ref={datesRef} direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ xs: 'stretch', sm: 'flex-start' }}>
           <DatePicker
             name="course-activity-period-editor"
-            label={t('opensAt')}
             enableAccessibleFieldDOMStructure={false}
             value={startDate}
             onChange={(date) => date && isValid(date) && setStartDate(date)}
-            slotProps={{ textField: { fullWidth: true, size: 'small' } }}
+            slotProps={{ textField: { id: 'course-opens-at', fullWidth: true, size: 'small' } }}
           />
+        </Box>
+        <Box sx={{ flex: 1 }}>
+          <Typography component="label" htmlFor="course-closes-at" variant="body2" fontWeight={600} sx={{ display: 'block', mb: 0.75 }}>
+            {t('closesAt')}
+          </Typography>
           <DatePicker
-            label={t('closesAt')}
             enableAccessibleFieldDOMStructure={false}
             value={endDate}
             onChange={(date) => date && isValid(date) && setEndDate(date)}
             slotProps={{
               textField: {
+                id: 'course-closes-at',
                 fullWidth: true,
                 size: 'small',
                 error: periodInvalid,
@@ -116,54 +102,28 @@ export const CourseActivityPeriodEditor = ({ course }: { course: Course }) => {
             }}
             minDate={startDate}
           />
-          <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 0.5, mt: 1 }}>
-            <Tooltip arrow placement="top" title={t('common:cancel')} describeChild>
-              <span>
-                <IconButton
-                  size="small"
-                  aria-label={t('common:cancel')}
-                  onClick={() => handleCancel()}
-                  disabled={!hasUnsavedChanges}
-                  sx={{ '&.Mui-disabled .MuiSvgIcon-root': { color: 'action.disabled', opacity: 0.55 } }}
-                >
-                  <CancelIcon fontSize="small" color="primary" />
-                </IconButton>
-              </span>
-            </Tooltip>
-            <Tooltip arrow placement="top" title={t('common:save')} describeChild>
-              <span>
-                <IconButton
-                  size="small"
-                  aria-label={t('common:save')}
-                  onClick={() => handleSubmit()}
-                  disabled={!hasUnsavedChanges}
-                  sx={{ '&.Mui-disabled .MuiSvgIcon-root': { color: 'action.disabled', opacity: 0.55 } }}
-                >
-                  <DoneIcon fontSize="small" color="primary" />
-                </IconButton>
-              </span>
-            </Tooltip>
-          </Box>
-        </Stack>
-      </Box>
-
-      <Divider />
-
-      <Stack direction="row" justifyContent="space-between">
-        {courseEnded ? (
-          <Box />
-        ) : course.activated ? (
-          <RedButton data-testid="course-deactivate-button" onClick={handleDeactivate}>
-            {t('course:deActivate')}
-          </RedButton>
-        ) : (
-          <GreenButton data-testid="course-activate-button" onClick={handleActivate}>
-            {t('course:activate')}
-          </GreenButton>
-        )}
+        </Box>
       </Stack>
 
+      <Divider sx={{ my: 2 }} />
+
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+        {!periodInvalid && (
+          <Typography variant="body2" color="text.secondary">
+            {weeks === 1 ? t('course:durationOneWeek') : t('course:durationWeeks', { weeks })}
+          </Typography>
+        )}
+        <Box sx={{ display: 'flex', gap: 1, ml: 'auto' }}>
+          <OutlineButtonBlack onClick={handleCancel} disabled={!hasUnsavedChanges}>
+            {t('common:cancel')}
+          </OutlineButtonBlack>
+          <BlueButton onClick={handleSubmit} disabled={!hasUnsavedChanges}>
+            {t('course:saveChanges')}
+          </BlueButton>
+        </Box>
+      </Box>
+
       <FormError error={error} />
-    </Box>
+    </CourseCard>
   )
 }

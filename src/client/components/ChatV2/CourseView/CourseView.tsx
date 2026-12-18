@@ -11,7 +11,7 @@ import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined'
 import PeopleIcon from '@mui/icons-material/People'
 import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings'
 import { getLanguageValue } from '@shared/utils'
-import useCourse from '../../../hooks/useCourse'
+import useCourse, { useCourseEnrolments } from '../../../hooks/useCourse'
 import useCurrentUser from '../../../hooks/useCurrentUser'
 import type { Course, Prompt } from '../../../types'
 import { focusIndicatorStyle } from '../../../util/accessibility'
@@ -24,6 +24,7 @@ import { PromptListItem, promptRowId } from '../PromptListItem'
 import { usePromptState } from '../PromptState'
 import { usePromptPanelState } from '../usePromptPanelState'
 import { canManageCourse } from '../util'
+import { CountBadge } from './CourseCard'
 import CourseHeader from './CourseHeader'
 import { useLocationStateFocus, type CourseViewLocationState, type PromptModalLocationState } from './locationState'
 
@@ -68,12 +69,6 @@ export const CourseSectionIcon = ({ section }: { section: Exclude<CourseViewSect
 
 const sortPrompts = (prompts: Prompt[]) => [...prompts].sort((a, b) => a.name.localeCompare(b.name, 'fi', { sensitivity: 'base', numeric: true }))
 
-/**
- * One course, laid out like the prompt modal: on the left the sections (course information and settings, students,
- * admin) and below them the course's prompts, on the right the previewed prompt, the prompt editor or the section.
- * Rendered in the courses and prompts modal of a chat at /:courseId/course/:viewCourseId/<section>, and over the
- * statistics and course search pages (`inChat` false: there is no list of all courses to go back to).
- */
 const CourseView = ({ inChat = true }: { inChat?: boolean }) => {
   const { t } = useTranslation()
   const { courseId: chatCourseId = 'general', viewCourseId } = useParams()
@@ -139,6 +134,7 @@ const LoadedCourseView = ({ course, basePath, isAdmin, refetchCourse, backLink }
   const { activePrompt, selectPrompt } = usePromptState()
 
   const canManage = canManageCourse(course)
+  const { data: enrolments } = useCourseEnrolments(course.courseId, canManage)
   const name = getLanguageValue(course.name, i18n.language)
   const prompts = sortPrompts(course.prompts ?? [])
 
@@ -221,13 +217,18 @@ const LoadedCourseView = ({ course, basePath, isAdmin, refetchCourse, backLink }
     toPrompts()
   }
 
-  const sections: { section: Exclude<CourseViewSection, 'prompts'>; label: string; visible: boolean }[] = [
+  const sections: { section: Exclude<CourseViewSection, 'prompts'>; label: string; visible: boolean; count?: { value: number; label: string } }[] = [
     {
       section: 'settings',
       label: canManage ? t('course:infoAndSettings') : t('course:courseInfo'),
       visible: true,
     },
-    { section: 'students', label: t('course:students'), visible: canManage },
+    {
+      section: 'students',
+      label: t('course:students'),
+      visible: canManage,
+      count: enrolments && { value: enrolments.length, label: t('course:studentCount', { count: enrolments.length }) },
+    },
     { section: 'admin', label: t('common:admin'), visible: isAdmin },
   ]
 
@@ -288,10 +289,13 @@ const LoadedCourseView = ({ course, basePath, isAdmin, refetchCourse, backLink }
                     <CourseSectionIcon section={item.section} />
                   </ListItemIcon>
                   <ListItemText primary={item.label} slotProps={{ primary: { variant: 'subtitle1', component: 'span', fontWeight: 600 } }} />
+                  {item.count && <CountBadge count={item.count.value} label={item.count.label} />}
                 </ListItemButton>
               ))}
             <StatusAnnouncer message={sectionMessage} />
           </Box>
+
+          <Divider sx={{ mb: 1 }} />
 
           {/* Prompts header row, as "My prompts" in the prompt modal */}
           <Box sx={{ display: 'flex', alignItems: 'center', borderRadius: 1, '&:hover': { backgroundColor: 'action.hover' } }}>

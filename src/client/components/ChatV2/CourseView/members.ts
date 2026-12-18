@@ -22,6 +22,3 @@ export const addButtonSx = {
   color: 'primary.contrastText',
   '&:hover': { backgroundColor: 'primary.dark' },
 }
-
-/** A bordered box around one section of a course view tab. */
-export const sectionSx = { border: '1px solid', borderColor: 'divider', borderRadius: '8px', p: 2, mb: 3 } as const

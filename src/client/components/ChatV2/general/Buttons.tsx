@@ -49,17 +49,21 @@ export const BlueButton = styled(BaseButton)(({ theme }) => ({
   },
 }))
 
+export const GREEN = { main: '#43A047', dark: '#388E3C' } as const
+
 export const GreenButton = styled(BaseButton)({
-  backgroundColor: '#43A047',
+  backgroundColor: GREEN.main,
   color: 'white',
-  '&:hover': { backgroundColor: '#388E3C' },
+  '&:hover': { backgroundColor: GREEN.dark },
 })
 
+export const RED = { main: '#d32f2f', dark: '#b71c1c' } as const
+
 export const RedButton = styled(BaseButton)({
-  backgroundColor: '#d32f2f',
+  backgroundColor: RED.main,
   color: 'white',
   '&:hover': {
-    backgroundColor: '#b71c1c',
+    backgroundColor: RED.dark,
   },
 })
 
