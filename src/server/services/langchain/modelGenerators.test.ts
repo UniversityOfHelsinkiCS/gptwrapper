@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { validModels } from '@config'
-import { getAzureChatOpenAI, getToskaProvider, getVertexModelProvider, toGeminiReasoning, toOpenAIReasoning } from './modelGenerators'
+import { getAzureChatOpenAI, getVertexModelProvider, toGeminiReasoning, toOpenAIReasoning } from './modelGenerators'
 
 /**
  * The Gemini side is checked only against the request LangChain builds (Vertex cannot be called: the GCP project
