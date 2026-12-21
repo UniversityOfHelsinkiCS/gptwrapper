@@ -1,6 +1,26 @@
-import { FREE_MODEL, ModelProvider, PUBLIC_URL, validModels } from '@config'
+import { FREE_MODEL, type ModelConfig, ModelProvider, PUBLIC_URL, validModels } from '@config'
 
 export const API_KEY_PLACEHOLDER = 'YOUR_API_KEY'
+
+const reasoningSettings = ({ reasoning, supportedEfforts = [] }: ModelConfig) => {
+  if (!reasoning && supportedEfforts.length === 0) return { reasoning: false, reasoning_options: [], variants: {} }
+
+  return {
+    reasoning: true,
+    interleaved: { field: 'reasoning_content' },
+    ...(reasoning?.effort && { options: { reasoningEffort: reasoning.effort } }),
+    reasoning_options: [{ type: 'effort', values: supportedEfforts }],
+    variants: Object.fromEntries(supportedEfforts.map((effort) => [effort, { reasoningEffort: effort }])),
+  }
+}
+
+const toOpencodeModel = (model: ModelConfig) => ({
+  name: model.displayName,
+  limit: { context: model.context, output: model.outputLimit },
+  tool_call: true,
+  ...(model.supportedParameters && { temperature: model.supportedParameters.includes('temperature') }),
+  ...reasoningSettings(model),
+})
 
 // Models from GET /api/external/v1/models, without Gemini (Vertex)
 export const buildOpencodeConfig = (baseURL: string, apiKey: string) => ({
@@ -13,8 +33,8 @@ export const buildOpencodeConfig = (baseURL: string, apiKey: string) => ({
       options: { baseURL, apiKey },
       models: Object.fromEntries(
         validModels
-          .filter((model) => model.name !== 'mock' && model.provider !== ModelProvider.Vertex)
-          .map((model) => [model.name, { name: model.displayName, limit: { context: model.context, output: model.outputLimit } }]),
+          .filter((model) => model.enabled && model.name !== 'mock' && model.provider !== ModelProvider.Vertex)
+          .map((model) => [model.name, toOpencodeModel(model)]),
       ),
     },
   },
