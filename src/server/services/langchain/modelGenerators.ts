@@ -18,6 +18,9 @@ const openAIReasoningFields = (reasoning?: ModelReasoning) => (reasoning ? { mod
  */
 export const toGeminiReasoning = ({ effort }: ModelReasoning) => ({ reasoningEffort: effort })
 
+/* Use chat-completions style reasoning for local models, not the responses api style */
+const toskaReasoningFields = (reasoning?: ModelReasoning) => (reasoning ? { modelKwargs: { reasoning_effort: reasoning.effort, enable_thinking: true } } : {})
+
 export const getAzureChatOpenAI = (modelName: string, streaming = true, reasoning?: ModelReasoning) =>
   new ChatOpenAI({
     model: modelName,
@@ -40,9 +43,10 @@ export const getToskaProvider = (modelConfig: ModelConfig, modelName: string, st
       },
     },
     useResponsesApi: false,
+    temperature: modelConfig.temperature,
     streaming: streaming,
     apiKey: 'none',
-    ...openAIReasoningFields(reasoning),
+    ...toskaReasoningFields(reasoning),
   })
 
 export const getVertexModelProvider = (modelConfig: Pick<ModelConfig, 'name' | 'modelRegion' | 'reasoning'>) => {
