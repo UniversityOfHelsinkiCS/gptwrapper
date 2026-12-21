@@ -57,6 +57,8 @@ export const LAAMA_API_TOKEN = getEnv('LAAMA_API_TOKEN', 'placeholder')
 export const INFERENCE_API_URL = getEnv('LOCAL_INFERENCE_API_URL', 'placeholder')
 export const INFERENCE_API_TOKEN = getEnv('LOCAL_INFERENCE_TOKEN', 'placeholder')
 
+export const LB_ID_SALT = getEnv('LB_ID_SALT', 'placeholder')
+
 export const S3_HOST = getEnv('S3_HOST', 'placeholder')
 
 export const S3_ACCESS_KEY = getEnv('S3_ACCESS_KEY', 'placeholder')
