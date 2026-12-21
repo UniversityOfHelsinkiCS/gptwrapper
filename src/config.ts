@@ -64,7 +64,7 @@ const GPT6_LONG_CONTEXT_THRESHOLD = 272_000
  * `thinkingConfig.includeThoughts`). With `showSummary` the reasoning is streamed to the user as a thinking block.
  */
 export type ModelReasoning = {
-  effort: 'low' | 'medium' | 'high'
+  effort: string | undefined
   showSummary: boolean
 }
 
@@ -95,7 +95,12 @@ export type ModelConfig = {
   tags: ModelTag[]
   /** Models without this show no thinking block. */
   reasoning?: ModelReasoning
+  supportedEfforts?: string[]
+  supportedParameters?: string[]
 }
+
+export const azureReasoning = ['low', 'medium', 'high']
+export const qwenReasoning = ['low', 'high', 'xhigh']
 
 /**
  * Every model, enabled or not. Disable a model with `enabled: false` instead of commenting it out, so usage recorded on
@@ -129,6 +134,7 @@ export const models: ModelConfig[] = [
     tags: ['free'],
     // medium is the deployment's default effort (Azure echoes it when no effort is sent); the config only adds the reasoning summary.
     reasoning: { effort: 'medium', showSummary: true },
+    supportedEfforts: azureReasoning
   },
   {
     name: 'gpt-5-mini',
@@ -143,6 +149,7 @@ export const models: ModelConfig[] = [
     tags: ['free', 'more'],
     // medium is the model's default effort; the config only adds the reasoning summary.
     reasoning: { effort: 'medium', showSummary: true },
+    supportedEfforts: azureReasoning
   },
   {
     name: 'gemma-4-26B-A4B',
@@ -157,7 +164,8 @@ export const models: ModelConfig[] = [
     service: 'inference-generic/v1',
     tags: ['local', 'open', 'free'],
     // Toska is a llama.cpp server, which ignores fields it doesn't use, so this is safe even if no reasoning comes back.
-    reasoning: { effort: 'medium', showSummary: true },
+    reasoning: { effort: undefined, showSummary: true },
+    supportedParameters: ["temperature", "top_p"]
   },
   {
     name: 'Qwen4-35B-A3B-NVFP4',
@@ -165,13 +173,16 @@ export const models: ModelConfig[] = [
     // TODO: nominal price for the self-hosted model.
     price: { input: 0.05, cachedInput: 0.05, output: 0.2 },
     displayName: 'Qwen4',
-    context: 1_000_000,
-    outputLimit: 16_384,
+    context: 500_000,
+    outputLimit: 65_536,
     descriptionKey: 'chat:modelDescriptions.fastAndCheap',
     provider: ModelProvider.Toska,
     service: 'proxy-tunnel/turso-test/v1',
     tags: ['local', 'open', 'free'],
-    reasoning: { effort: 'medium', showSummary: true },
+    temperature: 1.0,
+    reasoning: { effort: 'low', showSummary: true },
+    supportedEfforts: qwenReasoning,
+    supportedParameters: ["temperature", "top_p"]
   },
   {
     name: 'gpt-4o-mini',
@@ -209,6 +220,7 @@ export const models: ModelConfig[] = [
     AzurePricePageRow: 'GPT-5.1 Data Zone',
     tags: ['more'],
     reasoning: { effort: 'medium', showSummary: true },
+    supportedEfforts: azureReasoning
   },
   {
     name: 'gpt-4.1',
@@ -221,6 +233,7 @@ export const models: ModelConfig[] = [
     provider: ModelProvider.Azure,
     AzurePricePageRow: 'GPT-4.1-2025-04-14 Data Zone',
     tags: ['more'],
+    supportedParameters: ["temperature"]
   },
   {
     name: 'gpt-6.1-sol',
@@ -244,6 +257,7 @@ export const models: ModelConfig[] = [
     tags: ['more'],
     // medium is the deployment's default effort (Azure echoes it when no effort is sent); the config only adds the reasoning summary.
     reasoning: { effort: 'medium', showSummary: true },
+    supportedEfforts: azureReasoning
   },
   {
     name: 'gpt-6.2-sol',
@@ -267,6 +281,7 @@ export const models: ModelConfig[] = [
     tags: [],
     // medium is the deployment's default effort (Azure echoes it when no effort is sent); the config only adds the reasoning summary.
     reasoning: { effort: 'medium', showSummary: true },
+    supportedEfforts: azureReasoning
   },
   {
     name: 'gpt-6.1-terra',
@@ -290,6 +305,7 @@ export const models: ModelConfig[] = [
     tags: [],
     // medium is the deployment's default effort (Azure echoes it when no effort is sent); the config only adds the reasoning summary.
     reasoning: { effort: 'medium', showSummary: true },
+    supportedEfforts: azureReasoning
   },
   // {
   //   name: 'DeepSeek-V4-Flash',
@@ -316,6 +332,7 @@ export const models: ModelConfig[] = [
     },
     descriptionKey: 'chat:modelDescriptions.balanced',
     tags: [],
+    supportedParameters: ["temperature"]
   },
   // gemini 3.5 flash lite is not available in EU for now. It is the direct replacement 2.5 flash
   // {
@@ -343,6 +360,7 @@ export const models: ModelConfig[] = [
     service: 'inference-rag/v1',
     // Subagent model (PDF_READER_MODEL), not offered in the model selector.
     tags: ['local', 'open', 'internal'],
+    supportedParameters: ["temperature", "top_p"]
   },
   {
     name: 'mock',
